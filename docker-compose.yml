@@ -1,0 +1,54 @@
+services:
+  postgres:
+    build: docker/postgres
+    image: adce-postgres:17.2
+    environment:
+      POSTGRES_DB: adce
+      # Bootstrap superuser. Used only by initdb, the seed loader and the
+      # superuser adversarial cases. The application never connects as it.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsuper}
+      ADCE_OWNER_PASSWORD: ${OWNER_PASSWORD:-devpassword}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_cron
+      - -c
+      - cron.database_name=adce
+      - -c
+      - log_statement=none
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d adce"]
+      interval: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7.0.14
+    environment:
+      MONGO_INITDB_DATABASE: adce_evidence
+    ports: ["27017:27017"]
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      PG_APP_DSN: postgresql://adce_app:${APP_PASSWORD:-devapp}@postgres:5432/adce
+      PG_OWNER_DSN: postgresql://adce_owner:${OWNER_PASSWORD:-devpassword}@postgres:5432/adce
+      MONGO_URI: mongodb://mongo:27017/adce_evidence
+      SOLVER_TIMEOUT_SECONDS: 30
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mongo: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  mongodata:

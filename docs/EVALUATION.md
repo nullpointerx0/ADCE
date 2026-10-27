@@ -1,0 +1,107 @@
+# Evaluation
+
+Four experiments. E2 is the one that is not in the prior work, so it gets the most care.
+
+**Rules for every experiment**
+- Fixed seed, recorded. Exact versions of PostgreSQL, MongoDB and Python recorded with every result.
+- Warm and cold cache reported separately, never averaged together.
+- At least 5 repetitions. Report median and interquartile range, not just a mean.
+- No target numbers decided in advance. Whatever comes out is the result.
+- Results written by the harness to `bench/results/<timestamp>/`, never typed by hand into a document.
+
+## E1: Correctness under adversarial access
+
+**Question:** can enforcement be bypassed?
+
+**Method:** run the full attack catalogue in `docs/TESTING.md` across three roles (`adce_app`, `adce_owner`, superuser) and five artefact states (active, withdrawn, expired, past data life, superseded).
+
+**Reported as:** a matrix of attack by role by state, each cell blocked or leaked, with minimal reproductions for leaks. Superuser rows are expected to leak and are marked as a documented limitation.
+
+**Why it comes first:** performance results for a system that leaks are worthless.
+
+## E2: The withdrawal path (the contribution)
+
+**Question:** how long after a withdrawal arrives do queries stop returning the data, and how long until it is physically erased, under load?
+
+Existing work measures the read path, meaning the cost of policy checks during queries. This measures the write path.
+
+**Three latencies, defined precisely:**
+
+| Metric | From | To |
+|---|---|---|
+| L1 exclusion latency | withdrawal transaction commit | first query that returns zero rows for the affected data |
+| L2 visibility window | withdrawal request received by the API | the same point as L1 |
+| L3 erasure latency | withdrawal commit | the erasure task completing and the rows no longer existing |
+
+L1 is expected to be near zero by design, since the predicate reads status per query. **Measure it anyway**, because the interesting result is where it is not zero: long-running transactions under REPEATABLE READ hold a snapshot predating the withdrawal.
+
+**Load levels:** idle, moderate, saturated. Define each by concurrent query clients, chosen after a short calibration run rather than guessed.
+
+**Concurrency variable:** fraction of clients holding transactions open longer than the withdrawal interval. This is what produces the non-zero tail in L1, and is the finding most worth reporting.
+
+**Isolation levels:** run at READ COMMITTED and REPEATABLE READ. The difference is a genuine result about what "immediate" means in an MVCC database.
+
+**Withdrawal rates:** a sweep, for example 1, 10 and 100 withdrawals per minute, against a steady query workload.
+
+**Reported as:** latency distributions per load level and isolation level, plus the tail analysis explaining every case where L1 exceeded one query interval.
+
+**Comparison arm:** a caching enforcement approach, modelled on Sieve's policy caching, to show how caching trades read performance for a longer exclusion window. If a full implementation is out of scope, simulate it with a configurable cache TTL in the enforcement path and label it clearly as a simulation.
+
+## E3: Query overhead
+
+**Question:** what does enforcement cost on the read path, and where does the cost come from?
+
+**Arms:**
+1. Baseline: no RLS, no tags.
+2. ADCE: forced RLS with the generated policy.
+3. ADCE without policy-supporting indexes, to demonstrate that indexing is what makes it viable.
+4. Optional: per-artefact specialised policies rather than the generic policy.
+
+**Workload:** point lookups, range scans, joins across two and three governed tables, and aggregates. Report per query type; a single average hides the interesting variation.
+
+**Scale:** at least three data sizes, with the number of artefacts varied independently of row count, because the policy predicate cost depends on artefact cardinality.
+
+**Capture:** `EXPLAIN (ANALYZE, BUFFERS)` for every query type in every arm, stored with the results. The plans are the explanation, not decoration.
+
+**Expected shape, to be confirmed or refuted:** arm 3 degrades sharply because the predicate forces repeated scans of the consent tables. If it does not, that is a more interesting result and must be investigated rather than dropped.
+
+## E4: Storage overhead
+
+**Question:** what do consent tagging and consent state cost in space?
+
+**Measured:** bytes for the `artefact_id` column and its index per governed table, bytes for the consent schema, bytes for the audit log per thousand events, and MongoDB evidence size per artefact.
+
+**Comparison:** against the space-efficient purpose metadata approaches in the literature (Purpose Filter, DBSec 2025), as a discussion point. Do not claim a head-to-head benchmark unless you actually implement theirs.
+
+## E5: Verifier effectiveness
+
+**Question:** does the verification catch faults, and what does it cost?
+
+**Method:** the mutation sets in `docs/POLICY_COMPILER.md` section 7.
+
+**Reported as:** a table of mutation, expected outcome, detected or missed, solver time, plus the count of `UNKNOWN` outcomes and the timeout used. Missed mutations are reported, not fixed and forgotten.
+
+**Also report** verification time as a function of predicate complexity, since this bounds how elaborate a policy the approach can handle.
+
+## Reporting format
+
+Each experiment writes:
+
+```
+bench/results/<timestamp>/
+  meta.json          versions, seed, hardware, git commit
+  raw/               per-run measurements, one row per observation
+  summary.csv        aggregated
+  plans/             EXPLAIN output
+  figures/           generated plots
+```
+
+Nothing in the report is allowed to cite a number that is not traceable to a file in that directory.
+
+## Threats to validity, to be stated in the report
+
+- Single machine, synthetic data, modest scale. Results do not extrapolate to production systems without argument.
+- The simulated Consent Manager is not a real one, so ingestion latency is not representative.
+- Erasure does not cover backups or replicas, so "erased" means erased from the live database only.
+- The superuser bypass means ADCE is a control against application error and ordinary access, not against a compromised administrator.
+- The verifier proves properties of the predicate, not of PostgreSQL's RLS implementation.

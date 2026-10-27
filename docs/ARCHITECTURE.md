@@ -1,0 +1,134 @@
+# Architecture
+
+## 1. Component map
+
+```
+        Consent Manager (simulated client)
+                  |
+                  |  signed artefact JSON over HTTP
+                  v
+        +---------------------------+
+        |  Ingestion service        |   FastAPI
+        |  - signature verification |
+        |  - idempotency            |
+        |  - projection             |
+        +------+-------------+------+
+               |             |
+   raw doc     |             |  verified fields
+               v             v
+        +-------------+   +------------------------------------------+
+        |  MongoDB    |   |  PostgreSQL                              |
+        |  evidence   |   |                                          |
+        |  (write     |   |  consent schema  -> policy compiler      |
+        |   once)     |   |        |                 |               |
+        +-------------+   |        |                 v               |
+                          |        |          verifier (Z3)          |
+                          |        |                 |               |
+                          |        v                 v               |
+                          |  governed data  <--  RLS policies        |
+                          |        ^                                 |
+                          |        |                                 |
+                          |  lifecycle jobs (pg_cron)                |
+                          |  audit log (hash chained)                |
+                          +------------------------------------------+
+                                     ^
+                                     |  SQL, with SET LOCAL app.purpose
+                                     |
+                   Applications, reports, dashboards
+```
+
+## 2. Why each component exists
+
+| Component | Responsibility | Why not elsewhere |
+|---|---|---|
+| Ingestion service | Receive, verify, store, project | Signature verification needs crypto libraries and should fail before any database write |
+| MongoDB | Immutable raw artefacts | The signature verifies only over the unaltered document, and its shape varies by issuer and will change when the official standard lands |
+| Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable |
+| Policy compiler | Artefact to RLS predicate | Hand-written policies drift from the artefacts they are supposed to represent |
+| Verifier | Prove the predicate matches the artefact | Generation without proof is unverified code generation |
+| RLS policies | Filter every query | The only enforcement point no access path can bypass |
+| Lifecycle jobs | Erasure and expiry | Must run without an external request, since expiry has no requester |
+| Audit log | Tamper-evident history | Needed to demonstrate what happened after the fact |
+
+## 3. Request flows
+
+### 3.1 Artefact arrival
+
+1. `POST /artefacts` with signed JSON.
+2. Resolve the issuing Consent Manager and its public key. Unknown issuer gives 422.
+3. Verify the signature over the canonical document bytes. Failure gives 422 and nothing is stored.
+4. Insert the raw document into MongoDB `artefacts_raw`. Document id is the artefact id.
+5. Open a PostgreSQL transaction:
+   - upsert `consent_artefact`, storing `source_doc_id`
+   - insert `artefact_purpose` and `artefact_category` rows
+   - insert a `GRANTED` (or `AMENDED`) event
+   - enqueue a compile task
+6. Commit. Return 201 with the artefact id and verification status.
+
+Ordering matters: evidence is stored before projection, so a crash between the two leaves evidence without enforcement rather than enforcement without evidence.
+
+### 3.2 Policy compilation
+
+1. Worker picks up the compile task.
+2. Compiler reads the artefact and emits a predicate in the internal policy IR.
+3. Verifier encodes the artefact semantics and the predicate as SMT formulas and asks whether a row can satisfy the predicate but not the artefact, or the reverse.
+4. `unsat` for both directions means faithful: install or refresh the policy, record `VERIFIED`.
+5. `sat` means a counterexample exists: record `VERIFICATION_FAILED` with the counterexample, do not install, raise an alert.
+
+Policies are parameterised by artefact state rather than one policy per artefact. See `docs/POLICY_COMPILER.md` section 4 for why, and when per-artefact specialisation is used instead.
+
+### 3.3 Query
+
+1. Application checks out a pooled connection as role `adce_app`.
+2. Begins a transaction and issues `SET LOCAL app.purpose = '<code>'`.
+3. Runs ordinary SQL.
+4. PostgreSQL applies the policy predicate to every governed table referenced.
+5. Rows not covered by an active, in-window artefact naming that purpose are not returned, and the application is not told how many were filtered.
+
+### 3.4 Withdrawal
+
+1. `POST /artefacts/{id}/withdraw` with a signed withdrawal artefact.
+2. Verify as in 3.1, store raw.
+3. In one transaction: set status `WITHDRAWN`, insert `WITHDRAWN` event, insert `erasure_task` with `due_at`.
+4. Commit. From this point every new query excludes the data.
+5. The lifecycle job later erases rows and inserts an `ERASED` event.
+
+### 3.5 Expiry
+
+Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than by a request. Artefacts past `consent_expiry`, and rows past their data life, are detected by a periodic scan.
+
+## 4. Enforcement design decisions
+
+**Purpose carried as a session setting, not a query parameter.** A parameter can be forged by editing SQL. A `SET LOCAL` on the connection is set by infrastructure the query author does not control, and is cleared at transaction end.
+
+**Tag on the row, not in a side table.** Governed tables carry `artefact_id` directly. A side table would add a join inside a predicate evaluated per row. This is a deliberate departure from strict normalisation and is documented as such.
+
+**Forced RLS and a non-owner application role.** PostgreSQL exempts a table owner from its own policies unless forced. Migrations run as `adce_owner`; the application connects as `adce_app`, which owns nothing.
+
+**No caching anywhere in the decision path.** Withdrawal immediacy is the central property. Any cache introduces a window during which withdrawn data is still returned. This is also why the project can compare against caching approaches such as Sieve: the comparison is the point.
+
+## 5. Failure modes and responses
+
+| Failure | Behaviour |
+|---|---|
+| Signature invalid | 422, nothing stored, `REJECTED` recorded in the ingestion log only |
+| MongoDB unavailable | 503, no PostgreSQL write; evidence must exist before enforcement |
+| Crash between evidence and projection | Reconciliation job finds raw documents with no artefact row and reprojects them |
+| Verification fails | Policy not installed, artefact remains ingested but marked unenforceable, alert raised. Fail closed: with no installed policy, governed rows are not visible |
+| Session purpose unset | Zero rows, no error. Logged as a `MISSING_PURPOSE` metric |
+| Erasure job fails mid-run | Tasks are idempotent and retried; partial erasure is safe because rows already deleted are skipped |
+| Audit chain verification fails | Verification reports the first bad entry and stops; the system keeps running, since the log is evidence, not a control |
+
+## 6. Deployment
+
+Docker Compose with three services: `postgres` (with `pgcrypto` and `pg_cron`), `mongo`, and `api`. One shared network, named volumes for both databases. Service versions pinned exactly, because measurements must be reproducible.
+
+Two PostgreSQL roles created by migration `001`:
+- `adce_owner`: owns schema, runs migrations, is never used by the application
+- `adce_app`: `SELECT`, `INSERT`, `UPDATE`, `DELETE` on governed tables, `SELECT` on consent tables, no ownership, not superuser
+
+## 7. What is deliberately not in the architecture
+
+- No middleware proxy between applications and the database. A proxy can be bypassed by connecting directly, which is the weakness this design exists to avoid.
+- No application-side consent library. If one existed, enforcement bugs would be masked by it.
+- No message broker. Task queues live in PostgreSQL tables, which keeps the lifecycle transactional with the state it acts on.

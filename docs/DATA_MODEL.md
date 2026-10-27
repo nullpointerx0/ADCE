@@ -1,0 +1,285 @@
+# Data model
+
+Normalisation notes are in section 6. Read them before changing the schema, because two departures from third normal form are intentional.
+
+## 1. PostgreSQL: consent schema
+
+```sql
+CREATE SCHEMA consent;
+
+CREATE TABLE consent.data_principal (
+  principal_id   uuid PRIMARY KEY,
+  cm_handle      text NOT NULL,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (cm_handle)
+);
+
+CREATE TABLE consent.consent_manager (
+  cm_id            uuid PRIMARY KEY,
+  name             text NOT NULL,
+  registration_no  text NOT NULL UNIQUE,
+  public_key_pem   text NOT NULL,
+  registered_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE consent.data_fiduciary (
+  fiduciary_id   uuid PRIMARY KEY,
+  name           text NOT NULL,
+  is_significant boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE consent.purpose (
+  purpose_code    text PRIMARY KEY,
+  description     text NOT NULL,
+  retention_days  integer NOT NULL CHECK (retention_days > 0)
+);
+
+CREATE TABLE consent.data_category (
+  category_code  text PRIMARY KEY,
+  description    text NOT NULL,
+  is_sensitive   boolean NOT NULL DEFAULT false
+);
+
+CREATE TYPE consent.artefact_status AS ENUM ('ACTIVE','WITHDRAWN','EXPIRED','SUPERSEDED');
+
+CREATE TABLE consent.consent_artefact (
+  artefact_id      uuid PRIMARY KEY,
+  principal_id     uuid NOT NULL REFERENCES consent.data_principal,
+  fiduciary_id     uuid NOT NULL REFERENCES consent.data_fiduciary,
+  cm_id            uuid NOT NULL REFERENCES consent.consent_manager,
+  consent_start    timestamptz NOT NULL,
+  consent_expiry   timestamptz NOT NULL,
+  data_life_days   integer NOT NULL CHECK (data_life_days > 0),
+  status           consent.artefact_status NOT NULL DEFAULT 'ACTIVE',
+  supersedes_id    uuid REFERENCES consent.consent_artefact,
+  source_doc_id    text NOT NULL,          -- MongoDB _id, traceability
+  content_digest   char(64) NOT NULL,      -- sha256 of canonical raw document
+  ingested_at      timestamptz NOT NULL DEFAULT now(),
+  CHECK (consent_expiry > consent_start)
+);
+
+CREATE TABLE consent.artefact_purpose (
+  artefact_id  uuid REFERENCES consent.consent_artefact ON DELETE CASCADE,
+  purpose_code text REFERENCES consent.purpose,
+  PRIMARY KEY (artefact_id, purpose_code)
+);
+
+CREATE TABLE consent.artefact_category (
+  artefact_id   uuid REFERENCES consent.consent_artefact ON DELETE CASCADE,
+  category_code text REFERENCES consent.data_category,
+  PRIMARY KEY (artefact_id, category_code)
+);
+```
+
+### Indexes that the enforcement path depends on
+
+```sql
+-- the policy predicate joins artefact to purpose and filters on status and window
+CREATE INDEX ON consent.consent_artefact (artefact_id, status);
+CREATE INDEX ON consent.consent_artefact (status, consent_expiry);
+CREATE INDEX ON consent.consent_artefact (principal_id);
+-- artefact_purpose primary key already covers (artefact_id, purpose_code)
+```
+
+Adding a column to a policy predicate without adding its index is a performance regression that will show up directly in `make bench`.
+
+## 2. PostgreSQL: lifecycle and audit
+
+```sql
+CREATE TYPE consent.event_type AS ENUM
+  ('GRANTED','AMENDED','WITHDRAWN','EXPIRED','SUPERSEDED','ERASED',
+   'COMPILED','VERIFIED','VERIFICATION_FAILED');
+
+CREATE TABLE consent.consent_event (
+  event_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  artefact_id  uuid NOT NULL REFERENCES consent.consent_artefact,
+  event_type   consent.event_type NOT NULL,
+  actor        text NOT NULL,
+  payload      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  occurred_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
+  prev_hash    char(64) NOT NULL,
+  hash         char(64) NOT NULL UNIQUE
+);
+CREATE INDEX ON consent.consent_event (artefact_id, event_id);
+
+CREATE TYPE consent.task_status AS ENUM ('PENDING','RUNNING','DONE','FAILED');
+
+CREATE TABLE consent.erasure_task (
+  task_id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  artefact_id  uuid NOT NULL REFERENCES consent.consent_artefact,
+  reason       text NOT NULL CHECK (reason IN ('WITHDRAWAL','EXPIRY','DATA_LIFE')),
+  queued_at    timestamptz NOT NULL DEFAULT now(),
+  due_at       timestamptz NOT NULL,
+  started_at   timestamptz,
+  completed_at timestamptz,
+  rows_erased  integer,
+  status       consent.task_status NOT NULL DEFAULT 'PENDING'
+);
+CREATE INDEX ON consent.erasure_task (status, due_at);
+
+-- retained after erasure; must not identify the principal
+CREATE TABLE consent.processing_log (
+  log_id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  artefact_digest   char(64) NOT NULL,   -- digest, not the artefact id
+  purpose_code      text NOT NULL REFERENCES consent.purpose,
+  query_fingerprint text NOT NULL,
+  rows_returned     integer NOT NULL,
+  logged_at         timestamptz NOT NULL DEFAULT now()
+);
+```
+
+`processing_log` deliberately stores a digest rather than a foreign key, because the artefact row may itself be removed and the log must not become a way to re-identify an erased principal.
+
+## 3. PostgreSQL: policy and verification records
+
+```sql
+CREATE TABLE consent.policy_version (
+  policy_id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  table_name     text NOT NULL,
+  policy_name    text NOT NULL,
+  predicate_sql  text NOT NULL,
+  policy_ir      jsonb NOT NULL,          -- intermediate representation, see POLICY_COMPILER.md
+  generated_from uuid REFERENCES consent.consent_artefact,   -- null for the generic policy
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  installed      boolean NOT NULL DEFAULT false,
+  UNIQUE (table_name, policy_name, created_at)
+);
+
+CREATE TABLE consent.verification_result (
+  verification_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  policy_id       bigint NOT NULL REFERENCES consent.policy_version,
+  outcome         text NOT NULL CHECK (outcome IN ('FAITHFUL','OVER_PERMISSIVE','UNDER_PERMISSIVE','UNKNOWN')),
+  counterexample  jsonb,
+  solver_ms       integer NOT NULL,
+  checked_at      timestamptz NOT NULL DEFAULT now()
+);
+```
+
+## 4. PostgreSQL: governed application schema (lending reference app)
+
+```sql
+CREATE SCHEMA app;
+
+CREATE TABLE app.customer (
+  customer_id  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  principal_id uuid NOT NULL REFERENCES consent.data_principal,
+  full_name    text NOT NULL,
+  phone        text NOT NULL,
+  artefact_id  uuid NOT NULL REFERENCES consent.consent_artefact,
+  collected_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE app.account (
+  account_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id  bigint NOT NULL REFERENCES app.customer,
+  account_type text NOT NULL,
+  opened_on    date NOT NULL,
+  artefact_id  uuid NOT NULL REFERENCES consent.consent_artefact,
+  collected_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE app.txn (
+  txn_id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  account_id        bigint NOT NULL REFERENCES app.account,
+  amount            numeric(14,2) NOT NULL,
+  txn_time          timestamptz NOT NULL,
+  merchant_category text NOT NULL,
+  artefact_id       uuid NOT NULL REFERENCES consent.consent_artefact,
+  collected_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON app.txn (artefact_id);
+CREATE INDEX ON app.txn (account_id, txn_time);
+
+CREATE TABLE app.loan_application (
+  application_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id      bigint NOT NULL REFERENCES app.customer,
+  amount_requested numeric(14,2) NOT NULL,
+  status           text NOT NULL,
+  artefact_id      uuid NOT NULL REFERENCES consent.consent_artefact,
+  collected_at     timestamptz NOT NULL DEFAULT now()
+);
+```
+
+`collected_at` exists so data life can be evaluated per row rather than per artefact, which matters when data is collected over time under one long-lived consent.
+
+Every governed table needs an index on `artefact_id`.
+
+## 5. MongoDB collections
+
+| Collection | Document | Written when | Ever updated |
+|---|---|---|---|
+| `artefacts_raw` | `{_id: artefact_id, raw: <string>, received_at, cm_id, signature_valid}` | On receipt, before projection | Never |
+| `cm_messages` | `{_id, kind, raw, received_at, outcome, error}` | Every inbound message including rejected ones | Never |
+| `audit_archive` | `{_id: event_id, entry: {...}, archived_at}` | When old audit entries are archived | Never |
+
+`raw` is stored as the exact received string, not as parsed BSON, because the signature verifies over those bytes. Parsing and re-serialising would change key order and whitespace and break verification.
+
+## 6. Normalisation notes
+
+**In third normal form:**
+- Purposes and categories are many-to-many with artefacts, resolved into `artefact_purpose` and `artefact_category` rather than repeated columns or delimited strings. This also makes the enforcement predicate an indexed equality test instead of string matching.
+- Purpose descriptions and retention periods live in `purpose`, not repeated per artefact.
+- Principal and Consent Manager attributes live in their own tables.
+
+**Deliberate departures:**
+1. **`artefact_id` on every governed row.** Could be a separate mapping table, but that predicate is evaluated per row on every query, so the join cost is unacceptable. Documented as a normalisation versus performance trade-off.
+2. **The artefact exists in both MongoDB and PostgreSQL.** Different roles: evidence versus working state. Linked by `source_doc_id` and `content_digest` so a projection can always be checked against its original.
+
+## 7. Row-level security setup
+
+```sql
+ALTER TABLE app.txn ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.txn FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY txn_consent ON app.txn
+FOR SELECT TO adce_app
+USING (
+  EXISTS (
+    SELECT 1
+    FROM consent.consent_artefact a
+    JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id
+    WHERE a.artefact_id = app.txn.artefact_id
+      AND a.status = 'ACTIVE'
+      AND now() >= a.consent_start
+      AND now() <  a.consent_expiry
+      AND app.txn.collected_at + make_interval(days => a.data_life_days) > now()
+      AND ap.purpose_code = current_setting('app.purpose', true)
+  )
+);
+```
+
+Four details that must not be changed casually:
+
+- `FORCE ROW LEVEL SECURITY`, or the table owner bypasses the policy.
+- `current_setting('app.purpose', true)` returns NULL when unset, and `= NULL` matches nothing, so an undeclared purpose yields zero rows.
+- The policy is granted `TO adce_app`, which owns nothing.
+- Repeat the same pattern for every governed table. A new governed table without a policy is a silent data leak, so `make test` includes a check that every table in `app` has forced RLS and at least one policy.
+
+## 8. Audit chain mechanics
+
+Canonical serialisation, fixed forever once chosen:
+
+```
+prev_hash || RS || artefact_id || RS || event_type || RS || actor || RS ||
+jsonb payload text || RS || to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')
+```
+
+where `RS` is `chr(30)`. `jsonb` is used rather than `json` because it normalises key order, which keeps the serialisation stable.
+
+The insert trigger takes a transaction-scoped advisory lock before reading the tail row, so two concurrent events cannot both chain onto the same predecessor and fork the chain.
+
+Genesis entry uses `repeat('0',64)` as `prev_hash`.
+
+## 9. Grants
+
+```sql
+REVOKE ALL ON ALL TABLES IN SCHEMA consent, app FROM PUBLIC;
+
+GRANT USAGE ON SCHEMA consent, app TO adce_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA consent TO adce_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.customer, app.account, app.txn,
+      app.loan_application TO adce_app;
+GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never update or delete
+```
+
+The application can append audit entries but can never modify them. Nothing except the migration owner may update or delete `consent_event`.

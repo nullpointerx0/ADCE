@@ -1,0 +1,177 @@
+# API specification
+
+FastAPI service. JSON over HTTP. No authentication in the reference implementation; artefact authenticity comes from the signature, not from the transport. State this limitation in the report rather than implying production readiness.
+
+Base path: `/v1`
+
+## 1. Artefact format (reference)
+
+Modelled on the Account Aggregator consent artefact. The shape is read by the adapter in `src/adce/ingest/adapters/`, so the official Consent Manager format can be added as a second adapter without touching anything else.
+
+```json
+{
+  "artefactId": "8f1c2b64-....",
+  "version": 1,
+  "consentManager": { "cmId": "0d4b...", "handle": "priya@cm" },
+  "principal": { "handle": "priya@cm" },
+  "fiduciary": { "fiduciaryId": "2a77..." },
+  "purposes": [{ "code": "LOAN_ASSESSMENT", "text": "Assess a loan application" }],
+  "categories": ["BANK_TRANSACTIONS"],
+  "consentStart": "2026-10-05T00:00:00Z",
+  "consentExpiry": "2027-10-05T00:00:00Z",
+  "dataLifeDays": 365,
+  "supersedes": null,
+  "signature": {
+    "alg": "RS256",
+    "value": "base64...",
+    "signedFields": ["artefactId","version","consentManager","principal","fiduciary",
+                     "purposes","categories","consentStart","consentExpiry","dataLifeDays","supersedes"]
+  }
+}
+```
+
+The signature is computed over the canonical serialisation of `signedFields` in the listed order. The server verifies against the stored public key of `cmId`.
+
+A withdrawal is the same envelope with `"action": "WITHDRAW"` and a `targetArtefactId`.
+
+## 2. Endpoints
+
+### POST /v1/artefacts
+
+Ingest a new or amended artefact.
+
+**Body:** the artefact document above.
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 201 | Ingested and queued for compilation | `{artefactId, status: "ACTIVE", compilation: "QUEUED", sourceDocId}` |
+| 200 | Idempotent replay, identical content digest | `{artefactId, status, compilation, duplicate: true}` |
+| 409 | Same artefact id, different content | `{error: "ARTEFACT_CONFLICT", existingDigest, receivedDigest}` |
+| 422 | Signature invalid, unknown Consent Manager, or schema violation | `{error: "SIGNATURE_INVALID" \| "UNKNOWN_CM" \| "SCHEMA_INVALID", detail}` |
+| 503 | Evidence store unavailable | `{error: "EVIDENCE_STORE_UNAVAILABLE"}` |
+
+Nothing is written to PostgreSQL unless the signature verifies and the raw document is stored first.
+
+### POST /v1/artefacts/{artefactId}/withdraw
+
+**Body:** signed withdrawal document.
+
+**Responses**
+
+| Code | Meaning |
+|---|---|
+| 202 | Withdrawal applied, erasure queued. Body: `{artefactId, status: "WITHDRAWN", excludedAt, erasureTaskId, dueAt}` |
+| 404 | Unknown artefact |
+| 409 | Artefact is not `ACTIVE` |
+| 422 | Signature invalid or withdrawal does not match the target artefact |
+
+`excludedAt` is the commit timestamp, and is the value the evaluation harness uses as the start of withdrawal-to-exclusion latency.
+
+### GET /v1/artefacts/{artefactId}
+
+Returns the projected state plus verification status. Never returns the personal data itself.
+
+```json
+{
+  "artefactId": "...", "principalHandle": "priya@cm", "status": "ACTIVE",
+  "consentStart": "...", "consentExpiry": "...", "dataLifeDays": 365,
+  "purposes": ["LOAN_ASSESSMENT"], "categories": ["BANK_TRANSACTIONS"],
+  "sourceDocId": "...", "contentDigest": "...",
+  "policy": { "policyId": 42, "installed": true, "verification": "FAITHFUL", "checkedAt": "..." }
+}
+```
+
+### GET /v1/artefacts/{artefactId}/raw
+
+Returns the stored evidence document exactly as received, with its verification result. Content type `application/json`, body is the raw string, not a reparsed object.
+
+### GET /v1/artefacts/{artefactId}/events
+
+The audit entries for one artefact, oldest first, each with `prevHash` and `hash`.
+
+### POST /v1/policies/compile
+
+Force recompilation. Used by tests and the mutation harness.
+
+**Body:** `{artefactId}` or `{all: true}`
+
+**Response 200:** `{compiled: n, verified: n, failed: [{artefactId, outcome, counterexample}]}`
+
+### GET /v1/policies/{policyId}/verification
+
+```json
+{
+  "policyId": 42, "outcome": "FAITHFUL", "solverMs": 83,
+  "counterexample": null, "predicateSql": "EXISTS (...)", "checkedAt": "..."
+}
+```
+
+`outcome` is one of `FAITHFUL`, `OVER_PERMISSIVE` (the policy admits a row the artefact does not), `UNDER_PERMISSIVE` (the artefact permits a row the policy blocks), `UNKNOWN` (solver timeout).
+
+`OVER_PERMISSIVE` is a security failure. `UNDER_PERMISSIVE` is a correctness failure but not a leak. Report them separately; do not collapse them into one pass or fail.
+
+### POST /v1/audit/verify
+
+Walk the hash chain.
+
+**Response 200:** `{entriesChecked: n, valid: true, latestHash: "..."}`
+
+**Response 200 on failure:** `{entriesChecked: n, valid: false, firstBadEventId: 118, expectedHash, actualHash}`
+
+Returns 200 in both cases. A broken chain is a finding, not a server error.
+
+### GET /v1/audit/head
+
+`{latestEventId, latestHash, generatedAt}`. This is the value to anchor externally, because a hash chain does not detect truncation of the tail.
+
+### POST /v1/lifecycle/run
+
+Trigger the erasure and expiry sweep immediately instead of waiting for the schedule. Test and benchmark use only.
+
+**Response 200:** `{expired: n, erasureTasksRun: n, rowsErased: n, durationMs: n}`
+
+### GET /v1/health
+
+`{status, postgres: "up", mongo: "up", pendingErasureTasks: n, unverifiedPolicies: n}`
+
+## 3. The query path is not an API
+
+Applications talk to PostgreSQL directly. That is the design: enforcement must apply to every access path, including ones this service knows nothing about.
+
+The contract an application must honour:
+
+```
+BEGIN;
+SET LOCAL app.purpose = 'LOAN_ASSESSMENT';
+-- ordinary SQL
+COMMIT;
+```
+
+`src/adce/db/session.py` provides a context manager that does this, and refuses to yield a connection when no purpose is supplied. The reference client is a convenience, not a security boundary: an application that connects without it still gets zero rows rather than unfiltered data.
+
+## 4. Error model
+
+```json
+{ "error": "SIGNATURE_INVALID", "detail": "human readable", "traceId": "..." }
+```
+
+Error codes are stable strings, never free text, because tests assert on them.
+
+| Code | HTTP |
+|---|---|
+| `SCHEMA_INVALID` | 422 |
+| `SIGNATURE_INVALID` | 422 |
+| `UNKNOWN_CM` | 422 |
+| `ARTEFACT_CONFLICT` | 409 |
+| `ARTEFACT_NOT_FOUND` | 404 |
+| `INVALID_STATE_TRANSITION` | 409 |
+| `EVIDENCE_STORE_UNAVAILABLE` | 503 |
+| `VERIFICATION_TIMEOUT` | 200 with `outcome: "UNKNOWN"` |
+
+## 5. What the API deliberately does not expose
+
+- No endpoint returns governed personal data. Reading it goes through SQL under RLS, so an API bypass cannot exist.
+- No endpoint deletes an artefact. Artefacts are superseded or withdrawn; evidence is never removed.
+- No endpoint edits an audit entry. Append only, enforced by grants as well as by the absence of a route.

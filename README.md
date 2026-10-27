@@ -1,0 +1,55 @@
+# ADCE: Artefact-Driven Consent Enforcement
+
+Compiling signed consent artefacts into verified database policies.
+
+A DBMS Experiential Learning project. Consent to process personal data is enforced inside PostgreSQL, driven directly by signed consent artefacts, rather than by checks written into each application.
+
+## What this repository is right now
+
+A specification pack with milestone M1 (foundation) implemented: Docker services, migrations, the role split, forced RLS with hand-written reference policies on the governed tables, the purpose-scoped session helper, the seed generator, and the schema invariant checks. Ingestion, the compiler, the verifier, lifecycle and the audit chain are not built yet; see `docs/ROADMAP.md`.
+
+## Read in this order
+
+| File | What it answers |
+|---|---|
+| `CLAUDE.md` | Working agreement for the agent: stack, conventions, invariants that must never be broken |
+| `docs/PRD.md` | What the system does, who it is for, scope, non-goals, success criteria |
+| `docs/ARCHITECTURE.md` | Components, how they fit, request flows, failure modes |
+| `docs/DATA_MODEL.md` | Full PostgreSQL DDL, MongoDB collections, indexing rationale |
+| `docs/API.md` | REST endpoints, request and response shapes, error codes |
+| `docs/POLICY_COMPILER.md` | How artefacts become RLS policies, and how faithfulness is proven |
+| `docs/TESTING.md` | Adversarial correctness suite, what counts as a failure |
+| `docs/EVALUATION.md` | Experiments, what is measured, how results are reported |
+| `docs/ROADMAP.md` | Milestones, ordered tasks, definition of done per milestone |
+
+## Quick start
+
+Needs Docker, GNU make and Python 3.11 or later.
+
+```
+cp .env.example .env
+python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
+make install
+make up
+make migrate
+make seed
+make test
+```
+
+The PostgreSQL bootstrap (role `adce_owner`, `pg_cron`, `pgcrypto`) runs only on an empty data volume. After changing it, run `make reset` before `make up`.
+
+### Database roles
+
+| Role | Superuser | Used for |
+|---|---|---|
+| `postgres` | yes | container bootstrap, the seed loader, and the superuser cases in the adversarial suite |
+| `adce_owner` | no | owns the schemas and runs migrations; bound by forced RLS like any other role |
+| `adce_app` | no | the only role applications connect as; owns nothing |
+
+`adce_owner` is deliberately not the image's `POSTGRES_USER`, because that role is a superuser and superusers bypass row-level security even when it is forced.
+
+## The claim this project makes
+
+Prior work enforces consent inside databases and measures what it costs to read data through such checks. ADCE adds two things: policies generated from signed artefacts with machine-checked faithfulness, and measurement of the withdrawal path, meaning how long from a withdrawal arriving to queries no longer returning the data and to physical erasure.
+
+See `docs/PRD.md` section 2 for the prior work this builds on. Do not claim novelty beyond what is stated there.

@@ -1,0 +1,170 @@
+# Policy compiler and verifier
+
+This is the project's main contribution. Generating policies is engineering. Proving that a generated policy faithfully represents its artefact is the part that is not in the prior work.
+
+## 1. What faithfulness means
+
+Let `A` be the set of rows an artefact authorises a session to see, given the session's declared purpose and the current time. Let `P` be the set of rows the generated policy predicate admits under the same conditions.
+
+The policy is **faithful** when `P = A`.
+
+Two distinct failures, which must never be reported as one number:
+
+| Failure | Meaning | Severity |
+|---|---|---|
+| `OVER_PERMISSIVE` | A row exists in `P` but not in `A` | Security failure. The policy leaks |
+| `UNDER_PERMISSIVE` | A row exists in `A` but not in `P` | Correctness failure. Legitimate access is blocked |
+
+## 2. Artefact semantics, stated precisely
+
+A row `r` of a governed table is authorised under artefact `a` and declared purpose `p` at time `t` when all of the following hold:
+
+1. `r.artefact_id = a.artefact_id`
+2. `a.status = ACTIVE`
+3. `a.consent_start <= t < a.consent_expiry`
+4. `p` is in the purpose set of `a`
+5. `r.collected_at + a.data_life_days > t`
+6. the category of `r`'s table is in the category set of `a`
+
+Condition 6 is static per table, resolved at compile time rather than evaluated per row.
+
+This list is the specification. Both the compiler and the verifier are written against it, so write it down once, in `src/adce/compiler/semantics.py`, and derive both from that module. If they are written independently there is a real risk they share a misunderstanding and the proof becomes circular. Guard against that with the mutation tests in section 7, which inject faults into the compiler only.
+
+## 3. The intermediate representation
+
+The compiler does not emit SQL directly. It emits a small IR, which is then rendered to SQL and separately encoded to SMT. One source, two targets, so the thing proven is the thing installed.
+
+```json
+{
+  "table": "app.txn",
+  "artefact_ref": "app.txn.artefact_id",
+  "collected_at_ref": "app.txn.collected_at",
+  "conjuncts": [
+    {"kind": "status_active"},
+    {"kind": "within_window"},
+    {"kind": "purpose_in_set", "source": "session"},
+    {"kind": "within_data_life"}
+  ],
+  "static_guard": {"category": "BANK_TRANSACTIONS"}
+}
+```
+
+Each conjunct kind has exactly two renderers: `to_sql()` and `to_smt()`. Adding a conjunct kind without both is a build failure.
+
+## 4. Generic policy versus per-artefact specialisation
+
+**Default: one generic policy per governed table**, parameterised by artefact state read at query time. Reasons:
+
+- PostgreSQL evaluates every policy on a table for every query, so one policy per artefact would mean thousands of predicates per query.
+- Artefact state changes often, policies change rarely. A generic policy means withdrawal is a row update, not a DDL change.
+- DDL takes locks. Issuing `CREATE POLICY` on every artefact arrival would serialise ingestion against queries.
+
+**Per-artefact specialisation is generated and verified but not installed**, except in the specialisation experiment described in `docs/EVALUATION.md`. The verifier proves the generic policy correct for all artefacts by universally quantifying over artefact fields, which is a stronger result than proving it for one artefact at a time.
+
+So the practical claim is: the installed generic policy is faithful for every artefact satisfying the artefact schema invariants.
+
+## 5. SMT encoding
+
+Variables, all uninterpreted except where noted:
+
+| Variable | Sort | Meaning |
+|---|---|---|
+| `r_artefact`, `a_artefact` | Int (hashed id) | the row's artefact and the candidate artefact |
+| `a_status` | Int enum | artefact status |
+| `t`, `a_start`, `a_expiry`, `r_collected` | Int (epoch seconds) | times |
+| `a_life_days` | Int, constrained positive | data life |
+| `p_declared` | Int (hashed purpose code) | the session purpose |
+| `covers(a, p)` | Bool function | purpose membership |
+
+Artefact schema invariants added as assumptions, matching the CHECK constraints in the schema, because the proof only needs to hold for states the database can actually contain:
+
+```
+a_expiry > a_start
+a_life_days > 0
+a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
+```
+
+Two queries per policy:
+
+```
+# over-permissive check
+assert policy_formula AND NOT artefact_formula
+# unsat means the policy never admits a row the artefact forbids
+
+# under-permissive check
+assert artefact_formula AND NOT policy_formula
+# unsat means the policy never blocks a row the artefact permits
+```
+
+Both `unsat` gives `FAITHFUL`. Either `sat` yields a model, which is decoded into a readable counterexample and stored in `consent.verification_result.counterexample`.
+
+Set a solver timeout (default 30 seconds, configurable). Timeout gives `UNKNOWN`, which is **not** treated as success. An `UNKNOWN` policy is not installed.
+
+## 6. Counterexample format
+
+```json
+{
+  "outcome": "OVER_PERMISSIVE",
+  "witness": {
+    "artefactStatus": "WITHDRAWN",
+    "now": "2026-10-05T12:00:00Z",
+    "consentWindow": ["2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z"],
+    "declaredPurpose": "LOAN_ASSESSMENT",
+    "purposeCovered": true,
+    "collectedAt": "2026-02-01T00:00:00Z",
+    "dataLifeDays": 365
+  },
+  "explanation": "policy admits the row although artefact status is WITHDRAWN",
+  "reproSql": "-- minimal script that reproduces the leak"
+}
+```
+
+`reproSql` matters: a counterexample a human can run is worth far more than a model dump, and it is what you show in a demo.
+
+## 7. Mutation testing, which is how you prove the verifier works
+
+A verifier that always answers `FAITHFUL` would pass every test on correct input. So the verifier is validated by deliberately breaking things and confirming it objects.
+
+**Compiler mutations** (inject into the compiler, run verification, expect a specific outcome):
+
+| # | Mutation | Expected |
+|---|---|---|
+| M1 | Drop the `status_active` conjunct | `OVER_PERMISSIVE` |
+| M2 | Drop the `purpose_in_set` conjunct | `OVER_PERMISSIVE` |
+| M3 | Drop `within_data_life` | `OVER_PERMISSIVE` |
+| M4 | Use `<=` instead of `<` on `consent_expiry` | `OVER_PERMISSIVE`, boundary only |
+| M5 | Compare against the wrong artefact column | `OVER_PERMISSIVE` |
+| M6 | Add a spurious extra conjunct, for example `amount > 0` | `UNDER_PERMISSIVE` |
+| M7 | Treat NULL purpose as matching everything | `OVER_PERMISSIVE` |
+| M8 | Use `OR` where `AND` is required between conjuncts | `OVER_PERMISSIVE` |
+| M9 | Use artefact start without expiry | `OVER_PERMISSIVE` |
+| M10 | Compute data life in hours rather than days | both, depending on direction; assert the specific one |
+
+**Artefact mutations** (valid compiler, corrupted artefact):
+
+| # | Mutation | Expected |
+|---|---|---|
+| A1 | Add a purpose never granted | Signature verification rejects it before compilation |
+| A2 | Extend expiry past the signed value | Signature rejects |
+| A3 | Artefact whose purpose set is empty | Compiles to a predicate admitting nothing; verification `FAITHFUL` |
+| A4 | Artefact with `consent_expiry <= consent_start` | Rejected by schema CHECK at ingestion |
+
+Report the result as a table: mutation, expected outcome, detected, solver time. Any mutation the verifier misses is a finding you must report rather than quietly fix and forget.
+
+## 8. From verified IR to installed policy
+
+1. Compile artefact state into IR.
+2. Verify the IR.
+3. Render IR to SQL.
+4. **Re-parse the rendered SQL and check it matches the IR** before installing. This closes the gap between the proven object and the installed object, and without it the proof is about the IR and not about what the database actually runs.
+5. Install inside a transaction. Record the `policy_version` row with `installed = true`.
+6. Write `COMPILED` and `VERIFIED` audit events.
+
+Step 4 is the one most likely to be skipped under time pressure. Do not skip it; it is the difference between a real verification result and a decorative one.
+
+## 9. Known limits, state them in the report
+
+- The proof covers the policy predicate, not PostgreSQL's implementation of row-level security. A bug in the engine is outside the model.
+- The proof assumes the session purpose is set truthfully by the session. The threat model is forgetful or buggy applications, not an application deliberately declaring a false purpose. Say this explicitly.
+- Side channels are out of scope: timing, error messages, and constraint violations can reveal the existence of hidden rows, which is a known research area, not something this project solves.
+- `UNKNOWN` outcomes grow with predicate complexity. Report how many occurred rather than hiding them.

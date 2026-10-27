@@ -1,0 +1,48 @@
+from datetime import timedelta
+
+from adce.seed.generate import ANCHOR, FIXTURE_PAST_DATA_LIFE, build_dataset
+
+
+def test_same_seed_gives_identical_data():
+    assert build_dataset(7, 20).fingerprint() == build_dataset(7, 20).fingerprint()
+
+
+def test_different_seed_gives_different_data():
+    assert build_dataset(7, 20).fingerprint() != build_dataset(8, 20).fingerprint()
+
+
+def test_governed_rows_reference_existing_artefacts():
+    ds = build_dataset(7, 50)
+    artefacts = {a["artefact_id"] for a in ds.consent_artefact}
+    for rows in (ds.customer, ds.account, ds.txn, ds.loan_application):
+        assert {r["artefact_id"] for r in rows} <= artefacts
+
+
+def test_rows_collected_inside_their_artefact_window():
+    ds = build_dataset(7, 50)
+    artefacts = {a["artefact_id"]: a for a in ds.consent_artefact}
+    for rows in (ds.customer, ds.account, ds.txn, ds.loan_application):
+        for row in rows:
+            a = artefacts[row["artefact_id"]]
+            assert a["consent_start"] <= row["collected_at"] < a["consent_expiry"]
+
+
+def test_artefacts_satisfy_schema_invariants():
+    for a in build_dataset(7, 50).consent_artefact:
+        assert a["consent_expiry"] > a["consent_start"]
+        assert a["data_life_days"] > 0
+
+
+def test_past_data_life_fixture_rows_are_past_their_life_at_anchor():
+    ds = build_dataset(7, 0)
+    principal = next(p for p in ds.data_principal if p["cm_handle"] == FIXTURE_PAST_DATA_LIFE)
+    artefact = next(a for a in ds.consent_artefact if a["principal_id"] == principal["principal_id"])
+    life = timedelta(days=artefact["data_life_days"])
+    rows = [t for t in ds.txn if t["artefact_id"] == artefact["artefact_id"]]
+    assert rows
+    assert all(t["collected_at"] + life <= ANCHOR for t in rows)
+
+
+def test_amounts_are_exact_decimals():
+    ds = build_dataset(7, 10)
+    assert all(t["amount"].as_tuple().exponent == -2 for t in ds.txn)

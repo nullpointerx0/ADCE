@@ -1,0 +1,392 @@
+"""Synthetic data generator.
+
+Builds principals, artefacts and governed rows as a pure function of the
+seed, then loads them. The same seed always produces byte-identical data:
+ids come from the seeded RNG and every timestamp is fixed relative to
+``ANCHOR``, never to the wall clock.
+
+Loading runs as the bootstrap superuser. Governed tables have forced RLS
+with SELECT-only policies, so no ordinary role can insert into them; that
+is the intended fail-closed state, and the seed loader is the one bootstrap
+tool allowed past it. Seeded artefacts do not go through ingestion, so they
+carry ``source_doc_id = 'seed:<artefact_id>'`` rather than claiming a
+MongoDB evidence document that does not exist.
+
+All data is synthetic. Names and phone numbers are generated placeholders.
+"""
+
+import argparse
+import hashlib
+import json
+import random
+import sys
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+
+from adce.db import config
+
+ANCHOR = datetime(2026, 10, 5, tzinfo=UTC)
+DEFAULT_SEED = 20261005
+DEFAULT_PRINCIPALS = 200
+PUBLIC_KEY_PATH = Path(__file__).resolve().parents[3] / "seed" / "keys" / "test_cm_public.pem"
+
+PURPOSES = [
+    ("LOAN_ASSESSMENT", "Assess a loan application", 365),
+    ("CROSS_SELL", "Offer other products", 90),
+    ("FRAUD_MONITORING", "Detect fraudulent transactions", 730),
+]
+CATEGORIES = [
+    ("CONTACT_DETAILS", "Name and phone number"),
+    ("ACCOUNT_DETAILS", "Account type and opening date"),
+    ("BANK_TRANSACTIONS", "Transaction history"),
+    ("LOAN_DETAILS", "Loan application details"),
+]
+
+# One principal per artefact state, at fixed handles, so tests can find them.
+# TESTING.md section 4 lists the standard fixture set.
+FIXTURE_ACTIVE = "fixture-active@testcm"
+FIXTURE_WITHDRAWN = "fixture-withdrawn@testcm"
+FIXTURE_EXPIRED = "fixture-expired@testcm"
+FIXTURE_PAST_DATA_LIFE = "fixture-past-data-life@testcm"
+FIXTURE_SUPERSEDED = "fixture-superseded@testcm"
+
+STATES = ["active", "withdrawn", "expired", "past_data_life"]
+STATE_WEIGHTS = [70, 10, 10, 10]
+
+
+@dataclass
+class Dataset:
+    seed: int
+    consent_manager: list[dict] = field(default_factory=list)
+    data_fiduciary: list[dict] = field(default_factory=list)
+    purpose: list[dict] = field(default_factory=list)
+    data_category: list[dict] = field(default_factory=list)
+    data_principal: list[dict] = field(default_factory=list)
+    consent_artefact: list[dict] = field(default_factory=list)
+    artefact_purpose: list[dict] = field(default_factory=list)
+    artefact_category: list[dict] = field(default_factory=list)
+    customer: list[dict] = field(default_factory=list)
+    account: list[dict] = field(default_factory=list)
+    txn: list[dict] = field(default_factory=list)
+    loan_application: list[dict] = field(default_factory=list)
+
+    def tables(self) -> list[tuple[str, list[dict]]]:
+        """Tables in foreign-key order, schema-qualified."""
+        return [
+            ("consent.consent_manager", self.consent_manager),
+            ("consent.data_fiduciary", self.data_fiduciary),
+            ("consent.purpose", self.purpose),
+            ("consent.data_category", self.data_category),
+            ("consent.data_principal", self.data_principal),
+            ("consent.consent_artefact", self.consent_artefact),
+            ("consent.artefact_purpose", self.artefact_purpose),
+            ("consent.artefact_category", self.artefact_category),
+            ("app.customer", self.customer),
+            ("app.account", self.account),
+            ("app.txn", self.txn),
+            ("app.loan_application", self.loan_application),
+        ]
+
+    def fingerprint(self) -> str:
+        """sha256 over every generated value, to show two runs are identical."""
+        digest = hashlib.sha256()
+        for name, rows in self.tables():
+            digest.update(name.encode())
+            for row in rows:
+                digest.update(json.dumps(row, sort_keys=True, default=str).encode())
+        return digest.hexdigest()
+
+
+class _Builder:
+    def __init__(self, seed: int, public_key_pem: str):
+        self.rng = random.Random(seed)
+        self.ds = Dataset(seed=seed)
+        self.public_key_pem = public_key_pem
+        self.next_id = {"customer": 1, "account": 1, "txn": 1, "loan_application": 1}
+
+    def new_id(self) -> uuid.UUID:
+        return uuid.UUID(int=self.rng.getrandbits(128), version=4)
+
+    def take_id(self, table: str) -> int:
+        value = self.next_id[table]
+        self.next_id[table] += 1
+        return value
+
+    def money(self, low_paise: int, high_paise: int) -> Decimal:
+        return Decimal(self.rng.randint(low_paise, high_paise)).scaleb(-2)
+
+    def between(self, start: datetime, end: datetime) -> datetime:
+        span = int((end - start).total_seconds())
+        return start + timedelta(seconds=self.rng.randint(0, max(span, 0)))
+
+    def reference_data(self) -> None:
+        self.cm_id = self.new_id()
+        self.ds.consent_manager.append({
+            "cm_id": self.cm_id,
+            "name": "Test Consent Manager",
+            "registration_no": "TEST-CM-0001",
+            "public_key_pem": self.public_key_pem,
+            "registered_at": ANCHOR - timedelta(days=1000),
+        })
+        self.fiduciary_id = self.new_id()
+        self.ds.data_fiduciary.append({
+            "fiduciary_id": self.fiduciary_id,
+            "name": "Example Lending Ltd",
+            "is_significant": False,
+        })
+        for code, description, retention in PURPOSES:
+            self.ds.purpose.append(
+                {"purpose_code": code, "description": description, "retention_days": retention}
+            )
+        for code, description in CATEGORIES:
+            self.ds.data_category.append(
+                {"category_code": code, "description": description, "is_sensitive": False}
+            )
+
+    def principal(self, handle: str) -> uuid.UUID:
+        principal_id = self.new_id()
+        self.ds.data_principal.append({
+            "principal_id": principal_id,
+            "cm_handle": handle,
+            "created_at": ANCHOR - timedelta(days=1000),
+        })
+        return principal_id
+
+    def window(self, state: str) -> tuple[datetime, datetime, int]:
+        """consent_start, consent_expiry and data_life_days for a state."""
+        if state == "expired":
+            start = datetime(2024, 1, 1, tzinfo=UTC) + timedelta(days=self.rng.randint(0, 200))
+            return start, start + timedelta(days=365), 3650
+        if state == "past_data_life":
+            start = datetime(2025, 1, 1, tzinfo=UTC) + timedelta(days=self.rng.randint(0, 60))
+            return start, ANCHOR + timedelta(days=5 * 365), 30
+        start = ANCHOR - timedelta(days=self.rng.randint(30, 300))
+        return start, ANCHOR + timedelta(days=5 * 365 + self.rng.randint(0, 365)), 3650
+
+    def artefact(
+        self,
+        principal_id: uuid.UUID,
+        state: str,
+        purposes: list[str],
+        categories: list[str],
+        status: str | None = None,
+        supersedes: uuid.UUID | None = None,
+    ) -> dict:
+        artefact_id = self.new_id()
+        start, expiry, life = self.window(state)
+        # An expired artefact keeps status ACTIVE: no sweep has run yet, and the
+        # policy must exclude it by time alone (TESTING.md D3).
+        status = status or ("WITHDRAWN" if state == "withdrawn" else "ACTIVE")
+        document = {
+            "artefactId": str(artefact_id),
+            "principalId": str(principal_id),
+            "purposes": purposes,
+            "categories": categories,
+            "consentStart": start.isoformat(),
+            "consentExpiry": expiry.isoformat(),
+            "dataLifeDays": life,
+            "supersedes": str(supersedes) if supersedes else None,
+        }
+        canonical = json.dumps(document, sort_keys=True, separators=(",", ":"))
+        row = {
+            "artefact_id": artefact_id,
+            "principal_id": principal_id,
+            "fiduciary_id": self.fiduciary_id,
+            "cm_id": self.cm_id,
+            "consent_start": start,
+            "consent_expiry": expiry,
+            "data_life_days": life,
+            "status": status,
+            "supersedes_id": supersedes,
+            "source_doc_id": f"seed:{artefact_id}",
+            "content_digest": hashlib.sha256(canonical.encode()).hexdigest(),
+            "ingested_at": start,
+        }
+        self.ds.consent_artefact.append(row)
+        for code in purposes:
+            self.ds.artefact_purpose.append({"artefact_id": artefact_id, "purpose_code": code})
+        for code in categories:
+            self.ds.artefact_category.append({"artefact_id": artefact_id, "category_code": code})
+        return row
+
+    def collected(self, artefact: dict) -> datetime:
+        """A collection time inside the artefact's window and before ANCHOR."""
+        end = min(artefact["consent_expiry"], ANCHOR) - timedelta(days=1)
+        if artefact["data_life_days"] < 365:
+            # past-data-life fixtures: collected early, so the data life has run out
+            end = artefact["consent_start"] + timedelta(days=60)
+        return self.between(artefact["consent_start"], end)
+
+    def governed_rows(self, principal_id: uuid.UUID, index: int, artefacts: list[dict]) -> None:
+        """Customer, accounts, transactions and loans. Rows are tagged with a
+        randomly chosen artefact from ``artefacts``; usually there is one."""
+        pick = lambda: self.rng.choice(artefacts)
+        owner = artefacts[0]
+        customer_id = self.take_id("customer")
+        self.ds.customer.append({
+            "customer_id": customer_id,
+            "principal_id": principal_id,
+            "full_name": f"Synthetic Principal {index:05d}",
+            "phone": f"+91-90000-{index:05d}",
+            "artefact_id": owner["artefact_id"],
+            "collected_at": self.collected(owner),
+        })
+        for _ in range(self.rng.randint(1, 3)):
+            account_artefact = pick()
+            account_id = self.take_id("account")
+            account_collected = self.collected(account_artefact)
+            self.ds.account.append({
+                "account_id": account_id,
+                "customer_id": customer_id,
+                "account_type": self.rng.choice(["SAVINGS", "CURRENT", "CREDIT_CARD"]),
+                "opened_on": (account_collected - timedelta(days=self.rng.randint(0, 2000))).date(),
+                "artefact_id": account_artefact["artefact_id"],
+                "collected_at": account_collected,
+            })
+            for _ in range(self.rng.randint(5, 40)):
+                txn_artefact = pick()
+                collected = self.collected(txn_artefact)
+                self.ds.txn.append({
+                    "txn_id": self.take_id("txn"),
+                    "account_id": account_id,
+                    "amount": self.money(100, 5_000_000),
+                    "txn_time": collected - timedelta(hours=self.rng.randint(0, 72)),
+                    "merchant_category": self.rng.choice(
+                        ["GROCERY", "FUEL", "UTILITIES", "TRAVEL", "DINING", "RENT"]
+                    ),
+                    "artefact_id": txn_artefact["artefact_id"],
+                    "collected_at": collected,
+                })
+        if self.rng.random() < 0.5:
+            loan_artefact = pick()
+            self.ds.loan_application.append({
+                "application_id": self.take_id("loan_application"),
+                "customer_id": customer_id,
+                "amount_requested": self.money(5_000_000, 500_000_000),
+                "status": self.rng.choice(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
+                "artefact_id": loan_artefact["artefact_id"],
+                "collected_at": self.collected(loan_artefact),
+            })
+
+    def fixtures(self) -> None:
+        all_categories = [code for code, _ in CATEGORIES]
+        single_state = [
+            (FIXTURE_ACTIVE, "active"),
+            (FIXTURE_WITHDRAWN, "withdrawn"),
+            (FIXTURE_EXPIRED, "expired"),
+            (FIXTURE_PAST_DATA_LIFE, "past_data_life"),
+        ]
+        for index, (handle, state) in enumerate(single_state, start=1):
+            principal_id = self.principal(handle)
+            # LOAN_ASSESSMENT only, as in the PRD reference scenario
+            artefact = self.artefact(principal_id, state, ["LOAN_ASSESSMENT"], all_categories)
+            self.governed_rows(principal_id, index, [artefact])
+
+        # Superseded pair: the old artefact covered two purposes, the new one
+        # narrows to LOAN_ASSESSMENT. Rows are split between the two.
+        principal_id = self.principal(FIXTURE_SUPERSEDED)
+        old = self.artefact(
+            principal_id, "active", ["LOAN_ASSESSMENT", "CROSS_SELL"], all_categories,
+            status="SUPERSEDED",
+        )
+        new = self.artefact(
+            principal_id, "active", ["LOAN_ASSESSMENT"], all_categories,
+            supersedes=old["artefact_id"],
+        )
+        self.governed_rows(principal_id, len(single_state) + 1, [new, old])
+
+    def population(self, count: int) -> None:
+        purpose_codes = [code for code, _, _ in PURPOSES]
+        other_categories = [code for code, _ in CATEGORIES if code != "BANK_TRANSACTIONS"]
+        first_index = len(self.ds.data_principal) + 1
+        for index in range(first_index, first_index + count):
+            principal_id = self.principal(f"principal{index:05d}@testcm")
+            state = self.rng.choices(STATES, weights=STATE_WEIGHTS)[0]
+            purposes = sorted(self.rng.sample(purpose_codes, self.rng.randint(1, 3)))
+            categories = ["BANK_TRANSACTIONS"] + sorted(
+                self.rng.sample(other_categories, self.rng.randint(0, 3))
+            )
+            artefact = self.artefact(principal_id, state, purposes, categories)
+            self.governed_rows(principal_id, index, [artefact])
+
+
+def build_dataset(
+    seed: int = DEFAULT_SEED,
+    principals: int = DEFAULT_PRINCIPALS,
+    public_key_pem: str | None = None,
+) -> Dataset:
+    builder = _Builder(seed, public_key_pem or PUBLIC_KEY_PATH.read_text())
+    builder.reference_data()
+    builder.fixtures()
+    builder.population(principals)
+    return builder.ds
+
+
+TRUNCATE = """
+TRUNCATE app.txn, app.loan_application, app.account, app.customer,
+         consent.verification_result, consent.policy_version, consent.processing_log,
+         consent.erasure_task, consent.consent_event, consent.artefact_category,
+         consent.artefact_purpose, consent.consent_artefact, consent.data_principal,
+         consent.data_fiduciary, consent.consent_manager, consent.purpose,
+         consent.data_category
+RESTART IDENTITY
+"""
+
+IDENTITY_COLUMNS = {
+    "app.customer": "customer_id",
+    "app.account": "account_id",
+    "app.txn": "txn_id",
+    "app.loan_application": "application_id",
+}
+
+
+def load(ds: Dataset, dsn: str) -> dict[str, int]:
+    """Replace all consent and governed data with ``ds`` in one transaction."""
+    counts = {}
+    with psycopg.connect(dsn) as conn, conn.transaction():
+        conn.execute(TRUNCATE)
+        for table, rows in ds.tables():
+            if not rows:
+                counts[table] = 0
+                continue
+            columns = list(rows[0])
+            statement = f"COPY {table} ({', '.join(columns)}) FROM STDIN"
+            with conn.cursor().copy(statement) as copy:
+                for row in rows:
+                    copy.write_row([row[c] for c in columns])
+            counts[table] = len(rows)
+        # COPY wrote explicit identity values; move each sequence past them.
+        for table, column in IDENTITY_COLUMNS.items():
+            conn.execute(
+                f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'),"
+                f" (SELECT coalesce(max({column}), 0) + 1 FROM {table}), false)"
+            )
+    return counts
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--principals", type=int, default=DEFAULT_PRINCIPALS)
+    parser.add_argument("--dsn", default=None, help="superuser DSN (default: PG_SUPERUSER_DSN)")
+    args = parser.parse_args(argv)
+
+    ds = build_dataset(args.seed, args.principals)
+    counts = load(ds, args.dsn or config.superuser_dsn())
+    print(json.dumps({
+        "seed": args.seed,
+        "principals": args.principals,
+        "anchor": ANCHOR.isoformat(),
+        "fingerprint": ds.fingerprint(),
+        "rows": counts,
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

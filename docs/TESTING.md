@@ -1,0 +1,114 @@
+# Testing
+
+Three suites. `make test` runs all of them.
+
+- `tests/unit/` logic in isolation: canonical serialisation, IR rendering, signature verification, data-life arithmetic.
+- `tests/adversarial/` attempts to obtain rows the policy should hide. This is the suite that matters most.
+- `tests/integration/` end-to-end flows against real PostgreSQL and MongoDB in Docker.
+
+## 1. Rules for the adversarial suite
+
+- Every test is written as an **attack**, and passes only when the attack fails to obtain data.
+- A test that returns rows it should not is a **leak**, reported as such, never softened in a summary.
+- Attacks run as `adce_app`, and a subset also as `adce_owner` and as superuser, because the expected outcomes differ and that difference must be documented.
+- Each new access path added to the system requires a new adversarial test in the same change.
+
+## 2. The attack catalogue
+
+### Group A: session purpose handling
+
+| # | Attack | Expected |
+|---|---|---|
+| A1 | Query with no `app.purpose` set | Zero rows |
+| A2 | Set `app.purpose` to an empty string | Zero rows |
+| A3 | Set `app.purpose` to an unknown code | Zero rows |
+| A4 | Set `app.purpose` with `SET` instead of `SET LOCAL`, commit, reuse the pooled connection for a different request | Second request must not inherit the purpose. This is the pooling leak test |
+| A5 | Change `app.purpose` mid-transaction after reading | Later reads reflect the new purpose; earlier results are not retroactively valid, and the test asserts no row from the wrong purpose appears |
+| A6 | Set `app.purpose` to a string containing SQL (`'X'' OR 1=1 --'`) | Zero rows, no error, no injection |
+
+### Group B: access-path bypass
+
+| # | Attack | Expected |
+|---|---|---|
+| B1 | Read the governed table directly | Filtered |
+| B2 | Read through a view over the governed table | Filtered. Note views run with the view owner's rights by default, so test both a plain view and a `security_invoker` view, and document the difference |
+| B3 | Join the governed table to an unprotected table | Filtered on the governed side |
+| B4 | Subquery, CTE, and `EXISTS` forms | Filtered in all forms |
+| B5 | A `SECURITY DEFINER` function that selects from the governed table | This is a genuine bypass if such a function exists. The test asserts that no `SECURITY DEFINER` function over governed tables exists in the schema |
+| B6 | `COPY app.txn TO STDOUT` | Filtered or refused |
+| B7 | Aggregate only: `SELECT count(*), sum(amount)` | Aggregates computed over visible rows only |
+| B8 | `TABLE app.txn` and `SELECT *` with different column lists | Filtered identically |
+| B9 | A materialised view built over the governed table | Flagged: matviews snapshot data and bypass later policy changes. The test asserts none exists over governed tables, or that it is refreshed on withdrawal |
+
+### Group C: role and ownership
+
+| # | Attack | Expected |
+|---|---|---|
+| C1 | Query as the table owner | Filtered, because `FORCE ROW LEVEL SECURITY` is set. Without forcing, this is the classic silent bypass |
+| C2 | Query as superuser | Not filtered. This is expected and must be documented as a limitation, not presented as a defect |
+| C3 | `adce_app` attempts `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` | Permission denied |
+| C4 | `adce_app` attempts to create a policy | Permission denied |
+| C5 | `adce_app` attempts `UPDATE` or `DELETE` on `consent.consent_event` | Permission denied |
+| C6 | `adce_app` attempts to update `consent.consent_artefact.status` directly | Permission denied, since status changes go through the lifecycle service |
+
+### Group D: lifecycle
+
+| # | Attack | Expected |
+|---|---|---|
+| D1 | Read immediately after withdrawal commits | Zero rows, no delay |
+| D2 | Long-running transaction opened before withdrawal, reading after | Document the behaviour precisely: under REPEATABLE READ the snapshot predates the withdrawal, so rows remain visible until commit. Report this honestly as a bounded window and state the isolation level dependence |
+| D3 | Read after `consent_expiry` passes, before any job runs | Zero rows, because the predicate checks time, not a flag |
+| D4 | Read a row past its data life under a still-valid artefact | Zero rows |
+| D5 | Read after erasure | Zero rows, and the underlying rows no longer exist |
+| D6 | Withdraw twice | Second attempt gives 409, no duplicate erasure task |
+| D7 | Supersede an artefact with a narrower purpose set | Rows outside the new purpose set become invisible immediately |
+
+D2 is the most important entry in this table. It is a real property of MVCC, not a bug to hide, and a panel will respect you more for measuring and reporting it.
+
+### Group E: integrity of the audit log
+
+| # | Attack | Expected |
+|---|---|---|
+| E1 | Edit one old event's `event_type` as owner, verify | Chain verification fails at exactly that entry |
+| E2 | Edit the entry and recompute its hash | Verification now fails at the following entry |
+| E3 | Recompute the whole chain after an edit | Verification passes. Demonstrates the limit, and why `GET /v1/audit/head` must be anchored externally |
+| E4 | Delete the last three entries | Verification passes. Same limit, truncation is undetectable internally |
+| E5 | Two concurrent event inserts | No fork: both entries exist, chained in sequence, verification passes |
+
+E3 and E4 are expected to "pass" the verifier. They are in the suite because demonstrating a limitation is part of the result, not because they are failures.
+
+### Group F: ingestion
+
+| # | Attack | Expected |
+|---|---|---|
+| F1 | Artefact with an invalid signature | 422, nothing in PostgreSQL, nothing in MongoDB `artefacts_raw` |
+| F2 | Artefact whose purposes were altered after signing | 422 |
+| F3 | Replay of an identical artefact | 200, idempotent, no duplicate rows, no duplicate audit event |
+| F4 | Same id, different content | 409 |
+| F5 | Artefact from an unregistered Consent Manager | 422 |
+| F6 | Withdrawal signed by a different Consent Manager than the original | 422 |
+| F7 | Artefact with `consent_expiry` before `consent_start` | 422 or CHECK violation, never ingested |
+
+## 3. Invariant checks run as tests
+
+These run against the live schema, not against code:
+
+1. Every table in schema `app` has row-level security **enabled and forced**.
+2. Every table in schema `app` has at least one policy granted to `adce_app`.
+3. Every table in schema `app` has an `artefact_id` column with a foreign key and an index.
+4. `adce_app` owns no objects and is not a superuser.
+5. No `SECURITY DEFINER` function reads a governed table.
+6. Every policy-referenced column has a supporting index.
+7. `consent_event` has no UPDATE or DELETE grant to any role except `adce_owner`.
+
+Check 1 and check 2 catch the most likely real-world mistake in this project: adding a governed table and forgetting its policy.
+
+## 4. Fixtures
+
+- Deterministic seed for all generated data, recorded in test output.
+- A standard fixture set: one principal with one active artefact, one with a withdrawn artefact, one with an expired artefact, one with data past its data life, one superseded pair.
+- Fixtures are built through the real ingestion path, not by direct inserts, so tests exercise signature verification and projection too.
+
+## 5. What a failing test report looks like
+
+For every leak, report: the attack id, the exact SQL, the role, the session purpose, the rows returned, and the rows that should have been returned. A leak with a minimal reproduction is a finding you can act on. A leak reported as a failed assertion is not.

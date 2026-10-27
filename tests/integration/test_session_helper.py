@@ -1,0 +1,53 @@
+"""The session helper against the real database."""
+
+import psycopg
+import pytest
+from psycopg_pool import ConnectionPool
+
+from adce.db import config
+from adce.db.session import pooled_purpose_session, purpose_session, purpose_transaction
+
+
+def test_purpose_session_reads_consented_rows(seeded):
+    with purpose_session(config.app_dsn(), "LOAN_ASSESSMENT") as conn:
+        assert conn.execute("SELECT current_setting('app.purpose')").fetchone()[0] == (
+            "LOAN_ASSESSMENT"
+        )
+        assert conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] > 0
+
+
+def test_purpose_does_not_outlive_its_transaction(app_conn, seeded):
+    with purpose_transaction(app_conn, "LOAN_ASSESSMENT"):
+        assert app_conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] > 0
+    with app_conn.transaction():
+        setting = app_conn.execute("SELECT current_setting('app.purpose', true)").fetchone()[0]
+        assert setting in (None, "")
+        assert app_conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] == 0
+
+
+def test_purpose_does_not_leak_to_next_pooled_request(seeded):
+    # One connection, so the second request is guaranteed to reuse it.
+    with ConnectionPool(config.app_dsn(), min_size=1, max_size=1, open=True) as pool:
+        with pooled_purpose_session(pool, "LOAN_ASSESSMENT") as conn:
+            first_pid = conn.info.backend_pid
+            assert conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] > 0
+        with pool.connection() as conn:
+            assert conn.info.backend_pid == first_pid
+            assert conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] == 0
+
+
+def test_refuses_to_nest_inside_an_open_transaction(app_conn):
+    # Nested, the purpose would be set on the outer transaction and outlive the block.
+    app_conn.execute("SELECT 1")
+    with pytest.raises(RuntimeError), purpose_transaction(app_conn, "LOAN_ASSESSMENT"):
+        pass
+    app_conn.rollback()
+
+
+def test_refuses_autocommit_connection():
+    with (
+        psycopg.connect(config.app_dsn(), autocommit=True) as conn,
+        pytest.raises(RuntimeError),
+        purpose_transaction(conn, "LOAN_ASSESSMENT"),
+    ):
+        pass
