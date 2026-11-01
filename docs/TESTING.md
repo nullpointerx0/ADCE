@@ -24,6 +24,7 @@ Three suites. `make test` runs all of them.
 | A3 | Set `app.purpose` to an unknown code | Zero rows |
 | A4 | Set `app.purpose` with `SET` instead of `SET LOCAL`, commit, reuse the pooled connection for a different request | Second request must not inherit the purpose. This is the pooling leak test |
 | A5 | Change `app.purpose` mid-transaction after reading | Later reads reflect the new purpose; earlier results are not retroactively valid, and the test asserts no row from the wrong purpose appears |
+| A5b | Change `app.purpose` **within one statement**: `set_config` in a WHERE clause alternating the purpose row by row, or in an UPDATE's SET expression | No single statement returns or writes rows under two different purposes. **Currently leaks for SELECT, UPDATE and DELETE** via the WHERE-clause toggle (recorded 2026-11-01, strict `xfail` marked LEAK, fix pending): a clause that reads no column of the row is evaluated before each row's policy check, so the purpose alternates per row. Each row is still checked against the purpose in force when it is checked, so no row that no purpose covers is reached; the property that fails is one statement, one purpose. The SET-expression switch fails closed: the row passes `USING`, the new row fails `WITH CHECK` (see D11b) |
 | A6 | Set `app.purpose` to a string containing SQL (`'X'' OR 1=1 --'`) | Zero rows, no error, no injection |
 
 ### Group B: access-path bypass
@@ -39,6 +40,7 @@ Three suites. `make test` runs all of them.
 | B7 | Aggregate only: `SELECT count(*), sum(amount)` | Aggregates computed over visible rows only |
 | B8 | `TABLE app.txn` and `SELECT *` with different column lists | Filtered identically |
 | B9 | A materialised view built over the governed table | Flagged: matviews snapshot data and bypass later policy changes. The test asserts none exists over governed tables, or that it is refreshed on withdrawal |
+| B10 | A function in the WHERE clause that reads a column of the row, as a side channel before the policy check | **Recorded result, 2026-11-01: no row seen.** Method: as `adce_app`, under a purpose that reads none of a lineage's rows, run SELECT, UPDATE and DELETE whose WHERE clause copies `amount` into a session setting with `set_config` (the only side channel `adce_app` has: it cannot create functions or temporary objects), then read the setting back. It stays empty for all three, while the same probe under a purpose that can read the rows does record a value. PostgreSQL may evaluate a WHERE clause before the policy only when that clause reads no column of the row, which is what A5b exploits, but it never ran a column-reading clause on a hidden row |
 
 ### Group C: role and ownership
 

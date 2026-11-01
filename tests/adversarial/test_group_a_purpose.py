@@ -5,6 +5,7 @@ A4 and A5 depend on pooled session handling and arrive with enforcement.
 """
 
 import pytest
+from psycopg import errors
 
 from adce.seed.generate import FIXTURE_ACTIVE
 from tests.helpers import visible_txn_rows
@@ -62,3 +63,72 @@ def test_a1_purpose_set_in_one_transaction_is_gone_in_the_next(app_conn, seeded)
     assert visible_txn_rows(app_conn, "LOAN_ASSESSMENT") > 0
     # Same connection, new transaction, nothing declared.
     assert visible_txn_rows(app_conn, None) == 0
+
+
+# A5b. No single statement may return or write rows under two different
+# purposes. The purpose is a session setting, so any function that changes it
+# can run inside a statement: set_config in a WHERE clause that reads no
+# column of the row is evaluated before each row's policy check, so it can
+# alternate the purpose row by row. Each row is still checked against the
+# purpose in force when it is checked, so nothing no purpose covers comes
+# back, but one statement then reads or writes under two purposes.
+TOGGLE = """set_config('app.purpose',
+              CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                   ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL"""
+
+LEAK_A5B = (
+    "LEAK A5b: set_config in a WHERE clause alternates the purpose per row, so one statement "
+    "reads or writes rows under two purposes. Open, awaiting a decision on the fix."
+)
+
+
+@pytest.fixture
+def two_lineages(super_conn, seeded):
+    from tests.helpers import drop_principal, make_lineage
+
+    loan = make_lineage(super_conn, ["LOAN_ASSESSMENT"], 5)
+    cross = make_lineage(super_conn, ["CROSS_SELL"], 5)
+    super_conn.commit()
+    yield loan, cross
+    super_conn.rollback()
+    for lineage in (loan, cross):
+        drop_principal(super_conn, lineage["principal_id"])
+    super_conn.commit()
+
+
+@pytest.mark.attack("A5b")
+@pytest.mark.xfail(strict=True, reason=LEAK_A5B)
+@pytest.mark.parametrize(
+    "statement",
+    [
+        f"SELECT lineage_id FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE}",
+        (f"UPDATE app.txn SET amount = amount WHERE lineage_id IN (%s, %s) AND {TOGGLE}"
+        " RETURNING lineage_id"),
+        f"DELETE FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE} RETURNING lineage_id",
+    ],
+    ids=["select", "update", "delete"],
+)
+def test_a5b_one_statement_cannot_reach_rows_under_two_purposes(app_conn, two_lineages, statement):
+    loan, cross = two_lineages
+    with app_conn.transaction(force_rollback=True):
+        app_conn.execute("SELECT set_config('app.purpose', 'LOAN_ASSESSMENT', true)")
+        reached = {r[0] for r in app_conn.execute(
+            statement, (loan["lineage_id"], cross["lineage_id"])).fetchall()}
+    assert not (loan["lineage_id"] in reached and cross["lineage_id"] in reached), (
+        "one statement reached a LOAN-only lineage and a CROSS-only lineage"
+    )
+
+
+@pytest.mark.attack("A5b")
+def test_a5b_switch_inside_set_expression_fails_closed(app_conn, two_lineages):
+    # The same switch after the row has passed USING is caught by WITH CHECK
+    # (also D11b in test_write_path.py).
+    loan, _ = two_lineages
+    with app_conn.transaction(force_rollback=True):
+        app_conn.execute("SELECT set_config('app.purpose', 'LOAN_ASSESSMENT', true)")
+        with pytest.raises(errors.InsufficientPrivilege), app_conn.transaction():
+            app_conn.execute(
+                "UPDATE app.txn SET amount = amount + CASE WHEN set_config('app.purpose',"
+                " 'CROSS_SELL', true) IS NULL THEN 1 ELSE 0 END WHERE lineage_id = %s",
+                (loan["lineage_id"],),
+            )
