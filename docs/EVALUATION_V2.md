@@ -21,6 +21,8 @@ Where a feature changes the schema (F3's column types, F4's `principal_id`), the
 4. **v2 is expected to be slower.** State the expectation before running, so a slower result reads as confirmation rather than as a problem to explain away. A v2 arm that is *faster* on reads is a signal that a conjunct is missing, not good news; investigate before reporting.
 5. **No number appears in the report that was not produced by `make bench`.** Already NFR3; it matters more here because there are now two arms to confuse.
 6. **A feature that was cut is reported as cut,** with the reason and the date, not silently omitted from the comparison table.
+7. **Every arm runs `VACUUM ANALYZE` after seeding and before measuring,** over the consent and governed tables, and `manifest.json` records that it ran, when, and on which tables. Without it the policy's artefact lookup may or may not be index-only depending on whether autovacuum happened to run, which silently mixes cold and warm numbers across arms.
+8. **`make migrate` must not be running under the pre-M6 verification bypass when numbers are recorded.** Every install under `--pre-m6-unverified` logs a WARNING (DECISIONS.md D8); the harness fails the run if that line appears in the setup log of a measured arm, and the manifest records the verification state of every installed policy.
 
 ## 3. The comparison table, which is the headline result
 
@@ -82,7 +84,9 @@ For 500 recorded `processing_log` entries spanning grants, supersessions and wit
 
 ## 5. Changes to the existing experiments
 
-- **E3** gains two arms per the above, and must now record plans for both v1 and v2 so the plan difference is visible. The F1 conjunct makes `clock_timestamp()` appear in the predicate, which is `VOLATILE`; confirm in the plan what that cost.
+- **E3** gains two arms per the above, and must now record plans for both v1 and v2 so the plan difference is visible.
+- **E3 reports per-row policy evaluations alongside latency.** From `EXPLAIN (ANALYZE, BUFFERS)`, record the loop count of the policy subplan and of each lookup inside it, per query type. A full scan of `app.txn` under one purpose evaluated the policy 9,401 times, once per row, which is where the read cost comes from; a latency figure without that count does not explain itself.
+- **E3's read overhead is a lower bound, and the report says so.** With a current visibility map the policy's artefact lookup is an index-only scan with zero heap fetches (`consent_artefact_one_active_per_lineage` carries every column the predicate reads). That is a best case: under continuous write load the visibility map falls behind, the same lookup incurs heap fetches, and the overhead rises. State this before anyone asks, and record heap fetches per lookup next to the latency. The F1 conjunct makes `clock_timestamp()` appear in the predicate, which is `VOLATILE`; confirm in the plan what that cost.
 - **E4** gains the lineage column and index, the history tables, the key table, and the wider sealed indexes. Report storage per component, not one total, because one total hides which feature is expensive.
 - **E5** gains mutations M11 to M15 and must report solver time and `UNKNOWN` count per arm. If F4's two-quantifier predicate pushes `UNKNOWN` above a few percent, that is a reportable finding about the cost of expressiveness and should be presented as one rather than tuned away silently.
 - **E2** keeps its simulated cache arm per DECISIONS.md D6, now with the simulation label in every caption and axis.
