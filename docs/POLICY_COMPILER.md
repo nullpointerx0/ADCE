@@ -89,6 +89,8 @@ at most one ACTIVE artefact per lineage_id
 
 The last assumption matches the partial unique index `consent_artefact_one_active_per_lineage`. Without it the solver can construct two ACTIVE artefacts in one lineage and report a spurious `OVER_PERMISSIVE` counterexample. `semantics.ASSUMPTIONS` lists each assumption with the schema object that enforces it, and a test checks that each object exists.
 
+From M6, an entry in `semantics.ASSUMPTIONS` with no SMT encoder is a build failure, by the same rule as a conjunct kind with only one renderer (section 3). Until M6 there is no encoder, so the assumptions are declared and backed by the schema but not yet encoded.
+
 Two queries per policy:
 
 ```

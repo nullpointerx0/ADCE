@@ -6,6 +6,17 @@ and turn on forced RLS, and this module owns every policy on schema ``app``.
 In one transaction it drops whatever policies exist there, including the
 hand-written ones from migration 005, and creates the rendered ones, so no
 other session ever sees a governed table without its policy.
+
+Every policy must be verified before it is installed (DECISIONS.md D8,
+POLICY_COMPILER.md section 8). Verification arrives with M6; until then
+``verify`` always refuses, so installing is a hard failure unless the caller
+passes the one bypass, ``allow_unverified_pre_m6`` (``--pre-m6-unverified``
+on the command line). Only ``make migrate`` and the guard's own tests may
+use it, tests/unit/test_install_guard.py enforces that, and both uses are
+removed when M6 lands.
+
+Installation is not an online operation: DROP POLICY and CREATE POLICY take
+ACCESS EXCLUSIVE on each governed table (ARCHITECTURE.md section 4).
 """
 
 import argparse
@@ -38,10 +49,31 @@ def read_policy(table: str) -> sql.Composed:
     )
 
 
-def install(conn: psycopg.Connection) -> list[str]:
+class UnverifiedPolicy(RuntimeError):
+    """Raised instead of installing a policy that has not been verified."""
+
+
+def verify(table: str, policy: sql.Composed, *, allow_unverified_pre_m6: bool) -> None:
+    """Refuse ``policy`` unless it is proven faithful. Unimplemented until M6."""
+    if allow_unverified_pre_m6:
+        return
+    raise UnverifiedPolicy(
+        f"refusing to install the policy on app.{table}: verification is not implemented"
+        " until M6, and an unverified policy is never installed (DECISIONS.md D8)."
+        " Before M6 only, make migrate passes --pre-m6-unverified."
+    )
+
+
+def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) -> list[str]:
+    tables = governed_tables(conn)
+    policies = {table: read_policy(table) for table in tables}
+    # Verify everything before touching anything, so a refusal changes nothing.
+    for table, policy in policies.items():
+        verify(table, policy, allow_unverified_pre_m6=allow_unverified_pre_m6)
+
     installed = []
     with conn.transaction():
-        for table in governed_tables(conn):
+        for table, policy in policies.items():
             existing = conn.execute(
                 "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass",
                 (f"app.{table}",),
@@ -52,7 +84,7 @@ def install(conn: psycopg.Connection) -> list[str]:
                         sql.Identifier(name), sql.Identifier("app", table)
                     )
                 )
-            conn.execute(read_policy(table))
+            conn.execute(policy)
             installed.append(f"app.{table}")
     return installed
 
@@ -60,9 +92,19 @@ def install(conn: psycopg.Connection) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dsn", default=None, help="owner DSN (default: PG_OWNER_DSN)")
+    parser.add_argument(
+        "--pre-m6-unverified",
+        action="store_true",
+        help="install without verification; permitted before M6 only (DECISIONS.md D8)",
+    )
     args = parser.parse_args(argv)
     with psycopg.connect(args.dsn or config.owner_dsn()) as conn:
-        for table in install(conn):
+        try:
+            installed = install(conn, allow_unverified_pre_m6=args.pre_m6_unverified)
+        except UnverifiedPolicy as exc:
+            print(f"install refused: {exc}", file=sys.stderr)
+            return 1
+        for table in installed:
             print(f"installed policies on {table}")
     return 0
 

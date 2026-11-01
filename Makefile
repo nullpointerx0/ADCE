@@ -28,9 +28,10 @@ down:
 reset:
 	docker compose down -v
 
+# --pre-m6-unverified: no verifier exists before M6 (DECISIONS.md D8); remove at M6.
 migrate:
 	python -m adce.db.migrate --dsn "$(PG_OWNER_DSN)" --dir migrations
-	python -m adce.compiler.install --dsn "$(PG_OWNER_DSN)"
+	python -m adce.compiler.install --dsn "$(PG_OWNER_DSN)" --pre-m6-unverified
 
 seed:
 	python -m adce.seed.generate --seed $(SEED)

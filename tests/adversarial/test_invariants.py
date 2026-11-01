@@ -190,3 +190,23 @@ def test_7b_consent_event_owner_is_adce_owner(owner_conn):
         " WHERE oid = 'consent.consent_event'::regclass"
     ).fetchone()[0]
     assert owner == "adce_owner"
+
+
+def test_no_governed_foreign_key_into_consent_cascades(owner_conn):
+    # DECISIONS.md D8: a cascading delete from consent into app would be an
+    # erasure path outside adce_lifecycle and outside every policy.
+    keys = owner_conn.execute(
+        """
+        SELECT k.conrelid::regclass::text, k.conname, k.confdeltype, k.confupdtype
+        FROM pg_constraint k
+        JOIN pg_class src ON src.oid = k.conrelid
+        JOIN pg_class dst ON dst.oid = k.confrelid
+        WHERE k.contype = 'f'
+          AND src.relnamespace = 'app'::regnamespace
+          AND dst.relnamespace = 'consent'::regnamespace
+        """
+    ).fetchall()
+    # non-vacuity: the four composite lineage keys are among them
+    assert sum(name.endswith("_lineage_evidence_fkey") for _, name, _, _ in keys) == 4
+    not_no_action = [(t, n, d, u) for t, n, d, u in keys if (d, u) != ("a", "a")]
+    assert not_no_action == [], f"keys that cascade, set null or set default: {not_no_action}"

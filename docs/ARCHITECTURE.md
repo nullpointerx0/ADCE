@@ -107,6 +107,8 @@ Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than 
 
 **No caching anywhere in the decision path.** Withdrawal immediacy is the central property. Any cache introduces a window during which withdrawn data is still returned. This is also why the project can compare against caching approaches such as Sieve: the comparison is the point.
 
+**Policies are installed by code, and installation is not an online operation.** Policies are rendered from `src/adce/compiler/semantics.py` and installed by `adce.compiler.install`, which `make migrate` runs after the SQL migrations (DECISIONS.md D8). Each install runs `DROP POLICY` and `CREATE POLICY` on every governed table in one transaction, which takes an `ACCESS EXCLUSIVE` lock on each table: every concurrent query on those tables waits until the install commits, and the install waits behind any open transaction that has touched them. This is the same objection POLICY_COMPILER.md section 4 raises against issuing DDL on every artefact arrival, and the reason installation happens at deployment and on compiler changes, never per artefact. The installer refuses any policy without a verification result; verification arrives with M6, and until then `make migrate` passes the one documented bypass, `--pre-m6-unverified`.
+
 ## 5. Failure modes and responses
 
 | Failure | Behaviour |

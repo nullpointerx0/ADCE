@@ -13,8 +13,11 @@ from adce.compiler import install, semantics
 
 ROOT = Path(__file__).resolve().parents[2]
 SEMANTICS = ROOT / "src" / "adce" / "compiler" / "semantics.py"
-# Applied before semantics.py existed, immutable, and superseded at install
-# time: the installer drops its policies and installs rendered ones.
+# Exactly one entry, and no second entry is ever added (DECISIONS.md D8).
+# Migration 005 holds the hand-written predicates from before semantics.py
+# existed. It is applied, so it cannot be edited (the migration runner's
+# checksum refuses that), and its policies are dropped and replaced at install
+# time. Any new predicate text belongs in semantics.py, never on this list.
 HISTORICAL = {ROOT / "migrations" / "005_row_level_security.sql"}
 PREDICATE_FRAGMENTS = [
     "current_setting('app.purpose'",
@@ -22,6 +25,10 @@ PREDICATE_FRAGMENTS = [
     "a.consent_expiry",
     "a.lineage_id =",
 ]
+
+
+def test_allowlist_holds_only_migration_005():
+    assert HISTORICAL == {ROOT / "migrations" / "005_row_level_security.sql"}
 
 
 def test_predicate_text_exists_only_in_semantics():

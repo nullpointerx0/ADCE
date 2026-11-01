@@ -219,7 +219,8 @@ Every governed table also carries `lineage_id uuid NOT NULL` (migration 007), wi
 CREATE INDEX ON app.txn (lineage_id, collected_at);     -- enforcement path
 CREATE INDEX ON app.txn (artefact_id, collected_at);    -- evidence join
 ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
-  REFERENCES consent.consent_artefact (artefact_id, lineage_id);
+  REFERENCES consent.consent_artefact (artefact_id, lineage_id)
+  ON DELETE NO ACTION;   -- never CASCADE: that would erase governed rows outside adce_lifecycle
 ```
 
 `artefact_id` records which artefact authorised collection and never changes. `lineage_id` is what the policy matches on. The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
@@ -270,7 +271,7 @@ USING (
 );
 ```
 
-Policies are never written by hand or in a migration. `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
+Policies are never written by hand or in a migration (DECISIONS.md D8). `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
 
 Four details that must not be changed casually:
 
