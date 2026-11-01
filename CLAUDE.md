@@ -52,6 +52,7 @@ These are correctness requirements, not style preferences. If a change would vio
 - Timestamps are `timestamptz`, stored and compared in UTC.
 - Money and quantities are never floats.
 - Migrations are forward only and numbered `NNN_description.sql`. Never edit an applied migration.
+  - One documented exception, dated 2026-11-01: migration `007_lineage_key.sql` was edited after it was pushed, replacing its refusal of non-empty governed tables with an un-force, backfill, re-force step, so that databases holding rows can migrate. A later migration could not have done this, because 007 runs and refuses before any later migration is reached. The edit is tested on a populated database (`tests/integration/test_migration_007_backfill.py`). Recorded in `docs/DECISIONS.md` D8. There is no second exception.
 - Every policy-relevant column is indexed. If you add a predicate to a policy, add the index in the same change.
 - Tests accompany the change that needs them. An adversarial test is added whenever a new access path is introduced (new table, view, or function).
 

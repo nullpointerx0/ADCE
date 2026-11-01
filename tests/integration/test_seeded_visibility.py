@@ -51,8 +51,15 @@ def test_lapsed_artefacts_invisible_under_every_purpose(app_conn, seeded, handle
 
 
 def test_superseded_lineage_keeps_surviving_purposes(app_conn, seeded):
-    # DECISIONS.md D4: rows are enforced by lineage. Rows still tagged with the
-    # superseded artefact follow the successor's narrower purpose set.
+    """Supersession narrows purposes; it does not hide the lineage's rows.
+
+    Rows are enforced by lineage (DECISIONS.md D4), so rows still tagged with
+    the superseded artefact follow the successor's purpose set: visible under
+    LOAN_ASSESSMENT, which survived, and invisible under CROSS_SELL, which was
+    dropped. This test used to expect the superseded artefact's rows hidden
+    under every purpose. That expectation was the contradiction D4 resolves:
+    with it, supersession could only ever hide data, never narrow access.
+    """
     pair = seeded[FIXTURE_SUPERSEDED]
     old, new = pair["SUPERSEDED"], pair["ACTIVE"]
     assert old["txn_rows"] > 0 and new["txn_rows"] > 0

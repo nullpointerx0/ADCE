@@ -88,19 +88,33 @@ CREATE TRIGGER consent_artefact_lineage
   FOR EACH ROW EXECUTE FUNCTION consent.artefact_lineage();
 
 -- Governed side. The owner is bound by forced RLS and has no UPDATE policy,
--- so existing rows could not be backfilled here: an UPDATE would silently
--- touch nothing. Adding a NOT NULL column with no default instead fails on
--- any table that has rows, which is caught and explained.
+-- so a plain backfill would silently update nothing. Forcing is switched off
+-- for the backfill and back on straight after. DDL is transactional and the
+-- migration runs in one transaction, so no other session ever sees a table
+-- unforced, and a failure anywhere rolls forcing back on with everything else.
+--
+-- Fallback: if the backfill still leaves any row without a lineage (un-forcing
+-- did not take effect, or a row's artefact could not be matched), SET NOT NULL
+-- fails and the migration refuses loudly rather than continuing.
+--
+-- This block was edited after 007 was first applied: the one documented
+-- exception to append-only migrations (CLAUDE.md, DECISIONS.md D8).
 DO $$
 DECLARE
   t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['customer', 'account', 'txn', 'loan_application'] LOOP
+    EXECUTE format('ALTER TABLE app.%I ADD COLUMN lineage_id uuid', t);
+    EXECUTE format('ALTER TABLE app.%I NO FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format(
+      'UPDATE app.%I r SET lineage_id = a.lineage_id'
+      ' FROM consent.consent_artefact a WHERE a.artefact_id = r.artefact_id', t);
+    EXECUTE format('ALTER TABLE app.%I FORCE ROW LEVEL SECURITY', t);
     BEGIN
-      EXECUTE format('ALTER TABLE app.%I ADD COLUMN lineage_id uuid NOT NULL', t);
+      EXECUTE format('ALTER TABLE app.%I ALTER COLUMN lineage_id SET NOT NULL', t);
     EXCEPTION WHEN not_null_violation THEN
-      RAISE EXCEPTION 'app.% has rows; lineage_id cannot be backfilled under forced RLS', t
-        USING HINT = 'run make reset, then make up, make migrate and make seed';
+      RAISE EXCEPTION 'app.% has rows the lineage backfill did not reach', t
+        USING HINT = 'un-forcing row security did not take effect; run make reset, then make up, make migrate and make seed';
     END;
     EXECUTE format('CREATE INDEX %I ON app.%I (lineage_id, collected_at)', t || '_lineage_collected', t);
     -- A row's lineage must be its evidence artefact's lineage, so the

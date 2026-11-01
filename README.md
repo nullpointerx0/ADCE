@@ -38,6 +38,14 @@ make test
 
 The PostgreSQL bootstrap (role `adce_owner`, `pg_cron`, `pgcrypto`) runs only on an empty data volume. After changing it, run `make reset` before `make up`.
 
+**If you ran `make migrate` on a checkout from commit `d414ec9` to `afb2bf7`:** migration 007 was edited once after being pushed, on 2026-11-01 (the single documented exception, see `CLAUDE.md`). Your next `make migrate` stops with
+
+```
+migration refused: applied migration 007_lineage_key.sql has been edited
+```
+
+Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards local data, which is all synthetic.
+
 ### Database roles
 
 | Role | Superuser | Used for |

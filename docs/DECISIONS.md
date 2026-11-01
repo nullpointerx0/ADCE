@@ -256,6 +256,10 @@ Also added during item 1 and not asked for by FIXES: a governed row's `(artefact
 - **`ON DELETE NO ACTION`, explicit, never `CASCADE`.** A cascade would delete governed rows whenever an artefact row went, which is a silent erasure path outside `adce_lifecycle` and outside every policy. D5 keeps artefact rows permanently, so `NO ACTION` blocks nothing in practice.
 - **It is a constraint channel and must be registered for F2.** Referential integrity checks bypass row security, so this FK can reveal the existence of a hidden artefact. It goes in `consent.sealed_constraint` with a reason when F2 lands, or invariant check 9 fails the build.
 
+### Related: the one edit to an applied migration
+
+2026-11-01: migration 007 was edited after being pushed, replacing its refusal of non-empty governed tables with un-force, backfill and re-force inside its own transaction, keeping the refusal as a fallback if the backfill reaches nothing. A later migration could not do this, because 007 runs, and refuses, before any later migration is reached. This is the single documented exception to append-only migrations in CLAUDE.md. Databases that applied the earlier 007 need `make reset`.
+
 ### Related: assumptions without a solver
 
 `semantics.ASSUMPTIONS` records the at-most-one-ACTIVE-per-lineage invariant with the index that enforces it, and a test checks the index exists. Correct for now, since no SMT encoder exists yet. At M6 this acquires the symmetry POLICY_COMPILER section 3 already applies to conjuncts: **an entry in `ASSUMPTIONS` with no SMT encoder is a build failure**, exactly as a conjunct kind with only one renderer is.
