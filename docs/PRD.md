@@ -27,7 +27,7 @@ State this accurately. Do not claim the field is empty.
 A PostgreSQL-based system that:
 
 1. Receives signed consent artefacts, verifies them, and retains the originals as evidence.
-2. Compiles each artefact into row-level security policies, and proves the generated policy admits exactly the rows the artefact authorises.
+2. Compiles each artefact into row-level security policies, and proves the generated policies admit exactly the rows the artefact authorises, both for reading and for creating rows.
 3. Enforces those policies on every query, with no cooperation required from application code.
 4. Propagates withdrawal transactionally into query exclusion, then into physical erasure.
 5. Records every consent event in a tamper-evident log.

@@ -4,9 +4,12 @@ This is the project's main contribution. Generating policies is engineering. Pro
 
 ## 1. What faithfulness means
 
-Let `A` be the set of rows an artefact authorises a session to see, given the session's declared purpose and the current time. Let `P` be the set of rows the generated policy predicate admits under the same conditions.
+Faithfulness is two properties, checked separately, because reading a row and creating one are authorised by different predicates (section 2):
 
-The policy is **faithful** when `P = A`.
+- **Read.** Let `A_read` be the set of rows an artefact authorises a session to see, update or delete, given the session's declared purpose and the current time, and `P_read` the set admitted by the installed `SELECT` policy and the `USING` and `WITH CHECK` clauses of `UPDATE` and `DELETE`. Faithful when `P_read = A_read`.
+- **Create.** Let `A_create` be the set of new rows an artefact authorises a session to insert, and `P_create` the set admitted by the `INSERT` policy's `WITH CHECK`. Faithful when `P_create = A_create`.
+
+A policy set is faithful when both hold. Proving both is a stronger claim than proving the read path alone: an enforcement system whose proof covers only what it shows says nothing about what it lets an application write and later attribute to an artefact.
 
 Two distinct failures, which must never be reported as one number:
 
@@ -28,6 +31,14 @@ A row `r` of a governed table is authorised under artefact `a` and declared purp
 
 Condition 6 is static per table, resolved at compile time rather than evaluated per row.
 
+A new row `r` may be **created** under `a`, `p` and `t` when conditions 1 to 6 hold and also:
+
+7. `r.artefact_id = a.artefact_id` (DECISIONS.md D1, amended 2026-11-01)
+
+With conditions 1 and 2, `a` is the lineage's single ACTIVE artefact, so condition 7 says a new row's evidence tag names the artefact that authorises collecting it. Condition 7 applies to `INSERT` only. Rows collected before a supersession legitimately name the artefact that has since been superseded, and applying condition 7 to `UPDATE` would block maintenance of every such row (mutation M17).
+
+In `semantics.py` these are two named predicates, `authorises_read` (conditions 1 to 6) and `authorises_create` (1 to 7), not one predicate with a flag. `artefact_id`, `lineage_id` and `collected_at` are not updatable by `adce_app` at all (column privileges, invariant check 12), so an `UPDATE` cannot change the row's inputs to the read predicate.
+
 Since at most one artefact per lineage is ACTIVE, condition 2 makes the existential over `a` a lookup of that lineage's single ACTIVE artefact. Superseding an artefact therefore changes which purposes cover a lineage's rows without re-tagging any row.
 
 This list is the specification. Both the compiler and the verifier are written against it, so write it down once, in `src/adce/compiler/semantics.py`, and derive both from that module. If they are written independently there is a real risk they share a misunderstanding and the proof becomes circular. Guard against that with the mutation tests in section 7, which inject faults into the compiler only.
@@ -45,11 +56,14 @@ The compiler does not emit SQL directly. It emits a small IR, which is then rend
     {"kind": "status_active"},
     {"kind": "within_window"},
     {"kind": "purpose_in_set", "source": "session"},
-    {"kind": "within_data_life"}
+    {"kind": "within_data_life"},
+    {"kind": "evidence_is_active", "commands": ["INSERT"]}
   ],
   "static_guard": {"category": "BANK_TRANSACTIONS"}
 }
 ```
+
+Each conjunct carries `commands`, the policy commands it applies to, defaulting to all four (`SELECT`, `INSERT`, `UPDATE`, `DELETE`). The predicate for a command is the conjunction of the conjuncts whose `commands` include it, so the read and create predicates are rendered from one list.
 
 Each conjunct kind has exactly two renderers: `to_sql()` and `to_smt()`. Adding a conjunct kind without both is a build failure.
 
@@ -146,6 +160,8 @@ A verifier that always answers `FAITHFUL` would pass every test on correct input
 | M8 | Use `OR` where `AND` is required between conjuncts | `OVER_PERMISSIVE` |
 | M9 | Use artefact start without expiry | `OVER_PERMISSIVE` |
 | M10 | Compute data life in hours rather than days | both, depending on direction; assert the specific one |
+| M16 | Drop the evidence conjunct (condition 7) from `authorises_create` | `OVER_PERMISSIVE` on the **create** property. **Not** over-permissive on the read property, since it admits no extra reads: this is the mutation that shows the two properties are checked separately |
+| M17 | Apply the evidence conjunct to `UPDATE` as well | `UNDER_PERMISSIVE` on the read property: legitimate maintenance of rows whose evidence artefact has been superseded is blocked |
 
 **Artefact mutations** (valid compiler, corrupted artefact):
 

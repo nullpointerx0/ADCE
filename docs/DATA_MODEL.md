@@ -223,7 +223,7 @@ ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
   ON DELETE NO ACTION;   -- never CASCADE: that would erase governed rows outside adce_lifecycle
 ```
 
-`artefact_id` records which artefact authorised collection, and supersession never changes it. `lineage_id` is what the policy matches on. `adce_app` can still write both tags, but only within lineages its declared purpose can read (the write policies below); nothing yet requires a new row's `artefact_id` to be the lineage's ACTIVE artefact. The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
+`artefact_id` records which artefact authorised collection, and supersession never changes it. `lineage_id` is what the policy matches on. `adce_app` supplies both tags on `INSERT`, where the create predicate requires `artefact_id` to be the lineage's ACTIVE artefact, and can never `UPDATE` them, or `collected_at` (migration 009). The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
 
 ## 5. MongoDB collections
 
@@ -273,16 +273,16 @@ USING (
 
 Policies are never written by hand or in a migration (DECISIONS.md D8). `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
 
-Every governed table carries four policies, all for `adce_app` and all using the same rendered predicate:
+Every governed table carries four policies, all for `adce_app`:
 
-| Policy | Command | Clause |
-|---|---|---|
-| `<table>_consent` | SELECT | `USING` |
-| `<table>_app_insert` | INSERT | `WITH CHECK` |
-| `<table>_app_update` | UPDATE | `USING` and `WITH CHECK` |
-| `<table>_app_delete` | DELETE | `USING` |
+| Policy | Command | Clause | Predicate |
+|---|---|---|---|
+| `<table>_consent` | SELECT | `USING` | `authorises_read` |
+| `<table>_app_insert` | INSERT | `WITH CHECK` | `authorises_create` |
+| `<table>_app_update` | UPDATE | `USING` and `WITH CHECK` | `authorises_read` |
+| `<table>_app_delete` | DELETE | `USING` | `authorises_read` |
 
-So a session may insert, change or delete a row only in a lineage its declared purpose can read, and an UPDATE cannot move a row out of a visible lineage into one the session may not see (DECISIONS.md D1, FIXES.md item 2). A write refused by `WITH CHECK` fails with `new row violates row-level security policy`; an UPDATE or DELETE aimed at rows the session cannot see affects zero rows.
+`authorises_create` is `authorises_read` plus the condition that the new row's `artefact_id` is the lineage's ACTIVE artefact (POLICY_COMPILER section 2, condition 7). So a session may insert, change or delete a row only in a lineage its declared purpose can read, a new row's evidence tag names the artefact authorising its collection, and an UPDATE cannot move a row out of a visible lineage into one the session may not see (DECISIONS.md D1, FIXES.md item 2). A write refused by `WITH CHECK` fails with `new row violates row-level security policy`; an UPDATE or DELETE aimed at rows the session cannot see affects zero rows.
 
 Four details that must not be changed casually:
 
@@ -313,8 +313,11 @@ REVOKE ALL ON ALL TABLES IN SCHEMA consent, app FROM PUBLIC;
 
 GRANT USAGE ON SCHEMA consent, app TO adce_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA consent TO adce_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON app.customer, app.account, app.txn,
+GRANT SELECT, INSERT, DELETE ON app.customer, app.account, app.txn,
       app.loan_application TO adce_app;
+-- UPDATE is per column (migration 009): every governed column except
+-- artefact_id, lineage_id and collected_at, which adce_app can never change
+GRANT UPDATE (txn_id, account_id, amount, txn_time, merchant_category) ON app.txn TO adce_app;
 GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never update or delete
 ```
 

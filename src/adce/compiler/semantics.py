@@ -1,10 +1,18 @@
 """Authorisation semantics: the single source of every enforcement predicate.
 
-POLICY_COMPILER.md section 2. A row ``r`` of a governed table is authorised
-under declared purpose ``p`` at time ``t`` when some artefact ``a`` satisfies
-every condition in ``CONDITIONS``. Every policy predicate installed in the
-database is rendered from this module; no predicate text is written anywhere
-else (enforced by tests/adversarial/test_policy_source.py).
+POLICY_COMPILER.md sections 1 and 2. Two properties, each a predicate over a
+governed row ``r``, an artefact ``a``, the declared purpose ``p`` and time ``t``:
+
+- ``authorises_read``: ``r`` may be seen, updated or deleted. The conditions
+  of POLICY_COMPILER section 2.
+- ``authorises_create``: ``r`` may be inserted. ``authorises_read`` and also
+  ``r.artefact_id`` is the lineage's ACTIVE artefact, so a new row's evidence
+  tag names the artefact that authorised collecting it.
+
+Each conjunct names the commands it applies to; a predicate is the conjunction
+of the conjuncts for its command. Every installed policy is rendered from this
+module and no predicate text is written anywhere else (enforced by
+tests/adversarial/test_policy_source.py).
 
 Not yet here: condition 6 (category, FIXES.md item 5). The SMT encoding
 arrives with the verifier; ``ASSUMPTIONS`` records what it must assume.
@@ -21,6 +29,8 @@ NOW = "now()"
 # (consent.purpose forbids ''), so an undeclared purpose admits nothing.
 DECLARED_PURPOSE = "current_setting('app.purpose', true)"
 
+ALL_COMMANDS: frozenset[str] = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
+
 
 class Condition(Enum):
     LINEAGE = 1  # r.lineage_id = a.lineage_id (DECISIONS.md D4)
@@ -28,9 +38,36 @@ class Condition(Enum):
     WITHIN_WINDOW = 3  # a.consent_start <= t < a.consent_expiry
     PURPOSE_IN_SET = 4  # p in purposes(a)
     WITHIN_DATA_LIFE = 5  # r.collected_at + a.data_life_days > t
+    # 6 is the category condition, FIXES.md item 5
+    EVIDENCE_IS_ACTIVE = 7  # r.artefact_id = a.artefact_id (DECISIONS.md D1, 2026-11-01)
 
 
-CONDITIONS: tuple[Condition, ...] = tuple(Condition)
+@dataclass(frozen=True)
+class Conjunct:
+    condition: Condition
+    commands: frozenset[str] = ALL_COMMANDS
+
+
+CONJUNCTS: tuple[Conjunct, ...] = (
+    Conjunct(Condition.LINEAGE),
+    Conjunct(Condition.STATUS_ACTIVE),
+    Conjunct(Condition.WITHIN_WINDOW),
+    Conjunct(Condition.PURPOSE_IN_SET),
+    Conjunct(Condition.WITHIN_DATA_LIFE),
+    # Insert only: rows collected under an artefact that was later superseded
+    # legitimately keep naming it, and must stay maintainable (mutation M17).
+    Conjunct(Condition.EVIDENCE_IS_ACTIVE, frozenset({"INSERT"})),
+)
+
+
+def conditions_for(command: str) -> tuple[Condition, ...]:
+    if command not in ALL_COMMANDS:
+        raise ValueError(f"unknown command {command!r}")
+    return tuple(c.condition for c in CONJUNCTS if command in c.commands)
+
+
+READ_CONDITIONS = conditions_for("SELECT")
+CREATE_CONDITIONS = conditions_for("INSERT")
 
 
 def conjunct_sql(condition: Condition, row: str) -> str:
@@ -47,16 +84,27 @@ def conjunct_sql(condition: Condition, row: str) -> str:
             return f"ap.purpose_code = {DECLARED_PURPOSE}"
         case Condition.WITHIN_DATA_LIFE:
             return f"{row}.collected_at + make_interval(days => a.data_life_days) > {NOW}"
+        case Condition.EVIDENCE_IS_ACTIVE:
+            # With LINEAGE and STATUS_ACTIVE, a is the lineage's one ACTIVE artefact.
+            return f"a.artefact_id = {row}.artefact_id"
     raise ValueError(f"no SQL rendering for {condition}")
 
 
-def authorised_sql(row: str, conditions: tuple[Condition, ...] = CONDITIONS) -> str:
+def authorised_sql(row: str, conditions: tuple[Condition, ...]) -> str:
     """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``."""
     joins = ""
     if Condition.PURPOSE_IN_SET in conditions:
         joins = " JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id"
     where = " AND ".join(f"({conjunct_sql(c, row)})" for c in conditions)
     return f"EXISTS (SELECT 1 FROM consent.consent_artefact a{joins} WHERE {where})"
+
+
+def authorises_read_sql(row: str) -> str:
+    return authorised_sql(row, READ_CONDITIONS)
+
+
+def authorises_create_sql(row: str) -> str:
+    return authorised_sql(row, CREATE_CONDITIONS)
 
 
 @dataclass(frozen=True)

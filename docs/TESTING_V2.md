@@ -18,6 +18,8 @@ Demonstrate the check works the way checks 1, 3 and 6 were demonstrated: inside 
 
 **New check 11 (D6).** No module under `src/adce/` imports anything under `bench/`.
 
+**New check 12 (D1, amended 2026-11-01).** `adce_app` holds no `UPDATE` privilege on `artefact_id`, `lineage_id` or `collected_at` of any governed table, and no table-level `UPDATE` that would cover them.
+
 ## 2. New cases on existing groups
 
 | # | Group | Case | Expected |
@@ -25,7 +27,8 @@ Demonstrate the check works the way checks 1, 3 and 6 were demonstrated: inside 
 | D7 | Lifecycle | Supersession narrows purposes from {LOAN_ASSESSMENT, CROSS_SELL} to {LOAN_ASSESSMENT} | Rows visible under LOAN_ASSESSMENT, zero under CROSS_SELL, and `xmin` unchanged on a sampled row (no re-tagging) |
 | D9 | Lifecycle | `adce_lifecycle` deletes rows of an ACTIVE in-window artefact | Zero rows affected |
 | D10 | Lifecycle | `adce_lifecycle` attempts `INSERT` into a governed table | Permission denied |
-| D11 | Lifecycle | `adce_app` attempts `UPDATE` moving a row to a lineage it cannot see | Rejected by `WITH CHECK` |
+| D11a | Lifecycle | `adce_app` attempts `UPDATE` of `artefact_id`, `lineage_id` or `collected_at` | Permission denied, SQLSTATE 42501, raised with `WHERE false` so no policy is evaluated |
+| D11b | Lifecycle | A row passes `UPDATE`'s `USING`, then the session purpose is switched inside the `SET` expression so the new row is invisible at `WITH CHECK` | Rejected by `WITH CHECK`, SQLSTATE 42501; the same statement reaching no row succeeds. With the tags and `collected_at` frozen this is the only way `UPDATE`'s `WITH CHECK` can fire, since `USING` and `WITH CHECK` read consent state from one snapshot |
 | F8 | Artefacts | CM B issues an artefact superseding CM A's | 422, `CROSS_ISSUER_SUPERSESSION` |
 | F9 | Artefacts | Withdrawal signed by CM B targeting CM A's artefact | 422, `WITHDRAWAL_ISSUER_MISMATCH` |
 | F10 | Artefacts | Signature vectors V5, V6, V10 from SIGNING.md | Per that table. V5 verifies, V6 and V10 do not |

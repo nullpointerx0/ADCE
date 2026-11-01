@@ -210,3 +210,25 @@ def test_no_governed_foreign_key_into_consent_cascades(owner_conn):
     assert sum(name.endswith("_lineage_evidence_fkey") for _, name, _, _ in keys) == 4
     not_no_action = [(t, n, d, u) for t, n, d, u in keys if (d, u) != ("a", "a")]
     assert not_no_action == [], f"keys that cascade, set null or set default: {not_no_action}"
+
+
+FROZEN_COLUMNS = ("artefact_id", "lineage_id", "collected_at")
+
+
+def test_12_adce_app_cannot_update_row_tags_or_collected_at(owner_conn):
+    # DECISIONS.md D1, amended 2026-11-01. Moving the tags rewrites evidence;
+    # moving collected_at forward revives rows past their data life.
+    tables = [f"app.{t}" for t in GOVERNED_TABLES]
+    for table in tables:
+        table_level = owner_conn.execute(
+            "SELECT has_table_privilege('adce_app', %s, 'UPDATE')", (table,)
+        ).fetchone()[0]
+        assert not table_level, f"table-level UPDATE on {table} covers every column"
+        for column in FROZEN_COLUMNS:
+            assert not owner_conn.execute(
+                "SELECT has_column_privilege('adce_app', %s, %s, 'UPDATE')", (table, column)
+            ).fetchone()[0], f"adce_app can UPDATE {table}.{column}"
+        # non-vacuity: the rest of the row is still maintainable
+        assert owner_conn.execute(
+            "SELECT has_any_column_privilege('adce_app', %s, 'UPDATE')", (table,)
+        ).fetchone()[0], table

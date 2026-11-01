@@ -11,7 +11,7 @@ import pytest
 from psycopg import errors
 
 from adce.seed.generate import FIXTURE_WITHDRAWN
-from tests.helpers import drop_principal, make_lineage
+from tests.helpers import drop_principal, make_lineage, supersede
 
 INSERT_TXN = """
     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
@@ -43,9 +43,13 @@ def app_tx(conn, purpose):
         yield conn
 
 
-def _refused(conn, statement, params):
-    with pytest.raises(errors.InsufficientPrivilege, match="row-level security"), conn.transaction():
+def _refused(conn, statement, params=()):
+    """The statement fails with SQLSTATE 42501. Both a policy WITH CHECK
+    failure and a missing privilege use it; tests that need to tell them
+    apart do so structurally, not by message."""
+    with pytest.raises(errors.InsufficientPrivilege) as caught, conn.transaction():
         conn.execute(statement, params)
+    assert caught.value.sqlstate == "42501"
 
 
 def test_control_insert_under_covering_purpose_succeeds(app_conn, lineages):
@@ -79,15 +83,67 @@ def test_insert_tagged_to_withdrawn_lineage_is_refused(app_conn, lineages, seede
         _refused(app_conn, INSERT_TXN, (loan["account_id"], withdrawn, withdrawn))
 
 
-@pytest.mark.attack("D11")
-def test_d11_update_moving_row_to_invisible_lineage_is_refused(app_conn, lineages):
-    loan, cross = lineages
+def test_insert_naming_a_superseded_artefact_as_evidence_is_refused(app_conn, lineages, super_conn):
+    # DECISIONS.md D1, amended 2026-11-01: a new row's evidence tag must be the
+    # artefact that authorises collecting it, the lineage's ACTIVE artefact.
+    loan, _ = lineages
+    successor = supersede(super_conn, loan, loan["artefact_id"], ["LOAN_ASSESSMENT"])
+    super_conn.commit()
     with app_tx(app_conn, "LOAN_ASSESSMENT"):
-        _refused(
-            app_conn,
-            "UPDATE app.txn SET artefact_id = %s, lineage_id = %s WHERE txn_id = %s",
-            (cross["artefact_id"], cross["lineage_id"], loan["txn_ids"][0]),
-        )
+        _refused(app_conn, INSERT_TXN, (loan["account_id"], loan["artefact_id"], loan["lineage_id"]))
+        # control: the same row naming the successor is accepted
+        assert app_conn.execute(
+            INSERT_TXN, (loan["account_id"], successor, loan["lineage_id"])
+        ).rowcount == 1
+
+
+def test_control_rows_naming_a_superseded_artefact_stay_maintainable(app_conn, lineages, super_conn):
+    # The evidence condition is insert-only. Applying it to UPDATE (mutation
+    # M17) would block maintenance of every row collected before a supersession.
+    loan, _ = lineages
+    supersede(super_conn, loan, loan["artefact_id"], ["LOAN_ASSESSMENT"])
+    super_conn.commit()
+    with app_tx(app_conn, "LOAN_ASSESSMENT"):
+        assert app_conn.execute(
+            "UPDATE app.txn SET amount = 2.00 WHERE lineage_id = %s", (loan["lineage_id"],)
+        ).rowcount == len(loan["txn_ids"])
+
+
+@pytest.mark.attack("D11a")
+@pytest.mark.parametrize("column", ["artefact_id", "lineage_id", "collected_at"])
+def test_d11a_updating_a_frozen_column_is_refused_by_privilege(app_conn, lineages, column):
+    # WHERE false reaches no row, so no policy is evaluated: a 42501 here can
+    # only be the missing column privilege. collected_at is in the list because
+    # moving it forward would revive rows past their data life.
+    with app_tx(app_conn, "LOAN_ASSESSMENT"):
+        _refused(app_conn, f"UPDATE app.txn SET {column} = {column} WHERE false")
+
+
+SWITCH_PURPOSE_IN_SET = """
+    UPDATE app.txn
+    SET amount = amount + CASE WHEN set_config('app.purpose', 'CROSS_SELL', true) IS NULL
+                               THEN 1 ELSE 0 END
+    WHERE lineage_id = %s {extra}
+"""
+
+
+@pytest.mark.attack("D11b")
+def test_d11b_update_with_check_refuses_a_row_invisible_at_check_time(app_conn, lineages):
+    # With the tags and collected_at frozen, no updatable column appears in
+    # the predicate, and USING and WITH CHECK read consent state from the same
+    # snapshot. The one input that can differ between them is the declared
+    # purpose: here the row passes USING under LOAN_ASSESSMENT, the SET
+    # expression switches the purpose, and WITH CHECK must refuse the new row,
+    # which CROSS_SELL cannot read.
+    loan, _ = lineages
+    with app_tx(app_conn, "LOAN_ASSESSMENT"):
+        _refused(app_conn, SWITCH_PURPOSE_IN_SET.format(extra=""), (loan["lineage_id"],))
+    # Structural check that the refusal above was the policy, not a privilege:
+    # the same statement reaching no row succeeds.
+    with app_tx(app_conn, "LOAN_ASSESSMENT"):
+        assert app_conn.execute(
+            SWITCH_PURPOSE_IN_SET.format(extra="AND false"), (loan["lineage_id"],)
+        ).rowcount == 0
 
 
 @pytest.mark.parametrize(

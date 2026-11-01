@@ -36,6 +36,11 @@ Option A is the only one where the deleting identity is still inside the enforce
 
 The documents never said where an inserting application gets the `artefact_id` it must tag a row with. Settled here: the application supplies it explicitly, and an `INSERT` policy's `WITH CHECK` requires that the referenced artefact is ACTIVE, in window, covers the session's declared purpose, and covers the table's category. An application therefore cannot tag a row to an artefact that does not authorise the purpose it is currently operating under. See FIXES.md item 2 for the policy text.
 
+**Amended 2026-11-01**, after FIXES item 2 landed. Item 2 made the `WITH CHECK` identical to the read predicate, which is keyed on lineage, so it did not constrain the evidence tag: `adce_app` could insert a row naming a superseded artefact of an active lineage, and an `UPDATE` could move a row's tags to another visible lineage or move `collected_at` forward past the data-life boundary. Two additions, both binding:
+
+1. **Create predicate.** `INSERT` is held to `authorises_create`, which is the read predicate and also `r.artefact_id` = the lineage's ACTIVE artefact. Insert only: older rows legitimately name superseded artefacts. M6 therefore proves two faithfulness properties, read and create (POLICY_COMPILER section 1), with mutations M16 and M17 distinguishing them.
+2. **Frozen columns.** `adce_app` holds column-level `UPDATE` on every governed column except `artefact_id`, `lineage_id` and `collected_at` (migration 009, invariant check 12). Moving `collected_at` forward would revive rows past their data life with the `WITH CHECK` passing, which defeats FR4.4.
+
 ---
 
 ## D2. Category model (blocks M6)

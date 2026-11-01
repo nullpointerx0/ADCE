@@ -78,16 +78,20 @@ def policy_specs(table: str) -> list[PolicySpec]:
     """Every policy a governed table carries.
 
     Writes by adce_app are held to the read predicate (DECISIONS.md D1, FIXES.md
-    item 2): a session may insert, keep, or move a row only into a lineage its
-    declared purpose can read. UPDATE needs both clauses, or a row could be
-    moved out of a visible lineage into one the session may not see.
+    item 2), and inserts to the create predicate, which also requires the new
+    row's evidence tag to be the lineage's ACTIVE artefact. UPDATE needs both
+    clauses, or a row could be moved out of a visible lineage into one the
+    session may not see. The tags and collected_at are not updatable by
+    adce_app at all (column privileges, migration 009).
     """
-    authorised = semantics.authorised_sql(f"app.{table}")
+    row = f"app.{table}"
+    read = semantics.authorises_read_sql(row)
+    create = semantics.authorises_create_sql(row)
     return [
-        PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", authorised, None),
-        PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, authorised),
-        PolicySpec(table, f"{table}_app_update", "UPDATE", "adce_app", authorised, authorised),
-        PolicySpec(table, f"{table}_app_delete", "DELETE", "adce_app", authorised, None),
+        PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", read, None),
+        PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, create),
+        PolicySpec(table, f"{table}_app_update", "UPDATE", "adce_app", read, read),
+        PolicySpec(table, f"{table}_app_delete", "DELETE", "adce_app", read, None),
     ]
 
 
