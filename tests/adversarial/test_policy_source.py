@@ -5,6 +5,7 @@ somewhere else in the repository, and an installed policy that no longer
 matches what semantics.py renders.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -48,30 +49,35 @@ def test_each_governed_table_has_exactly_the_installed_policies(owner_conn):
             "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass ORDER BY polname",
             (f"app.{table}",),
         ).fetchall()
-        assert names == [(f"{table}_consent",)], table
+        assert [n for (n,) in names] == sorted(s.name for s in install.policy_specs(table)), table
+
+
+POLICY_SHAPE = """
+    SELECT polcmd, polpermissive, polroles::regrole[]::text,
+           pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid)
+    FROM pg_policy WHERE polrelid = %s::regclass AND polname = %s
+"""
 
 
 def test_installed_policies_match_semantics(owner_conn):
     # PostgreSQL normalises an expression when it stores it, so a probe policy
-    # created from the rendered text and the installed policy compare equal
-    # exactly when they are the same predicate.
+    # created from the same spec and the installed policy compare equal exactly
+    # when command, role, USING and WITH CHECK are all the same.
     tables = install.governed_tables(owner_conn)
     assert tables
+    compared = 0
     with owner_conn.transaction(force_rollback=True):
         for table in tables:
-            owner_conn.execute(
-                f"CREATE POLICY drift_probe ON app.{table} FOR SELECT TO adce_app"
-                f" USING ({semantics.authorised_sql(f'app.{table}')})"
-            )
-            installed, rendered = (
-                owner_conn.execute(
-                    "SELECT pg_get_expr(polqual, polrelid) FROM pg_policy"
-                    " WHERE polrelid = %s::regclass AND polname = %s",
-                    (f"app.{table}", name),
-                ).fetchone()[0]
-                for name in (f"{table}_consent", "drift_probe")
-            )
-            assert installed == rendered, table
+            for spec in install.policy_specs(table):
+                probe = replace(spec, name=f"probe_{spec.name}")
+                owner_conn.execute(probe.ddl())
+                installed, rendered = (
+                    owner_conn.execute(POLICY_SHAPE, (f"app.{table}", name)).fetchone()
+                    for name in (spec.name, probe.name)
+                )
+                assert installed == rendered, spec.name
+                compared += 1
+    assert compared == 4 * len(tables)
 
 
 @pytest.mark.parametrize("assumption", semantics.ASSUMPTIONS, ids=lambda a: a.enforced_by)

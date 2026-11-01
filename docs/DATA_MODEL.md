@@ -223,7 +223,7 @@ ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
   ON DELETE NO ACTION;   -- never CASCADE: that would erase governed rows outside adce_lifecycle
 ```
 
-`artefact_id` records which artefact authorised collection and never changes. `lineage_id` is what the policy matches on. The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
+`artefact_id` records which artefact authorised collection, and supersession never changes it. `lineage_id` is what the policy matches on. `adce_app` can still write both tags, but only within lineages its declared purpose can read (the write policies below); nothing yet requires a new row's `artefact_id` to be the lineage's ACTIVE artefact. The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
 
 ## 5. MongoDB collections
 
@@ -272,6 +272,17 @@ USING (
 ```
 
 Policies are never written by hand or in a migration (DECISIONS.md D8). `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
+
+Every governed table carries four policies, all for `adce_app` and all using the same rendered predicate:
+
+| Policy | Command | Clause |
+|---|---|---|
+| `<table>_consent` | SELECT | `USING` |
+| `<table>_app_insert` | INSERT | `WITH CHECK` |
+| `<table>_app_update` | UPDATE | `USING` and `WITH CHECK` |
+| `<table>_app_delete` | DELETE | `USING` |
+
+So a session may insert, change or delete a row only in a lineage its declared purpose can read, and an UPDATE cannot move a row out of a visible lineage into one the session may not see (DECISIONS.md D1, FIXES.md item 2). A write refused by `WITH CHECK` fails with `new row violates row-level security policy`; an UPDATE or DELETE aimed at rows the session cannot see affects zero rows.
 
 Four details that must not be changed casually:
 

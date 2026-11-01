@@ -22,6 +22,7 @@ ACCESS EXCLUSIVE on each governed table (ARCHITECTURE.md section 4).
 import argparse
 import logging
 import sys
+from dataclasses import dataclass
 
 import psycopg
 from psycopg import sql
@@ -45,12 +46,49 @@ def governed_tables(conn: psycopg.Connection) -> list[str]:
     return [r[0] for r in rows]
 
 
-def read_policy(table: str) -> sql.Composed:
-    return sql.SQL("CREATE POLICY {} ON {} FOR SELECT TO adce_app USING ({})").format(
-        sql.Identifier(f"{table}_consent"),
-        sql.Identifier("app", table),
-        sql.SQL(semantics.authorised_sql(f"app.{table}")),
-    )
+@dataclass(frozen=True)
+class PolicySpec:
+    """One policy on one governed table. ``using`` and ``check`` are rendered
+    by ``semantics``; ``None`` means the clause is absent."""
+
+    table: str
+    name: str
+    command: str
+    role: str
+    using: str | None
+    check: str | None
+
+    def ddl(self) -> sql.Composed:
+        parts = [
+            sql.SQL("CREATE POLICY {} ON {} FOR {} TO {}").format(
+                sql.Identifier(self.name),
+                sql.Identifier("app", self.table),
+                sql.SQL(self.command),
+                sql.Identifier(self.role),
+            )
+        ]
+        if self.using is not None:
+            parts.append(sql.SQL("USING ({})").format(sql.SQL(self.using)))
+        if self.check is not None:
+            parts.append(sql.SQL("WITH CHECK ({})").format(sql.SQL(self.check)))
+        return sql.SQL(" ").join(parts)
+
+
+def policy_specs(table: str) -> list[PolicySpec]:
+    """Every policy a governed table carries.
+
+    Writes by adce_app are held to the read predicate (DECISIONS.md D1, FIXES.md
+    item 2): a session may insert, keep, or move a row only into a lineage its
+    declared purpose can read. UPDATE needs both clauses, or a row could be
+    moved out of a visible lineage into one the session may not see.
+    """
+    authorised = semantics.authorised_sql(f"app.{table}")
+    return [
+        PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", authorised, None),
+        PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, authorised),
+        PolicySpec(table, f"{table}_app_update", "UPDATE", "adce_app", authorised, authorised),
+        PolicySpec(table, f"{table}_app_delete", "DELETE", "adce_app", authorised, None),
+    ]
 
 
 class UnverifiedPolicy(RuntimeError):
@@ -70,23 +108,24 @@ def verify(table: str, policy: sql.Composed, *, allow_unverified_pre_m6: bool) -
 
 def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) -> list[str]:
     tables = governed_tables(conn)
-    policies = {table: read_policy(table) for table in tables}
+    policies = {table: policy_specs(table) for table in tables}
     # Verify everything before touching anything, so a refusal changes nothing.
-    for table, policy in policies.items():
-        verify(table, policy, allow_unverified_pre_m6=allow_unverified_pre_m6)
+    for table, specs in policies.items():
+        for spec in specs:
+            verify(table, spec.ddl(), allow_unverified_pre_m6=allow_unverified_pre_m6)
     if allow_unverified_pre_m6:
         # Every time, so the bypass can never be silently in effect, for
         # example during a benchmark run (DECISIONS.md D8).
         log.warning(
             "installing %d UNVERIFIED policies (--pre-m6-unverified) on %s;"
             " no faithfulness verification has run",
-            len(policies),
+            sum(len(specs) for specs in policies.values()),
             ", ".join(f"app.{t}" for t in policies),
         )
 
     installed = []
     with conn.transaction():
-        for table, policy in policies.items():
+        for table, specs in policies.items():
             existing = conn.execute(
                 "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass",
                 (f"app.{table}",),
@@ -97,7 +136,8 @@ def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) 
                         sql.Identifier(name), sql.Identifier("app", table)
                     )
                 )
-            conn.execute(policy)
+            for spec in specs:
+                conn.execute(spec.ddl())
             installed.append(f"app.{table}")
     return installed
 
