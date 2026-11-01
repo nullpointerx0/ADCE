@@ -29,7 +29,7 @@ A row `r` of a governed table is authorised under artefact `a` and declared purp
 5. `r.collected_at + a.data_life_days > t`
 6. the category of `r`'s table is in the category set of `a`
 
-Condition 6 is static per table, resolved at compile time rather than evaluated per row.
+Condition 6 is half static. The table's category is static: it comes from `consent.table_category` (DECISIONS.md D2) and is written into the policy as a literal when the policy is compiled. The artefact's category set is not static, so the conjunct is a runtime `EXISTS` over `consent.artefact_category` for that literal, served by its primary key. The installer refuses to install anything if a governed table has no `table_category` row (FIXES.md item 5); invariant check 8 catches such a table before anyone runs the installer. *(Corrected 2026-11-01: this said condition 6 was resolved entirely at compile time.)*
 
 A new row `r` may be **created** under `a`, `p` and `t` when conditions 1 to 6 hold and also:
 

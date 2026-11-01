@@ -236,6 +236,37 @@ def test_7b_consent_event_owner_is_adce_owner(owner_conn):
     assert owner == "adce_owner"
 
 
+def test_8_every_forced_rls_app_table_has_a_category(owner_conn):
+    # The installer refuses without one; this catches the table being added
+    # in a migration before anyone runs the installer (FIXES.md item 5).
+    missing = owner_conn.execute(
+        """
+        SELECT c.relname FROM pg_class c
+        WHERE c.relnamespace = 'app'::regnamespace AND c.relkind IN ('r', 'p')
+          AND c.relforcerowsecurity
+          AND NOT EXISTS (SELECT 1 FROM consent.table_category tc
+                          WHERE tc.schema_name = 'app' AND tc.table_name = c.relname)
+        """
+    ).fetchall()
+    assert missing == [], f"forced-RLS tables in app with no table_category row: {missing}"
+    mapped = dict(owner_conn.execute(
+        "SELECT table_name, category_code FROM consent.table_category WHERE schema_name = 'app'"
+    ).fetchall())
+    # DECISIONS.md D2, as confirmed.
+    assert mapped == {"customer": "CONTACT_DETAILS", "account": "ACCOUNT_DETAILS",
+                      "txn": "BANK_TRANSACTIONS", "loan_application": "LOAN_DETAILS"}
+
+
+def test_8_detects_a_governed_table_with_no_category(owner_conn):
+    # Demonstration that check 8 is not vacuous.
+    with owner_conn.transaction(force_rollback=True):
+        owner_conn.execute(
+            "DELETE FROM consent.table_category WHERE schema_name = 'app' AND table_name = 'txn'"
+        )
+        with pytest.raises(AssertionError):
+            test_8_every_forced_rls_app_table_has_a_category(owner_conn)
+
+
 def test_no_governed_foreign_key_into_consent_cascades(owner_conn):
     # DECISIONS.md D8: a cascading delete from consent into app would be an
     # erasure path outside adce_lifecycle and outside every policy.
@@ -367,6 +398,7 @@ LIFECYCLE_CONSENT_READABLE = {
                          "consent_expiry", "data_life_days"},
     "artefact_purpose": None,  # None: every column
     "artefact_category": None,
+    "table_category": None,
     "erasure_task": None,
 }
 

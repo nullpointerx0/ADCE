@@ -44,12 +44,15 @@ def test_predicate_text_exists_only_in_semantics():
 
 
 def test_each_governed_table_has_exactly_the_installed_policies(owner_conn):
-    for table in install.governed_tables(owner_conn):
+    tables = install.governed_tables(owner_conn)
+    categories = install.table_categories(owner_conn, tables)
+    for table in tables:
         names = owner_conn.execute(
             "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass ORDER BY polname",
             (f"app.{table}",),
         ).fetchall()
-        assert [n for (n,) in names] == sorted(s.name for s in install.policy_specs(table)), table
+        expected = sorted(s.name for s in install.policy_specs(table, categories[table]))
+        assert [n for (n,) in names] == expected, table
 
 
 POLICY_SHAPE = """
@@ -65,10 +68,11 @@ def test_installed_policies_match_semantics(owner_conn):
     # when command, role, USING and WITH CHECK are all the same.
     tables = install.governed_tables(owner_conn)
     assert tables
+    categories = install.table_categories(owner_conn, tables)
     compared = 0
     with owner_conn.transaction(force_rollback=True):
         for table in tables:
-            for spec in install.policy_specs(table):
+            for spec in install.policy_specs(table, categories[table]):
                 probe = replace(spec, name=f"probe_{spec.name}")
                 owner_conn.execute(probe.ddl())
                 installed, rendered = (

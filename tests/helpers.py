@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import psycopg
 
 from adce.db.session import set_local_purpose
+from adce.seed.generate import CATEGORIES
 
 
 def declare_purpose(conn: psycopg.Connection, value: str) -> None:
@@ -56,10 +57,12 @@ def visible_lineage_rows(conn: psycopg.Connection, purpose: str, lineage_id) -> 
 
 
 def insert_artefact(conn: psycopg.Connection, principal_id, purposes, *, supersedes=None,
-                    lineage_id=None, status="ACTIVE"):
+                    lineage_id=None, status="ACTIVE", categories=CATEGORIES):
     """Insert an in-window artefact directly. Superuser only: ingestion is not built yet.
 
-    ``lineage_id=None`` leaves it to the lineage trigger.
+    ``lineage_id=None`` leaves it to the lineage trigger. ``categories``
+    defaults to all four, so only tests about the category condition need to
+    think about it.
     """
     artefact_id = uuid.uuid4()
     conn.execute(
@@ -77,6 +80,10 @@ def insert_artefact(conn: psycopg.Connection, principal_id, purposes, *, superse
     for code in purposes:
         conn.execute(
             "INSERT INTO consent.artefact_purpose VALUES (%s, %s)", (artefact_id, code)
+        )
+    for code in categories:
+        conn.execute(
+            "INSERT INTO consent.artefact_category VALUES (%s, %s)", (artefact_id, code)
         )
     return artefact_id
 

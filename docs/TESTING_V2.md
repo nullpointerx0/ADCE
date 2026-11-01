@@ -42,7 +42,7 @@ Existing states are five. Three more:
 
 | State | Contents | Exercises |
 |---|---|---|
-| F6 | Artefact whose category set omits one governed table's category | D2, condition 6. Without this the category conjunct is untested |
+| F6 | Artefact whose category set omits one governed table's category | D2, condition 6. Without this the category conjunct is untested. Seeded as `fixture-no-loan-details@testcm` (FIXES.md item 5): ACTIVE, in window, LOAN_ASSESSMENT, every category but `LOAN_DETAILS`, rows in all four tables. Tested by `tests/integration/test_category_condition.py`, including that its loan rows are erasable by `adce_lifecycle` and its other rows are not |
 | F7 | Two ACTIVE artefacts from different Consent Managers, overlapping categories, different purposes and data lives | F4, and the signing algorithm selection |
 | F8 | A lineage three artefacts deep, with the middle one narrowing purposes | D4, and F5's purpose-history replay |
 

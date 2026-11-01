@@ -43,6 +43,20 @@ CREATE TABLE consent.data_category (
   description    text NOT NULL,
   is_sensitive   boolean NOT NULL DEFAULT false
 );
+-- The four codes are created by migration 016, not by the seed.
+
+-- Migration 016 (DECISIONS.md D2): each governed table's category, total over
+-- governed tables (invariant check 8). Read by the policy installer, which
+-- renders condition 6 with the category as a literal; no policy reads it at
+-- run time.
+CREATE TABLE consent.table_category (
+  schema_name   text NOT NULL,
+  table_name    text NOT NULL,
+  category_code text NOT NULL REFERENCES consent.data_category (category_code),
+  PRIMARY KEY (schema_name, table_name)
+);
+-- app.customer CONTACT_DETAILS, app.account ACCOUNT_DETAILS,
+-- app.txn BANK_TRANSACTIONS, app.loan_application LOAN_DETAILS
 
 CREATE TYPE consent.artefact_status AS ENUM ('ACTIVE','WITHDRAWN','EXPIRED','SUPERSEDED');
 
@@ -337,6 +351,7 @@ GRANT SELECT (txn_id, lineage_id, collected_at) ON app.txn TO adce_lifecycle;  -
 GRANT SELECT (artefact_id, lineage_id, status, consent_start, consent_expiry, data_life_days)
   ON consent.consent_artefact TO adce_lifecycle;
 GRANT SELECT ON consent.artefact_purpose, consent.artefact_category TO adce_lifecycle;
+GRANT SELECT ON consent.table_category TO adce_lifecycle;  -- migration 016
 GRANT SELECT, UPDATE ON consent.erasure_task TO adce_lifecycle;
 GRANT INSERT ON consent.consent_event TO adce_lifecycle;
 GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;

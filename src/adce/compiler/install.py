@@ -46,6 +46,30 @@ def governed_tables(conn: psycopg.Connection) -> list[str]:
     return [r[0] for r in rows]
 
 
+class MissingCategory(RuntimeError):
+    """Raised instead of installing when a governed table has no data category."""
+
+
+def table_categories(conn: psycopg.Connection, tables: list[str]) -> dict[str, str]:
+    """Each governed table's data category, from ``consent.table_category``.
+
+    Fails closed: a governed table with no category gets no policy rendered,
+    and installation refuses as a whole rather than install the others,
+    because a table without its category conjunct would be more permissive
+    than the specification (FIXES.md item 5)."""
+    rows = conn.execute(
+        "SELECT table_name, category_code FROM consent.table_category WHERE schema_name = 'app'"
+    ).fetchall()
+    categories = dict(rows)
+    missing = [t for t in tables if t not in categories]
+    if missing:
+        raise MissingCategory(
+            "refusing to install: no consent.table_category row for "
+            + ", ".join(f"app.{t}" for t in missing)
+        )
+    return {t: categories[t] for t in tables}
+
+
 @dataclass(frozen=True)
 class PolicySpec:
     """One policy on one governed table. ``using`` and ``check`` are rendered
@@ -74,8 +98,8 @@ class PolicySpec:
         return sql.SQL(" ").join(parts)
 
 
-def policy_specs(table: str) -> list[PolicySpec]:
-    """Every policy a governed table carries.
+def policy_specs(table: str, category: str) -> list[PolicySpec]:
+    """Every policy a governed table in data category ``category`` carries.
 
     Writes by adce_app are held to the read predicate (DECISIONS.md D1, FIXES.md
     item 2), and inserts to the create predicate, which also requires the new
@@ -85,9 +109,9 @@ def policy_specs(table: str) -> list[PolicySpec]:
     adce_app at all (column privileges, migration 009).
     """
     row = f"app.{table}"
-    read = semantics.authorises_read_sql(row)
-    create = semantics.authorises_create_sql(row)
-    erasable = semantics.erasable_sql(row)
+    read = semantics.authorises_read_sql(row, category)
+    create = semantics.authorises_create_sql(row, category)
+    erasable = semantics.erasable_sql(row, category)
     return [
         PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", read, None),
         PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, create),
@@ -119,7 +143,8 @@ def verify(table: str, policy: sql.Composed, *, allow_unverified_pre_m6: bool) -
 
 def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) -> list[str]:
     tables = governed_tables(conn)
-    policies = {table: policy_specs(table) for table in tables}
+    categories = table_categories(conn, tables)
+    policies = {table: policy_specs(table, categories[table]) for table in tables}
     # Verify everything before touching anything, so a refusal changes nothing.
     for table, specs in policies.items():
         for spec in specs:
@@ -166,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     with psycopg.connect(args.dsn or config.owner_dsn()) as conn:
         try:
             installed = install(conn, allow_unverified_pre_m6=args.pre_m6_unverified)
-        except UnverifiedPolicy as exc:
+        except (UnverifiedPolicy, MissingCategory) as exc:
             print(f"install refused: {exc}", file=sys.stderr)
             return 1
         for table in installed:

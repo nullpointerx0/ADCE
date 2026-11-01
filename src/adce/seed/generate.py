@@ -49,12 +49,9 @@ PURPOSES = [
     ("CROSS_SELL", "Offer other products", 90),
     ("FRAUD_MONITORING", "Detect fraudulent transactions", 730),
 ]
-CATEGORIES = [
-    ("CONTACT_DETAILS", "Name and phone number"),
-    ("ACCOUNT_DETAILS", "Account type and opening date"),
-    ("BANK_TRANSACTIONS", "Transaction history"),
-    ("LOAN_DETAILS", "Loan application details"),
-]
+# Created by migration 016 with each governed table's category; the seed
+# only refers to them.
+CATEGORIES = ["CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS", "LOAN_DETAILS"]
 
 # One principal per artefact state, at fixed handles, so tests can find them.
 # TESTING.md section 4 lists the standard fixture set.
@@ -63,6 +60,8 @@ FIXTURE_WITHDRAWN = "fixture-withdrawn@testcm"
 FIXTURE_EXPIRED = "fixture-expired@testcm"
 FIXTURE_PAST_DATA_LIFE = "fixture-past-data-life@testcm"
 FIXTURE_SUPERSEDED = "fixture-superseded@testcm"
+# F6: ACTIVE and in window, every category but LOAN_DETAILS (FIXES.md item 5).
+FIXTURE_NO_LOAN_DETAILS = "fixture-no-loan-details@testcm"
 
 STATES = ["active", "withdrawn", "expired", "past_data_life"]
 STATE_WEIGHTS = [70, 10, 10, 10]
@@ -74,7 +73,6 @@ class Dataset:
     consent_manager: list[dict] = field(default_factory=list)
     data_fiduciary: list[dict] = field(default_factory=list)
     purpose: list[dict] = field(default_factory=list)
-    data_category: list[dict] = field(default_factory=list)
     data_principal: list[dict] = field(default_factory=list)
     consent_artefact: list[dict] = field(default_factory=list)
     artefact_purpose: list[dict] = field(default_factory=list)
@@ -90,7 +88,6 @@ class Dataset:
             ("consent.consent_manager", self.consent_manager),
             ("consent.data_fiduciary", self.data_fiduciary),
             ("consent.purpose", self.purpose),
-            ("consent.data_category", self.data_category),
             ("consent.data_principal", self.data_principal),
             ("consent.consent_artefact", self.consent_artefact),
             ("consent.artefact_purpose", self.artefact_purpose),
@@ -161,10 +158,6 @@ class _Builder:
         for code, description, retention in PURPOSES:
             self.ds.purpose.append(
                 {"purpose_code": code, "description": description, "retention_days": retention}
-            )
-        for code, description in CATEGORIES:
-            self.ds.data_category.append(
-                {"category_code": code, "description": description, "is_sensitive": False}
             )
 
     def principal(self, handle: str) -> uuid.UUID:
@@ -244,9 +237,12 @@ class _Builder:
             end = artefact["consent_start"] + timedelta(days=60)
         return self.between(artefact["consent_start"], end)
 
-    def governed_rows(self, principal_id: uuid.UUID, index: int, artefacts: list[dict]) -> None:
+    def governed_rows(self, principal_id: uuid.UUID, index: int, artefacts: list[dict],
+                      with_loan: bool = False) -> None:
         """Customer, accounts, transactions and loans. Rows are tagged with a
-        randomly chosen artefact from ``artefacts``; usually there is one."""
+        randomly chosen artefact from ``artefacts``; usually there is one.
+        A loan application is generated for about half of principals, or
+        always with ``with_loan``."""
         pick = lambda: self.rng.choice(artefacts)
         owner = artefacts[0]
         customer_id = self.take_id("customer")
@@ -287,7 +283,7 @@ class _Builder:
                     "lineage_id": txn_artefact["lineage_id"],
                     "collected_at": collected,
                 })
-        if self.rng.random() < 0.5:
+        if with_loan or self.rng.random() < 0.5:
             loan_artefact = pick()
             self.ds.loan_application.append({
                 "application_id": self.take_id("loan_application"),
@@ -300,7 +296,7 @@ class _Builder:
             })
 
     def fixtures(self) -> None:
-        all_categories = [code for code, _ in CATEGORIES]
+        all_categories = list(CATEGORIES)
         single_state = [
             (FIXTURE_ACTIVE, "active"),
             (FIXTURE_WITHDRAWN, "withdrawn"),
@@ -326,9 +322,18 @@ class _Builder:
         )
         self.governed_rows(principal_id, len(single_state) + 1, [new, old])
 
+        # F6: rows in all four governed tables, so the loan rows are the only
+        # ones the category condition hides.
+        principal_id = self.principal(FIXTURE_NO_LOAN_DETAILS)
+        artefact = self.artefact(
+            principal_id, "active", ["LOAN_ASSESSMENT"],
+            [c for c in CATEGORIES if c != "LOAN_DETAILS"],
+        )
+        self.governed_rows(principal_id, len(single_state) + 2, [artefact], with_loan=True)
+
     def population(self, count: int) -> None:
         purpose_codes = [code for code, _, _ in PURPOSES]
-        other_categories = [code for code, _ in CATEGORIES if code != "BANK_TRANSACTIONS"]
+        other_categories = [code for code in CATEGORIES if code != "BANK_TRANSACTIONS"]
         first_index = len(self.ds.data_principal) + 1
         for index in range(first_index, first_index + count):
             principal_id = self.principal(f"principal{index:05d}@testcm")
@@ -359,8 +364,7 @@ TRUNCATE app.txn, app.loan_application, app.account, app.customer,
          consent.verification_result, consent.policy_version, consent.processing_log,
          consent.erasure_task, consent.consent_event, consent.artefact_category,
          consent.artefact_purpose, consent.consent_artefact, consent.data_principal,
-         consent.data_fiduciary, consent.consent_manager, consent.purpose,
-         consent.data_category
+         consent.data_fiduciary, consent.consent_manager, consent.purpose
 RESTART IDENTITY
 """
 

@@ -14,10 +14,12 @@ from adce.compiler.semantics import (
     conjunct_sql,
 )
 
+CAT = "BANK_TRANSACTIONS"
+
 
 def test_every_condition_renders():
     for condition in Condition:
-        assert conjunct_sql(condition, "app.txn")
+        assert conjunct_sql(condition, "app.txn", CAT)
 
 
 def test_every_condition_is_a_conjunct_of_some_command():
@@ -26,7 +28,7 @@ def test_every_condition_is_a_conjunct_of_some_command():
 
 
 def test_rows_are_matched_by_lineage_not_by_artefact():
-    rendered = conjunct_sql(Condition.LINEAGE, "app.txn")
+    rendered = conjunct_sql(Condition.LINEAGE, "app.txn", CAT)
     assert "app.txn.lineage_id" in rendered
     assert "artefact_id" not in rendered
 
@@ -44,21 +46,21 @@ def test_reads_updates_and_deletes_use_the_read_predicate(command):
 
 
 def test_named_predicates_render_their_condition_sets():
-    assert authorises_read_sql("app.txn") == authorised_sql("app.txn", READ_CONDITIONS)
-    assert authorises_create_sql("app.txn") == authorised_sql("app.txn", CREATE_CONDITIONS)
-    assert "a.artefact_id = app.txn.artefact_id" in authorises_create_sql("app.txn")
-    assert "a.artefact_id = app.txn.artefact_id" not in authorises_read_sql("app.txn")
+    assert authorises_read_sql("app.txn", CAT) == authorised_sql("app.txn", CAT, READ_CONDITIONS)
+    assert authorises_create_sql("app.txn", CAT) == authorised_sql("app.txn", CAT, CREATE_CONDITIONS)
+    assert "a.artefact_id = app.txn.artefact_id" in authorises_create_sql("app.txn", CAT)
+    assert "a.artefact_id = app.txn.artefact_id" not in authorises_read_sql("app.txn", CAT)
 
 
 def test_predicate_renders_every_condition_once():
-    rendered = authorises_create_sql("app.txn")
+    rendered = authorises_create_sql("app.txn", CAT)
     for condition in CREATE_CONDITIONS:
-        assert rendered.count(f"({conjunct_sql(condition, 'app.txn')})") == 1
+        assert rendered.count(f"({conjunct_sql(condition, 'app.txn', CAT)})") == 1
 
 
 def test_purpose_free_rendering_has_no_purpose_reference():
     without = tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
-    rendered = authorised_sql("app.txn", without)
+    rendered = authorised_sql("app.txn", CAT, without)
     assert DECLARED_PURPOSE not in rendered
     assert "artefact_purpose" not in rendered
 
@@ -72,5 +74,29 @@ def test_erasable_is_the_negated_purpose_free_read_predicate():
     from adce.compiler.semantics import ERASE_CONDITIONS, erasable_sql
 
     assert ERASE_CONDITIONS == tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
-    assert erasable_sql("app.txn") == "NOT " + authorised_sql("app.txn", ERASE_CONDITIONS)
-    assert DECLARED_PURPOSE not in erasable_sql("app.txn")
+    assert erasable_sql("app.txn", CAT) == "NOT " + authorised_sql("app.txn", CAT, ERASE_CONDITIONS)
+    assert DECLARED_PURPOSE not in erasable_sql("app.txn", CAT)
+
+
+def test_category_condition_applies_to_every_command():
+    for command in ALL_COMMANDS:
+        assert Condition.CATEGORY_COVERED in conditions_for(command)
+
+
+def test_category_condition_is_a_runtime_lookup_with_a_literal_category():
+    rendered = conjunct_sql(Condition.CATEGORY_COVERED, "app.loan_application", "LOAN_DETAILS")
+    assert "consent.artefact_category" in rendered
+    assert "ac.artefact_id = a.artefact_id" in rendered
+    assert "ac.category_code = 'LOAN_DETAILS'" in rendered
+
+
+def test_erasable_inherits_the_category_condition():
+    from adce.compiler.semantics import ERASE_CONDITIONS
+
+    assert Condition.CATEGORY_COVERED in ERASE_CONDITIONS
+
+
+@pytest.mark.parametrize("category", ["", "loan_details", "X'; DROP TABLE app.txn; --", "A" * 65])
+def test_only_well_formed_category_codes_are_rendered(category):
+    with pytest.raises(ValueError):
+        authorises_read_sql("app.txn", category)

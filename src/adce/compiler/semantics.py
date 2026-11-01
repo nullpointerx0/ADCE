@@ -20,10 +20,16 @@ of the conjuncts for its command. Every installed policy is rendered from this
 module and no predicate text is written anywhere else (enforced by
 tests/adversarial/test_policy_source.py).
 
-Not yet here: condition 6 (category, FIXES.md item 5). The SMT encoding
-arrives with the verifier; ``ASSUMPTIONS`` records what it must assume.
+Every predicate is rendered for one governed table, whose data category
+(``consent.table_category``, DECISIONS.md D2) is fixed when the policy is
+compiled. The artefact's category set is not, so condition 6 is a runtime
+lookup with the table's category as a literal.
+
+The SMT encoding arrives with the verifier; ``ASSUMPTIONS`` records what it
+must assume.
 """
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 
@@ -37,6 +43,10 @@ DECLARED_PURPOSE = "current_setting('app.purpose', true)"
 
 ALL_COMMANDS: frozenset[str] = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 
+# A category code is rendered into policy text as a literal, so only codes of
+# this shape are rendered at all.
+CATEGORY_PATTERN = re.compile(r"[A-Z_]{1,64}")
+
 
 class Condition(Enum):
     LINEAGE = 1  # r.lineage_id = a.lineage_id (DECISIONS.md D4)
@@ -44,7 +54,7 @@ class Condition(Enum):
     WITHIN_WINDOW = 3  # a.consent_start <= t < a.consent_expiry
     PURPOSE_IN_SET = 4  # p in purposes(a)
     WITHIN_DATA_LIFE = 5  # r.collected_at + a.data_life_days > t
-    # 6 is the category condition, FIXES.md item 5
+    CATEGORY_COVERED = 6  # category(table of r) in categories(a) (DECISIONS.md D2)
     EVIDENCE_IS_ACTIVE = 7  # r.artefact_id = a.artefact_id (DECISIONS.md D1, 2026-11-01)
 
 
@@ -60,6 +70,7 @@ CONJUNCTS: tuple[Conjunct, ...] = (
     Conjunct(Condition.WITHIN_WINDOW),
     Conjunct(Condition.PURPOSE_IN_SET),
     Conjunct(Condition.WITHIN_DATA_LIFE),
+    Conjunct(Condition.CATEGORY_COVERED),
     # Insert only: rows collected under an artefact that was later superseded
     # legitimately keep naming it, and must stay maintainable (mutation M17).
     Conjunct(Condition.EVIDENCE_IS_ACTIVE, frozenset({"INSERT"})),
@@ -76,9 +87,16 @@ READ_CONDITIONS = conditions_for("SELECT")
 CREATE_CONDITIONS = conditions_for("INSERT")
 
 
-def conjunct_sql(condition: Condition, row: str) -> str:
+def _category_literal(category: str) -> str:
+    if not CATEGORY_PATTERN.fullmatch(category):
+        raise ValueError(f"not a category code: {category!r}")
+    return f"'{category}'"
+
+
+def conjunct_sql(condition: Condition, row: str, category: str) -> str:
     """One condition as SQL. ``row`` qualifies the governed row's columns,
-    ``a`` is the artefact and ``ap`` its purpose rows."""
+    ``category`` is its table's data category, ``a`` is the artefact and
+    ``ap`` its purpose rows."""
     match condition:
         case Condition.LINEAGE:
             return f"a.lineage_id = {row}.lineage_id"
@@ -90,34 +108,41 @@ def conjunct_sql(condition: Condition, row: str) -> str:
             return f"ap.purpose_code = {DECLARED_PURPOSE}"
         case Condition.WITHIN_DATA_LIFE:
             return f"{row}.collected_at + make_interval(days => a.data_life_days) > {NOW}"
+        case Condition.CATEGORY_COVERED:
+            return (
+                "EXISTS (SELECT 1 FROM consent.artefact_category ac"
+                " WHERE ac.artefact_id = a.artefact_id"
+                f" AND ac.category_code = {_category_literal(category)})"
+            )
         case Condition.EVIDENCE_IS_ACTIVE:
             # With LINEAGE and STATUS_ACTIVE, a is the lineage's one ACTIVE artefact.
             return f"a.artefact_id = {row}.artefact_id"
     raise ValueError(f"no SQL rendering for {condition}")
 
 
-def authorised_sql(row: str, conditions: tuple[Condition, ...]) -> str:
-    """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``."""
+def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -> str:
+    """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``
+    of a table in data category ``category``."""
     joins = ""
     if Condition.PURPOSE_IN_SET in conditions:
         joins = " JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id"
-    where = " AND ".join(f"({conjunct_sql(c, row)})" for c in conditions)
+    where = " AND ".join(f"({conjunct_sql(c, row, category)})" for c in conditions)
     return f"EXISTS (SELECT 1 FROM consent.consent_artefact a{joins} WHERE {where})"
 
 
-def authorises_read_sql(row: str) -> str:
-    return authorised_sql(row, READ_CONDITIONS)
+def authorises_read_sql(row: str, category: str) -> str:
+    return authorised_sql(row, category, READ_CONDITIONS)
 
 
-def authorises_create_sql(row: str) -> str:
-    return authorised_sql(row, CREATE_CONDITIONS)
+def authorises_create_sql(row: str, category: str) -> str:
+    return authorised_sql(row, category, CREATE_CONDITIONS)
 
 
 ERASE_CONDITIONS = tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
 
 
-def erasable_sql(row: str) -> str:
-    return f"NOT {authorised_sql(row, ERASE_CONDITIONS)}"
+def erasable_sql(row: str, category: str) -> str:
+    return f"NOT {authorised_sql(row, category, ERASE_CONDITIONS)}"
 
 
 @dataclass(frozen=True)
