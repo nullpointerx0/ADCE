@@ -6,7 +6,7 @@ All data in this demonstration is synthetic: generated people, accounts and tran
 
 ## 1. What this is, and what it is not
 
-ADCE makes PostgreSQL enforce consent. Each row of personal data is tagged with the consent artefact it was collected under, and every query declares a purpose. Row-level security policies then decide, row by row, whether that purpose is allowed to see that row. The application never checks consent itself.
+ADCE (Artefact-Driven Consent Enforcement) makes PostgreSQL enforce consent. Each row of personal data is tagged with the consent artefact it was collected under: a signed record of what a person agreed to. Every query declares a purpose: the reason it wants the data. Row-level security policies, rules PostgreSQL applies to every row a query touches, then decide row by row whether that purpose may see that row. The application never checks consent itself.
 
 The branch `demo/presentation` is a presentation layer over one commit of `main`, tagged `demo-2026-11-02`. It never merges into `main`. It adds the `demo/` directory and some Makefile targets, and nothing else:
 
@@ -15,6 +15,26 @@ git diff --stat main -- src migrations tests      # prints nothing
 ```
 
 So the system you are looking at is `main`, the code its test suite covers. `make demo-catalog` runs that diff live, so anyone can check it during a presentation.
+
+### Words used in this guide
+
+| Term | Meaning |
+|---|---|
+| **Principal** | The person the data is about. Each has a handle such as `fixture-active@testcm` |
+| **Consent artefact** (artefact) | One signed consent record: which purposes, which categories of data, from when until when, and how long data may be kept |
+| **Consent Manager** | The outside service that holds a person's consents and sends signed artefacts and withdrawals. Here it is simulated |
+| **Purpose** | A registered reason for using data, such as `LOAN_ASSESSMENT` or `CROSS_SELL`. A query declares one; rows are visible only if the artefact covers it |
+| **Data category** | The kind of data a table holds, for example `LOAN_DETAILS` for loan applications. An artefact lists the categories it covers |
+| **Data life** | How many days after collection a row may still be used, set by the artefact. Older rows are hidden even while consent is in force |
+| **Lineage** | A chain of artefacts for one principal, where each new artefact replaces (supersedes) the previous one. Rows are tagged with their lineage, so a replacement takes effect without rewriting them |
+| **Governed table** | A table of personal data whose rows are filtered by consent: `app.customer`, `app.account`, `app.txn` (transactions) and `app.loan_application` |
+| **`adce_app`** | The database role the application connects as. Not the tables' owner and not a superuser |
+| **Lifecycle role** (`adce_lifecycle`) | The role that erases data no purpose may see any longer, such as after a withdrawal |
+| **Table owner, superuser** | The role that owns the tables (`adce_owner`, filtered like everyone else) and PostgreSQL's administrator role (not filtered; a stated limitation) |
+| **Seed, fixture principals** | The seed is the synthetic data, generated the same way every time. Fixture principals are a few at fixed handles, each in one interesting state |
+| **F6** | The fixture principal `fixture-no-loan-details@testcm`, named after its row in the project's test plan |
+| **M2 to M7** | Milestones in the project roadmap; section 7 says which ones this demonstration stops short of |
+| **References on screen** | The scripts and the page cite the design documents on `main` (section 8): `D2`, `D7` are entries in DECISIONS.md; `FR3.4`, `FR3.5` are numbered requirements in the PRD; `A5b`, `D3`, `D7`, `F6` in test names are attacks and fixtures in the test plan, TESTING.md and TESTING_V2.md |
 
 ## 2. Prerequisites
 
@@ -64,10 +84,10 @@ Nine steps, run without pausing:
 2. Run the same SQL under two purposes.
 3. Read with no purpose declared.
 4. Read as the table owner, then as the superuser.
-5. Supersede an artefact with a narrower one.
-6. Insert into a lineage that does not cover the declared purpose.
+5. Supersede an artefact with a narrower one: the new artefact drops a purpose, and the rows tagged under the old one follow it without being rewritten.
+6. Insert into a lineage whose current artefact does not cover the declared purpose.
 7. Erase data as the lifecycle role.
-8. Try to switch purpose inside one statement.
+8. Try to switch purpose inside one statement, row by row, to read rows under two purposes at once (the project's test plan calls this attack A5b).
 9. Show the query plan.
 
 Each step prints the role it connected as, the purpose it declared, the exact SQL and the result.
@@ -77,8 +97,8 @@ What correct output looks like:
 - step 2 returns 29 rows under LOAN_ASSESSMENT and 0 under CROSS_SELL;
 - steps 3 and 4 return 0 rows for no purpose and for the table owner, and every row for the superuser, which is stated on screen as a known limitation;
 - step 5 shows `unchanged: True` for every row;
-- steps 6 and 8 show a refusal with `SQLSTATE 42501`, each next to a case that succeeds;
-- step 9 marks three index-only scans with `Heap Fetches: 0`.
+- steps 6 and 8 show a refusal with `SQLSTATE 42501`, PostgreSQL's code for "insufficient privilege", each next to a case that succeeds;
+- step 9 marks three index-only scans with `Heap Fetches: 0`: the consent checks are answered from indexes alone, without reading table rows.
 
 `python -u demo/demo.py --only N` runs one step, and `--from N` resumes from step N. A recorded run is in `recordings/run.txt`.
 
@@ -97,7 +117,7 @@ It needs the database `make demo` leaves. Rows that the seed does not contain ar
 
 ### `make demo-controls`
 
-The negative controls: evidence that the tests really test something. For each of seven protections, it:
+The negative controls: evidence that the tests really test something. A test that passes proves little on its own; a test that fails when the protection it covers is removed proves it is checking that protection. For each of seven protections, it:
 1. runs the protection's tests (they pass);
 2. removes the protection (they fail, and the failing test names print);
 3. restores it (they pass again).
@@ -111,7 +131,7 @@ Read-only queries showing the database describing itself:
 - row-level security enabled and forced on all four governed tables;
 - the runtime roles, none of them superuser or able to bypass row-level security;
 - the column privileges that stop the application role from changing a row's consent tags or its collection time;
-- that no runtime role can call `set_config`;
+- that no runtime role can call `set_config`, the PostgreSQL function that would let a statement change its own declared purpose part-way through;
 - the git state, including the empty diff against `main`.
 
 ### `make demo-psql`
@@ -138,7 +158,7 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 ### What is on the page
 
-**The two applications.** The scenario from the PRD: a loan service declaring LOAN_ASSESSMENT and a marketing dashboard declaring CROSS_SELL, running the same SQL against the same database for the same principal. The loan service sees 29 rows and the marketing dashboard 0. After `make demo-withdraw` in a terminal and a click on **Refresh both**, both show 0.
+**The two applications.** The reference scenario from the project's requirements document (the PRD): a loan service declaring LOAN_ASSESSMENT and a marketing dashboard declaring CROSS_SELL, running the same SQL against the same database for the same principal. The loan service sees 29 rows and the marketing dashboard 0. After `make demo-withdraw` in a terminal and a click on **Refresh both**, both show 0.
 
 **Ask it yourself.** Pick a purpose, a principal and a query, then Run. The page shows the role, the declared purpose, the exact SQL, the row count and the first five rows. **Inserts, updates and deletes always roll back**, so nothing you run here changes the data.
 
@@ -211,17 +231,17 @@ These hold on freshly seeded data. After `make demo-withdraw`, the rows for the 
 
 These belong to later milestones of the project, and the demonstration stays inside what is built and tested today.
 
-- **No ingestion over HTTP.** Receiving signed consent documents from a Consent Manager is milestone M2. Signature verification is built and tested, so scenario f runs the verifier directly against the committed test vectors, and says so on screen. Where the demonstration needs consent to change, the superuser makes the change in its place, also stated on screen.
-- **No audit chain.** The hash-chained consent event log starts with a trigger that lands in M2, and is completed and verified in M5.
+- **No ingestion over HTTP.** Receiving signed consent documents from a Consent Manager is milestone M2. Signature verification is built and tested, so scenario f runs the verifier directly against the committed test vectors (signed sample documents, each with the outcome it must produce), and says so on screen. Where the demonstration needs consent to change, the superuser makes the change in its place, also stated on screen.
+- **No audit chain.** The consent event log, hash-chained so that each entry includes a hash of the one before and any tampering breaks the chain, starts with a trigger that lands in M2, and is completed and verified in M5.
 - **No policy verification.** The compiler and the verifier that proves each installed policy faithful to its specification are milestone M6. Policies today are installed from a single specification module, explicitly marked unverified until then.
 - **No performance measurements.** Measurements come from the evaluation harness in milestone M7. Step 9 shows a query plan, not a timing.
 
 ## 8. Where the design is documented
 
 The design lives on `main` in `docs/`:
-- `PRD.md` says what the system must do and for whom.
+- `PRD.md`, the product requirements document, says what the system must do and for whom. Its numbered requirements (FR for functional, NFR for non-functional) are what other documents cite.
 - `ARCHITECTURE.md` describes the parts and how they fit together.
-- `DECISIONS.md` records each settled design decision with its reasoning.
+- `DECISIONS.md` records each settled design decision with its reasoning, numbered D1, D2 and so on.
 - `POLICY_COMPILER.md` defines the enforcement predicate, its conditions, and the limits of what it covers.
 
 Start with the PRD, then the architecture. Read DECISIONS when you want to know why something is the way it is.
