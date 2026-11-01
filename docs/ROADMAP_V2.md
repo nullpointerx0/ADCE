@@ -1,0 +1,123 @@
+# Roadmap, revised
+
+Replaces ROADMAP.md from M2 onward. M1 is complete. The revision reflects three things: work that landed early in M1, the decisions in DECISIONS.md, and the five features.
+
+Weeks are indicative. The ordering is not.
+
+## Before M2: the decision gate (now)
+
+Not a milestone, a gate. Nothing in M2 should start until these are done, because each one changes code that M2 writes.
+
+- [ ] FIXES.md item 1, lineage key. Changes the predicate, so it comes first
+- [ ] FIXES.md item 2, write policies
+- [ ] FIXES.md item 3, lifecycle role
+- [ ] FIXES.md item 4, signing per SIGNING.md
+- [ ] FIXES.md item 5, category condition
+- [ ] FIXES.md item 6, `clock_timestamp()`
+- [ ] FIXES.md item 7, audit hash trigger pulled into M2
+- [ ] FIXES.md item 13, remove and rotate the committed test key
+- [ ] FIXES.md item 15, confirm CI has run, then tick the last M1 box
+
+M0 (the research-gap verification) runs in parallel, since it needs reading rather than code, and its outcome affects what the report claims rather than what the code does. Log in `docs/M0_GAP_LOG.md`, decision rule per DECISIONS.md D5.
+
+## M2. Ingestion and evidence (weeks 3 to 5)
+
+Unchanged in intent, larger in scope because of the gate.
+
+- Format adapter in `src/adce/ingest/adapters/`, so the official Consent Manager format can arrive later as a second adapter
+- Signing per SIGNING.md, including the JCS implementation tested against the RFC vectors
+- Strict order: verify, store raw, project in one transaction. A failed signature writes nothing anywhere except `cm_messages`
+- Replay and conflict handling by content digest: same id same content gives 200, same id different content gives 409
+- Supersession per D4, lineage inherited, cross-issuer supersession rejected
+- Second Consent Manager with an ES256 key in the registry and the seed
+- Audit hash trigger (pulled from M5), with the advisory lock before the predecessor read
+- Compile queue table, `FOR UPDATE SKIP LOCKED`
+- Reconciliation job for a crash between MongoDB and PostgreSQL
+- Seed rebuilt through real ingestion
+- Group F attacks F1 to F10
+
+**Done when:** a signed artefact goes in and comes back byte-identical from `/raw`, a tampered one is rejected with nothing written anywhere, a replay changes nothing, and signature vectors V1 to V15 pass.
+
+## M3. Enforcement completion (weeks 5 to 7)
+
+M1 delivered forced RLS, the hand-written policies, the supporting indexes, attacks A1 to A3, A6 and group C, so what remains is smaller than the original roadmap assumed.
+
+- Category conjunct installed and tested against fixture F6
+- Write policies for `adce_app`, delete policy for `adce_lifecycle`, tests D9 to D11
+- A4, the pooled-connection leak, and the pool reset hook running `DISCARD ALL` on return
+- A5, purpose change mid-transaction
+- Group B: plain versus `security_invoker` views, joins, subqueries, CTEs, `EXISTS`, `COPY ... TO STDOUT`, aggregates, and the absence of `SECURITY DEFINER` functions and materialised views over governed tables
+- Invariant checks 8 and 11, and the replacement check 2
+- Plan verification: confirm the policy subquery uses the lineage index, ideally index-only
+
+**Checkpoint, and it is a real one:** if enforcement is not solid at the end of week 7, cut F3 and F4 now rather than squeezing M4 or M6. The features are the optional part. M4 and M6 are the contributions.
+
+## M4. Lifecycle (weeks 7 to 9)
+
+- Withdrawal endpoint, one transaction: status WITHDRAWN, `WITHDRAWN` event, erasure task queued, fence row inserted if F1 is in. Returns `excludedAt`, the commit timestamp, which is where the latency measurement starts
+- Erasure job as `adce_lifecycle`, resumable, idempotent, writes `ERASED`, leaves the minimal `processing_log` record per D5
+- Handle pseudonymisation and fingerprint redaction per FIXES.md item 10
+- Expiry and data-life sweep on pg_cron, plus `POST /v1/lifecycle/run` for tests
+- Group D, with D2 measured at both isolation levels and reported rather than hidden
+
+## M5. Audit chain completion (weeks 9 to 10)
+
+Smaller, since the trigger moved to M2.
+
+- `POST /v1/audit/verify` walking the chain, reporting the first bad entry
+- `GET /v1/audit/head` for external anchoring
+- Group E, including E3 (chain rebuilt after an edit) and E4 (tail truncated), both of which are expected to pass verification and exist to show that a hash chain cannot detect them alone
+- MongoDB `audit_archive`. Second on the cut list
+
+## M6. Compiler and verifier (weeks 9 to 12) — the main contribution
+
+Runs in parallel with M5. This is the milestone that must not be compressed.
+
+- `semantics.py`, the single written definition, now carrying the lineage condition, the category conjunct, `clock_timestamp()`, and the F1 staleness bound
+- Policy IR with `to_sql()` and `to_smt()` per conjunct kind, a missing renderer being a build failure
+- Z3 in both directions, schema invariants as assumptions including at-most-one-ACTIVE-per-lineage, timeout giving `UNKNOWN` which never counts as a pass
+- Counterexample decoding, including the reproducing SQL script
+- The re-parse round trip from POLICY_COMPILER section 8 step 4. This is the step most likely to be dropped under pressure and it is the difference between proving the IR and proving what the database runs
+- Mutations M1 to M10, plus M11 and M15 and, if the features survive, M12 to M14
+- Negated predicate generation for the lifecycle delete policy, from the same source
+
+**Done when:** generated policies replace the hand-written ones with no change in adversarial results, and `/v1/health` reports `unverifiedPolicies: 0`.
+
+## M6b. Features (weeks 10 to 13, interleaved)
+
+Ordered by what each one blocks. F1 and F5 touch `semantics.py`, so they land while M6 is active rather than after it.
+
+1. **F2 first** (week 10). It touches no predicate and no proof, so it is the one feature that cannot destabilise M6. Analyser, planner, generated migration, error normalisation, checks 9 and 10, group H
+2. **F1 second** (weeks 10 to 11). New conjunct kind, fence table, fence worker, role `adce_fence`, mutation M11, group G
+3. **F5 third** (weeks 11 to 12). History tables for the artefact and its purposes and categories, trigger, role `adce_auditor`, as-of conjunct with the `current_user` guard inside the predicate, replay endpoint, mutation M15, group K
+4. **F4 if time** (week 12). `principal_id` on governed rows, resolution rules R1 to R6, conflict ledger, two-quantifier predicate, mutations M12 to M14, group J
+5. **F3 if time** (week 12 to 13). Key tables, designated columns, `decrypt_col`, key destruction inside the withdrawal transaction, group I
+
+**Hard rule:** no feature lands without its required tests from TESTING_V2.md section 4. A feature with partial tests is worse than no feature, because the comparison table then contains a column you cannot defend.
+
+## M7. Evaluation (weeks 12 to 14)
+
+Both arms, per EVALUATION_V2.md. E1 to E5 on each, plus E2b, E3b, E6 to E9 for whichever features are in. Five figures, generated by a committed script.
+
+Tag `v1-baseline` and `v2-features` before measuring, and do not commit to either branch during the measurement window, or the manifest's commit hashes stop meaning anything.
+
+## M8. Write-up (weeks 13 to 15)
+
+- Related work naming Konstantinidis et al., the compliance-policy study, and Sieve, with the M0 log as its basis
+- Per-feature prior art: XACML combining algorithms for F4, Scope et al. for F3, the PostgreSQL documentation for F2's underlying behaviour, PostgreSQL 18/19 application-time features for F5
+- The five figures, with the simulated cache arm labelled as simulated everywhere it appears
+- Limitations, stated plainly: superusers bypass enforcement; backups and replicas are not erased unless F3 is in, and then only from key destruction onward; timing channels are out of scope; the proof covers the predicate and not PostgreSQL, not side channels, not key state, not trigger correctness; enforcement granularity is the table
+- Demo script: declare a purpose, switch it, withdraw, watch exclusion, run the sweep, break the audit chain, restore a pre-withdrawal backup and fail to decrypt if F3 is in
+- A repository someone else can clone and reproduce from, with `make keys` as the first step
+
+## Cut list, in order
+
+1. MongoDB audit archive
+2. F3 crypto-shredding
+3. F4 multi-Consent-Manager resolution
+4. Per-artefact specialisation experiment
+5. Portability extension
+
+## Never cut
+
+The adversarial suite. The verifier's mutation tests. E2. E2b, because it is the only experiment that produces a number the baseline cannot produce at all, and without it the v1-versus-v2 comparison has no headline.

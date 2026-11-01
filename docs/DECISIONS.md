@@ -1,0 +1,261 @@
+# Decision record
+
+Status: settled. These are binding on every later document and on the code. Each entry lists the options that were open, the one chosen, and the reason. If a decision is reversed, the entry is amended in place with a dated note, never deleted, because the compiler, the verifier and the published measurements all depend on which option is in force.
+
+Date settled: 2026-11-01.
+
+---
+
+## D1. Who deletes governed rows (blocks M2 and M4)
+
+### The problem
+
+`adce_app` holds `DELETE` but there is no `DELETE` policy, so deletes silently affect zero rows. `adce_owner` is subject to forced RLS and also has no policy. So as the specification stands, nothing in the system can physically erase a withdrawn row, which makes FR4.3 unimplementable. The same gap blocks per-row data-life expiry, which has no requester at all.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | Dedicated non-owner role `adce_lifecycle` with its own `DELETE` policy on each governed table | Deletion is itself policy-filtered, so "can it delete an ACTIVE artefact's rows" becomes a testable property. No invariant is weakened. Costs one more role, one more policy per table, and the policy has to be compiled and verified like the others |
+| B | `SECURITY DEFINER` function owned by a role with `BYPASSRLS` | Smallest code change. Directly contradicts TESTING B5 and invariant check 5, which forbid `SECURITY DEFINER` over governed tables. Would require narrowing an invariant that exists to catch exactly this pattern |
+| C | Superuser worker | Simplest to write. A superuser ignores forced RLS entirely, so the erasure path would have no enforceable limit at all, and attack C1 (superuser bypass) would stop being a documented limitation and become a design dependency |
+
+### Chosen: A
+
+Option A is the only one where the deleting identity is still inside the enforcement model. That matters for the project's argument, not just its tidiness: the claim is that the database is the single enforcement point, and an erasure path that bypasses the database's own policies contradicts it. B and C both make the strongest sentence in the report false.
+
+### What this requires
+
+1. Migration adds role `adce_lifecycle`: `NOLOGIN` is wrong here because pg_cron needs to connect, so `LOGIN`, no superuser, no `BYPASSRLS`, owns nothing.
+2. Grants: `SELECT, DELETE` on governed tables, `SELECT` on consent tables, `SELECT, UPDATE` on `consent.erasure_task`, `INSERT` on `consent.consent_event`, `INSERT, UPDATE` on `consent.processing_log`. No `INSERT` or `UPDATE` on governed tables.
+3. A `DELETE` policy per governed table, named `<table>_lifecycle_delete`, whose `USING` clause admits a row only when the row's lineage has **no** ACTIVE artefact covering it, or the row is past the data life of every applicable artefact. Written as the negation of the read predicate, derived from the same `semantics.py`, not hand-written.
+4. The pg_cron job runs as `adce_lifecycle`.
+5. Test (TESTING group D, new case D9): with an ACTIVE in-window artefact, `adce_lifecycle` attempting `DELETE FROM app.txn WHERE lineage_id = <active>` affects zero rows. This is the test that answers "what stops it deleting live data".
+
+### The related gap this closes
+
+The documents never said where an inserting application gets the `artefact_id` it must tag a row with. Settled here: the application supplies it explicitly, and an `INSERT` policy's `WITH CHECK` requires that the referenced artefact is ACTIVE, in window, covers the session's declared purpose, and covers the table's category. An application therefore cannot tag a row to an artefact that does not authorise the purpose it is currently operating under. See FIXES.md item 2 for the policy text.
+
+---
+
+## D2. Category model (blocks M6)
+
+### The problem
+
+POLICY_COMPILER condition 6 says "the category of `r`'s table is in the category set of `a`", and calls it "static per table, resolved at compile time". No mapping from table to category exists anywhere, so the installed policies omit condition 6 entirely and are more permissive than the specification. The tests do not catch it because every seeded artefact covers all four categories.
+
+### Options
+
+| Option | Granularity | Consequence |
+|---|---|---|
+| A | Table-level: one category per governed table, in a registry table | Matches the seed (four categories, four governed tables). Condition 6 stays a single conjunct. Cannot express "consent covers phone but not name" within one table |
+| B | Row-level: a `category` column on each governed row | Expresses partial coverage within a table. Changes the IR, adds a column to every governed table, and makes the category a value an inserting application chooses, which needs its own `WITH CHECK` guard |
+| C | Column-level: category per column, enforced by column-level privileges plus RLS | Closest to how data categories are actually written in consent notices. Column privileges are not row-scoped, so it needs a second enforcement mechanism alongside RLS, and the faithfulness proof would have to cover both |
+
+### Chosen: A
+
+The reference scenario in PRD section 9 is one category over one table. No test, attack or evaluation in the specification needs sub-table granularity, and B and C both enlarge the IR, which enlarges the SMT encoding, which is where the contribution lives. Buying expressiveness the evaluation never exercises costs solver time and `UNKNOWN` outcomes for nothing.
+
+Recorded as a limitation in the report, in these words: enforcement granularity is the table, so a consent artefact covering some but not all attributes of a category is approximated by the whole table. C is named as the natural extension.
+
+### What this requires
+
+1. New table `consent.table_category (schema_name, table_name, category_code, PRIMARY KEY (schema_name, table_name))`, seeded by migration, referencing `consent.data_category(category_code)`.
+2. Seeded mapping, confirmed against the repository's actual table and column names:
+
+   | Table | Category |
+   |---|---|
+   | `app.customer` | `CONTACT_DETAILS` |
+   | `app.account` | `ACCOUNT_DETAILS` |
+   | `app.txn` | `BANK_TRANSACTIONS` |
+   | `app.loan_application` | `LOAN_DETAILS` |
+
+   The mapping must be total over governed tables, and new invariant check 8 enforces that.
+
+   Open question to record in the limitations rather than resolve now: `app.loan_application` may be the fiduciary's own processing record rather than the principal's data obtained under consent, and those are different lawful bases. It stays governed for this project because it holds data the principal submitted. State in the report that the governed set was taken as the whole application schema, and that a production deployment would govern only data held under consent.
+3. Invariant check 8 (new): every table with forced RLS in schema `app` has a row in `consent.table_category`. A governed table with no category is a build failure, not a default-allow.
+4. Condition 6 is **not** compiled away. The table's category is static, but the artefact's category set is not, so `to_sql()` emits an `EXISTS` over `consent.artefact_category` and `to_smt()` emits `covers_cat(a, <literal>)`. The POLICY_COMPILER sentence "resolved at compile time" is wrong as written and is corrected in FIXES.md item 5.
+5. Test fixtures must include at least one artefact whose category set omits a governed table's category, or the conjunct is untested. Fixture state F6 (new) covers this, and the category it omits is `LOAN_DETAILS`, since PRD section 9's reference scenario consents to `BANK_TRANSACTIONS` only and that is the omission a reviewer would construct.
+
+---
+
+## D3. Signing specification (blocks M2)
+
+### The problem
+
+API.md says the signature covers "the canonical serialisation of `signedFields` in the listed order" and defines neither the canonicalisation nor a rule for fields outside the list. Three concrete attacks follow. First, a withdrawal is described as "the same envelope" plus `action` and `targetArtefactId`, and neither appears in the example `signedFields`, so a validly signed consent artefact can be replayed as a withdrawal of an arbitrary artefact. Second, `alg` travels inside the document, so the document chooses its own verification algorithm. Third, with the field list inside the document, an attacker who can reorder or shorten the list changes what the signature means.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | RFC 8785 JSON Canonicalization Scheme over the whole document with the `signature` member removed | Every field is covered by construction, so there is no list to attack and no unsigned-field rule to get wrong. Needs a JCS implementation, which is small and testable against the RFC's own vectors |
+| B | Keep `signedFields` but pin the canonicalisation and reject any member not in the list | Keeps the current document shape. The server must now enforce a whitelist, and every format extension has to update both the list and the whitelist. Two places to get wrong |
+| C | JWS with detached payload (RFC 7515 plus RFC 7797) | Standard, well-reviewed, off-the-shelf libraries. Changes the wire format away from the Account Aggregator shape the reference format is modelled on, and the protected header still has to be constrained to defeat algorithm confusion |
+
+### Chosen: A, with three additions
+
+A removes a whole class of bug rather than specifying it carefully. The additions close the remaining two attacks.
+
+1. **Canonicalisation.** RFC 8785 JCS over the document with the `signature` member removed. Timestamps are RFC 3339, UTC, suffix `Z`, second precision, no fractional part. Absent means absent: an explicit `null` for any member is a `SCHEMA_INVALID` rejection, so the same logical document has exactly one encoding. JCS already fixes key ordering, string escaping and number formatting.
+2. **Algorithm comes from the registry, never the document.** `consent_manager` gains a `sig_alg` column. The server verifies with the algorithm registered for `cmId`. A document carrying `signature.alg` is rejected with `SCHEMA_INVALID` rather than ignored, so a probe is visible in the logs instead of silently tolerated.
+3. **Document type inside the signed body, plus domain separation.** Every document carries `docType`, one of `CONSENT_ARTEFACT` or `CONSENT_WITHDRAWAL`, and the signing input is `"adce-v1:" || docType || ":" || <JCS bytes>`. A consent artefact's signature is therefore not a valid signature over any withdrawal, whatever fields it contains. `targetArtefactId` is a required member when `docType` is `CONSENT_WITHDRAWAL`, and being inside the document it is covered.
+
+`signature` keeps only `value`. `signedFields` is removed from the format.
+
+Full specification, including the exact rejection order and test vectors to generate, is in SIGNING.md.
+
+### Why this is not optional
+
+Once fixtures are signed, the serialisation cannot change without invalidating them, so this has to be fixed before the seed is rebuilt through ingestion. It also has to be fixed before group F attacks are written, since F1, F2, F3 and F6 all assert on this behaviour.
+
+---
+
+## D4. Supersession (blocks M2, changes the IR)
+
+### The problem
+
+This is a genuine contradiction in the specification, not an omission. Condition 1 ties a row to one `artefact_id`. Condition 2 requires that artefact to be ACTIVE. So superseding an artefact immediately hides every row tagged with it, under every purpose. But test D7 expects that when a new artefact narrows the purpose set, rows stay visible under the purposes that survived. As written, supersession can only hide rows. It can never narrow or broaden access, which is the only reason supersession exists.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | Re-tag rows at supersession: `UPDATE` governed rows to point at the new artefact | Keeps the predicate as it is. Requires a mass `UPDATE` over governed rows inside the supersession transaction, which takes row locks across the principal's data and lands directly in the withdrawal-latency measurement. Also makes the row tag no longer evidence of what authorised collection |
+| B | Recursive predicate following the `supersedes` chain | No write amplification. The chain has unbounded depth, so the SQL needs a recursive CTE inside a policy evaluated per row, and the SMT encoding needs either unbounded recursion or an arbitrary depth bound. The proof then holds only up to that bound, which weakens the headline result |
+| C | Lineage key: every artefact in a supersession chain shares an immutable `lineage_id` (the root artefact's id); governed rows are tagged with `lineage_id` for enforcement and keep `artefact_id` as evidence | Row tags never change. The predicate stays a single existential over one artefact. At most one ACTIVE artefact per lineage is a database invariant, so the existential is effectively a lookup. Costs one column on each governed table and one partial unique index |
+
+### Chosen: C
+
+C is the only option that is both correct and expressible. B fails the thing the project is being graded on: a bounded-depth proof is a decorative proof, and POLICY_COMPILER section 9 already commits to reporting limits honestly, so a depth bound would have to be declared and would invite exactly the question you do not want. A is correct but pollutes the measurement that is the project's second contribution, which is a bad trade for a column.
+
+`lineage_id` is immutable precisely because it is the root's id, fixed when the row is inserted, so tagging the row with it introduces no update path.
+
+### What this requires
+
+1. `consent_artefact` gains `lineage_id UUID NOT NULL`. For a root artefact, `lineage_id = artefact_id`. For a superseding artefact, `lineage_id` is inherited from the artefact named in `supersedes`.
+2. Partial unique index: `CREATE UNIQUE INDEX ON consent.consent_artefact (lineage_id) WHERE status = 'ACTIVE'`. At most one ACTIVE artefact per lineage.
+3. Every governed table gains `lineage_id UUID NOT NULL`, plus an index on `(lineage_id, collected_at)`. The existing `(artefact_id, collected_at)` index is kept for the evidence join but is no longer on the enforcement path.
+4. `semantics.py` condition 1 changes from `r.artefact_id = a.artefact_id` to `r.lineage_id = a.lineage_id`.
+5. The SMT encoding adds the at-most-one-ACTIVE invariant as an assumption, matching the index. Without it the solver may produce counterexamples the database cannot contain, which show up as spurious `OVER_PERMISSIVE` findings.
+6. A cross-issuer supersession is rejected: an artefact may only supersede an artefact from the same `cmId`. Without that rule any registered Consent Manager could capture another's lineage. New group F attack F8.
+7. Test D7 now has a defined expected result: after supersession narrows purposes from {LOAN_ASSESSMENT, CROSS_SELL} to {LOAN_ASSESSMENT}, rows stay visible under LOAN_ASSESSMENT and vanish under CROSS_SELL, with no row updates in between. Assert the absence of the update by checking `xmin` is unchanged on a sample row.
+
+Note that D4 and feature F4 interact. F4 generalises the enforcement key from one lineage to the set of artefacts applicable to a principal and category. C is the right base either way, and FEATURES_V2.md section F4 states the migration path.
+
+---
+
+## D5. What "erased" means, and the M0 log (blocks M4 wording and the report)
+
+### The problem
+
+FR4.5 says a minimal processing record is retained that "does not identify the principal". After erasure the following still exist by design: `data_principal.cm_handle`, the `consent_artefact` row, every `consent_event` for it, and the raw document in MongoDB. The raw document contains the principal's handle and often more. Separately, `processing_log.query_fingerprint` can carry predicate literals, which can be identifying on their own.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | Erase governed rows only; declare retained consent evidence exempt and say so in the limitations | Honest, cheap, and defensible: the evidence is what the audit chain is about, and deleting it would break the chain, which is itself the argument for retaining it. Leaves a plaintext handle in the database after erasure |
+| B | A, plus replace `cm_handle` with a peppered hash at erasure and redact `query_fingerprint` to a literal-free digest | Removes the plaintext identifier and the predicate leak. The hash is still a stable pseudonym, so linkage across records survives, which has to be stated rather than glossed |
+| C | Crypto-shredding: per-principal keys destroyed at withdrawal, so erasure reaches WAL, backups and replicas | The strongest answer and the honest one for the backup limitation. Schema-invasive and costly on the read path. This is feature F3, not a decision about M0 |
+
+### Chosen: B
+
+A leaves a plaintext identifier sitting in a table after the system has claimed erasure, which a panel will find in about one minute. C is a feature with its own cost curve and belongs in v2, not in the baseline's definition of done.
+
+### What this requires
+
+1. At erasure, `data_principal.cm_handle` is replaced with `'erased:' || encode(hmac(cm_handle, :pepper, 'sha256'), 'hex')`. The pepper comes from the environment and is never stored in the database, so the mapping is not reversible from a database dump alone.
+2. `processing_log.query_fingerprint` stores a hash of the normalised query shape with all literals stripped before hashing, not the query text.
+3. The raw MongoDB document is retained unchanged. This is deliberate and is the single clearest statement of the tension: the Act requires both erasure of personal data and retention of records of processing, and consent evidence is the record. Say that in the limitations rather than pretending it resolves.
+4. FR4.5 is reworded. "Does not identify the principal" becomes: contains no plaintext identifier, and no linkage to the principal that is reversible without the deployment pepper. FIXES.md item 10.
+
+### M0 log and decision rule
+
+Log location: `docs/M0_GAP_LOG.md`, one dated entry per paper or source, each ending in one sentence on what ADCE adds that the source does not. Decision rule, fixed in advance so the finding does not get argued with afterwards: an adverse finding on contribution 1 (policy generation with machine-checked faithfulness) rescopes contribution 1 to the verification half and promotes the withdrawal-path measurement to the headline. It does not pause the build, because contribution 2 and the whole v1-versus-v2 comparison survive intact. An adverse finding on contribution 2 does pause the build, because nothing else carries the project.
+
+---
+
+## D6. The cache comparison arm
+
+### The problem
+
+CLAUDE.md invariant and ARCHITECTURE section 4 both forbid caching anywhere in the decision path, and give withdrawal immediacy as the reason. EVALUATION E2 includes a TTL-cache arm. A cache that exists behind a flag in the enforcement code is a cache in the enforcement code, and the invariant becomes a comment.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | Drop the arm | The invariant is clean. Loses the comparison against caching approaches such as Sieve, which is the clearest way to show what immediacy costs and buys |
+| B | External trace simulator: the bench harness records the event trace, and a standalone program replays it under a configurable TTL, reporting what a cache would have returned | Keeps the comparison and the invariant. Every figure has to be labelled a simulation, and a reviewer may discount it for that reason, which is correct and should be accepted rather than hidden |
+| C | Real cache behind a feature flag | Most convincing numbers. Puts a cache in `src/adce/`, so invariant check 1 has to be narrowed and the project's central claim acquires an asterisk |
+
+### Chosen: B
+
+The comparison is worth keeping and the invariant is worth more. B is also the cheaper option: it is one script over a trace file, not a cache with invalidation semantics that would itself need testing.
+
+### What this requires
+
+1. `bench/sim/cache_sim.py` reads `bench/results/<timestamp>/events.jsonl` and emits stale-read counts and durations per TTL value. Nothing under `src/adce/` imports it, and CI asserts that.
+2. Every plot and table from it carries the word "simulated" in the caption and the axis label, not only in a footnote.
+3. EVALUATION E2 is reworded to describe a simulated arm. FIXES.md item 11.
+
+---
+
+## D7. Which time function the predicate uses
+
+### The problem
+
+The predicate uses `now()`, which in PostgreSQL is `transaction_timestamp()`. Inside a long transaction, expiry is evaluated against a clock frozen at BEGIN, so an artefact can expire mid-transaction and the predicate will not notice. That affects test D3 and experiment E2.
+
+### Options
+
+A: `now()` / `transaction_timestamp()`. B: `clock_timestamp()`. C: a stable per-statement wrapper.
+
+### Chosen: B, `clock_timestamp()`
+
+Expiry is a wall-clock property of the artefact, not a property of the reader's transaction, so freezing it is simply wrong. `clock_timestamp()` is `VOLATILE`, which means the planner will not fold it, and the cost of evaluating it per row is small next to the `EXISTS` lookup it sits beside. C buys per-statement stability nobody asked for.
+
+`semantics.py` defines `t := clock_timestamp()` in one place. In the SMT encoding `t` stays universally quantified, so the choice does not change the proof, only what the installed SQL reads.
+
+### State this plainly in the report, under D7
+
+Switching to `clock_timestamp()` does **not** fix D2. D2 is MVCC snapshot isolation: a REPEATABLE READ transaction whose snapshot predates the withdrawal keeps seeing the withdrawn rows regardless of which clock the predicate reads, because the predicate's lookup of `consent_artefact` is itself served from that old snapshot. The two problems look similar and are unrelated. D2 is what feature F1 addresses, and it is the single most honest limitation in the baseline.
+
+---
+
+## D8. Policies are installed by code, not by migrations
+
+Added 2026-11-01, after FIXES item 1 landed. Raised during implementation, not in the original documents.
+
+### The problem
+
+"Derive, do not duplicate" cannot be met in append-only SQL migrations. Every fix that touches the predicate would add another complete copy of it, and within three items the repository would hold five versions of the thing the project claims to prove correct.
+
+### Options
+
+| Option | Mechanism | Consequence |
+|---|---|---|
+| A | Policies rendered from `semantics.py` and installed by `install.py`, which `make migrate` runs after the migrations | One source of truth, and drift becomes testable. The schema is no longer fully described by SQL files, so reproducing it needs the Python code at the right commit, which is already true of the compiler |
+| B | Policies in migrations, with the predicate duplicated per migration | Schema fully described by SQL. Defeats the single-source rule that the faithfulness contribution depends on |
+| C | Migrations generated from `semantics.py` and committed | Single source and SQL-described schema. The generated file can drift from the generator between commits, so it needs the same drift test as A plus a generation step, for no additional guarantee |
+
+### Chosen: A
+
+With four conditions, each of which exists because A's weakness is that the installed object is produced by code rather than reviewed as text.
+
+1. **From M6, `install.py` refuses to install an unverified policy.** It must render, verify, re-parse per POLICY_COMPILER section 8 step 4, and only then install. The drift test is not the round-trip check: drift compares installed SQL against rendered SQL, while the round trip re-parses installed SQL into IR and compares against the *verified* IR. Add the refusal now as a hard failure on the unimplemented path, with one documented bypass flag that CI asserts is never set outside pre-M6 tests.
+2. **`/v1/health` keeps reporting the hand-written policies as unverified** until M6 actually verifies them. If rendering from `semantics.py` makes that counter read zero, M6's "done when" condition stops being observable.
+3. **The single-source test's allowlist holds exactly one entry,** migration 005, with a comment saying why and that no second entry is ever added. The migration runner's immutability check already protects that file's contents.
+4. **Policy installation is not an online operation.** `DROP POLICY` plus `CREATE POLICY` takes `ACCESS EXCLUSIVE` on each table. Record this in ARCHITECTURE section 4, because it is the same objection POLICY_COMPILER section 4 raises against issuing DDL per artefact arrival.
+
+### Related: the composite foreign key
+
+Also added during item 1 and not asked for by FIXES: a governed row's `(artefact_id, lineage_id)` must match an artefact row, so the evidence tag and the enforcement tag cannot disagree. Approved, with two requirements.
+
+- **`ON DELETE NO ACTION`, explicit, never `CASCADE`.** A cascade would delete governed rows whenever an artefact row went, which is a silent erasure path outside `adce_lifecycle` and outside every policy. D5 keeps artefact rows permanently, so `NO ACTION` blocks nothing in practice.
+- **It is a constraint channel and must be registered for F2.** Referential integrity checks bypass row security, so this FK can reveal the existence of a hidden artefact. It goes in `consent.sealed_constraint` with a reason when F2 lands, or invariant check 9 fails the build.
+
+### Related: assumptions without a solver
+
+`semantics.ASSUMPTIONS` records the at-most-one-ACTIVE-per-lineage invariant with the index that enforces it, and a test checks the index exists. Correct for now, since no SMT encoder exists yet. At M6 this acquires the symmetry POLICY_COMPILER section 3 already applies to conjuncts: **an entry in `ASSUMPTIONS` with no SMT encoder is a build failure**, exactly as a conjunct kind with only one renderer is.
