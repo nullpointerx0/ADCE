@@ -61,7 +61,7 @@ Three suites. `make test` runs all of them.
 | D4 | Read a row past its data life under a still-valid artefact | Zero rows |
 | D5 | Read after erasure | Zero rows, and the underlying rows no longer exist |
 | D6 | Withdraw twice | Second attempt gives 409, no duplicate erasure task |
-| D7 | Supersede an artefact with a narrower purpose set | Rows outside the new purpose set become invisible immediately |
+| D7 | Supersede an artefact with a narrower purpose set | Rows of the lineage stay visible under the surviving purposes and become invisible under the dropped ones, at commit, with no governed row updated (`xmin` and `ctid` unchanged on a sampled row) |
 
 D2 is the most important entry in this table. It is a real property of MVCC, not a bug to hide, and a panel will respect you more for measuring and reporting it.
 

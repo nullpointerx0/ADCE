@@ -30,6 +30,7 @@ reset:
 
 migrate:
 	python -m adce.db.migrate --dsn "$(PG_OWNER_DSN)" --dir migrations
+	python -m adce.compiler.install --dsn "$(PG_OWNER_DSN)"
 
 seed:
 	python -m adce.seed.generate --seed $(SEED)

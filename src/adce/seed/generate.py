@@ -107,6 +107,7 @@ class _Builder:
         self.rng = random.Random(seed)
         self.ds = Dataset(seed=seed)
         self.public_key_pem = public_key_pem
+        self.lineage_of: dict[uuid.UUID, uuid.UUID] = {}
         self.next_id = {"customer": 1, "account": 1, "txn": 1, "loan_application": 1}
 
     def new_id(self) -> uuid.UUID:
@@ -203,10 +204,13 @@ class _Builder:
             "data_life_days": life,
             "status": status,
             "supersedes_id": supersedes,
+            # DECISIONS.md D4: a root is its own lineage, a successor inherits.
+            "lineage_id": self.lineage_of[supersedes] if supersedes else artefact_id,
             "source_doc_id": f"seed:{artefact_id}",
             "content_digest": hashlib.sha256(canonical.encode()).hexdigest(),
             "ingested_at": start,
         }
+        self.lineage_of[artefact_id] = row["lineage_id"]
         self.ds.consent_artefact.append(row)
         for code in purposes:
             self.ds.artefact_purpose.append({"artefact_id": artefact_id, "purpose_code": code})
@@ -234,6 +238,7 @@ class _Builder:
             "full_name": f"Synthetic Principal {index:05d}",
             "phone": f"+91-90000-{index:05d}",
             "artefact_id": owner["artefact_id"],
+            "lineage_id": owner["lineage_id"],
             "collected_at": self.collected(owner),
         })
         for _ in range(self.rng.randint(1, 3)):
@@ -246,6 +251,7 @@ class _Builder:
                 "account_type": self.rng.choice(["SAVINGS", "CURRENT", "CREDIT_CARD"]),
                 "opened_on": (account_collected - timedelta(days=self.rng.randint(0, 2000))).date(),
                 "artefact_id": account_artefact["artefact_id"],
+                "lineage_id": account_artefact["lineage_id"],
                 "collected_at": account_collected,
             })
             for _ in range(self.rng.randint(5, 40)):
@@ -260,6 +266,7 @@ class _Builder:
                         ["GROCERY", "FUEL", "UTILITIES", "TRAVEL", "DINING", "RENT"]
                     ),
                     "artefact_id": txn_artefact["artefact_id"],
+                    "lineage_id": txn_artefact["lineage_id"],
                     "collected_at": collected,
                 })
         if self.rng.random() < 0.5:
@@ -270,6 +277,7 @@ class _Builder:
                 "amount_requested": self.money(5_000_000, 500_000_000),
                 "status": self.rng.choice(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED"]),
                 "artefact_id": loan_artefact["artefact_id"],
+                "lineage_id": loan_artefact["lineage_id"],
                 "collected_at": self.collected(loan_artefact),
             })
 

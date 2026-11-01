@@ -5,7 +5,7 @@ its purpose. The helpers here refuse to hand out a connection without one.
 
 This is a convenience, not the security boundary. A client that bypasses it
 and never declares a purpose still gets zero rows, because the policies
-compare against ``current_setting('app.purpose', true)``.
+compare against ``adce.compiler.semantics.DECLARED_PURPOSE``.
 
 The purpose is set with ``set_config('app.purpose', value, true)``. The third
 argument makes it transaction-local, exactly as ``SET LOCAL`` does, so it is

@@ -46,3 +46,22 @@ def test_past_data_life_fixture_rows_are_past_their_life_at_anchor():
 def test_amounts_are_exact_decimals():
     ds = build_dataset(7, 10)
     assert all(t["amount"].as_tuple().exponent == -2 for t in ds.txn)
+
+
+def test_successor_inherits_its_predecessors_lineage():
+    ds = build_dataset(7, 0)
+    by_id = {a["artefact_id"]: a for a in ds.consent_artefact}
+    successors = [a for a in ds.consent_artefact if a["supersedes_id"]]
+    assert successors
+    for a in successors:
+        assert a["lineage_id"] == by_id[a["supersedes_id"]]["lineage_id"]
+    for a in ds.consent_artefact:
+        if not a["supersedes_id"]:
+            assert a["lineage_id"] == a["artefact_id"]
+
+
+def test_governed_rows_carry_their_artefacts_lineage():
+    ds = build_dataset(7, 50)
+    lineage = {a["artefact_id"]: a["lineage_id"] for a in ds.consent_artefact}
+    for rows in (ds.customer, ds.account, ds.txn, ds.loan_application):
+        assert all(r["lineage_id"] == lineage[r["artefact_id"]] for r in rows)

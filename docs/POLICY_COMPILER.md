@@ -19,7 +19,7 @@ Two distinct failures, which must never be reported as one number:
 
 A row `r` of a governed table is authorised under artefact `a` and declared purpose `p` at time `t` when all of the following hold:
 
-1. `r.artefact_id = a.artefact_id`
+1. `r.lineage_id = a.lineage_id` (DECISIONS.md D4; the row's lineage, not its evidence artefact)
 2. `a.status = ACTIVE`
 3. `a.consent_start <= t < a.consent_expiry`
 4. `p` is in the purpose set of `a`
@@ -27,6 +27,8 @@ A row `r` of a governed table is authorised under artefact `a` and declared purp
 6. the category of `r`'s table is in the category set of `a`
 
 Condition 6 is static per table, resolved at compile time rather than evaluated per row.
+
+Since at most one artefact per lineage is ACTIVE, condition 2 makes the existential over `a` a lookup of that lineage's single ACTIVE artefact. Superseding an artefact therefore changes which purposes cover a lineage's rows without re-tagging any row.
 
 This list is the specification. Both the compiler and the verifier are written against it, so write it down once, in `src/adce/compiler/semantics.py`, and derive both from that module. If they are written independently there is a real risk they share a misunderstanding and the proof becomes circular. Guard against that with the mutation tests in section 7, which inject faults into the compiler only.
 
@@ -37,7 +39,7 @@ The compiler does not emit SQL directly. It emits a small IR, which is then rend
 ```json
 {
   "table": "app.txn",
-  "artefact_ref": "app.txn.artefact_id",
+  "lineage_ref": "app.txn.lineage_id",
   "collected_at_ref": "app.txn.collected_at",
   "conjuncts": [
     {"kind": "status_active"},
@@ -82,7 +84,10 @@ Artefact schema invariants added as assumptions, matching the CHECK constraints 
 a_expiry > a_start
 a_life_days > 0
 a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
+at most one ACTIVE artefact per lineage_id
 ```
+
+The last assumption matches the partial unique index `consent_artefact_one_active_per_lineage`. Without it the solver can construct two ACTIVE artefacts in one lineage and report a spurious `OVER_PERMISSIVE` counterexample. `semantics.ASSUMPTIONS` lists each assumption with the schema object that enforces it, and a test checks that each object exists.
 
 Two queries per policy:
 

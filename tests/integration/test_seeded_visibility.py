@@ -50,13 +50,16 @@ def test_lapsed_artefacts_invisible_under_every_purpose(app_conn, seeded, handle
     assert visible_txn_rows(app_conn, purpose, fixture["artefact_id"]) == 0
 
 
-def test_superseded_artefact_rows_invisible_successor_rows_visible(app_conn, seeded):
+def test_superseded_lineage_keeps_surviving_purposes(app_conn, seeded):
+    # DECISIONS.md D4: rows are enforced by lineage. Rows still tagged with the
+    # superseded artefact follow the successor's narrower purpose set.
     pair = seeded[FIXTURE_SUPERSEDED]
     old, new = pair["SUPERSEDED"], pair["ACTIVE"]
     assert old["txn_rows"] > 0 and new["txn_rows"] > 0
 
-    # The old artefact granted CROSS_SELL; once superseded it grants nothing.
-    for purpose in ALL_PURPOSES:
-        assert visible_txn_rows(app_conn, purpose, old["artefact_id"]) == 0
-    assert visible_txn_rows(app_conn, "LOAN_ASSESSMENT", new["artefact_id"]) == new["txn_rows"]
-    assert visible_txn_rows(app_conn, "CROSS_SELL", new["artefact_id"]) == 0
+    for row_tag in (old, new):
+        assert visible_txn_rows(app_conn, "LOAN_ASSESSMENT", row_tag["artefact_id"]) == row_tag[
+            "txn_rows"
+        ]
+        # CROSS_SELL was granted only by the superseded artefact
+        assert visible_txn_rows(app_conn, "CROSS_SELL", row_tag["artefact_id"]) == 0

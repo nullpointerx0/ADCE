@@ -153,7 +153,7 @@ def test_6_every_policy_referenced_column_is_indexed(owner_conn):
     ).fetchall()
     columns = {(table, column) for table, column, _ in referenced}
     # Non-vacuity: the reference policy shape must have been found.
-    assert {("app.txn", "artefact_id"), ("consent.consent_artefact", "status"),
+    assert {("app.txn", "lineage_id"), ("consent.consent_artefact", "status"),
             ("consent.artefact_purpose", "purpose_code")} <= columns
     unindexed = sorted((t, c) for t, c, indexed in referenced if not indexed)
     assert unindexed == [], f"policy-referenced columns without an index: {unindexed}"

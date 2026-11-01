@@ -52,10 +52,12 @@ CREATE TABLE consent.consent_artefact (
   data_life_days   integer NOT NULL CHECK (data_life_days > 0),
   status           consent.artefact_status NOT NULL DEFAULT 'ACTIVE',
   supersedes_id    uuid REFERENCES consent.consent_artefact,
+  lineage_id       uuid NOT NULL,          -- root artefact of the supersession chain
   source_doc_id    text NOT NULL,          -- MongoDB _id, traceability
   content_digest   char(64) NOT NULL,      -- sha256 of canonical raw document
   ingested_at      timestamptz NOT NULL DEFAULT now(),
-  CHECK (consent_expiry > consent_start)
+  CHECK (consent_expiry > consent_start),
+  UNIQUE (artefact_id, lineage_id)         -- target of the governed rows' evidence FK
 );
 
 CREATE TABLE consent.artefact_purpose (
@@ -79,7 +81,17 @@ CREATE INDEX ON consent.consent_artefact (artefact_id, status);
 CREATE INDEX ON consent.consent_artefact (status, consent_expiry);
 CREATE INDEX ON consent.consent_artefact (principal_id);
 -- artefact_purpose primary key already covers (artefact_id, purpose_code)
+
+-- at most one ACTIVE artefact per lineage; also the enforcement lookup
+CREATE UNIQUE INDEX consent_artefact_one_active_per_lineage
+  ON consent.consent_artefact (lineage_id)
+  INCLUDE (artefact_id, consent_start, consent_expiry, data_life_days)
+  WHERE status = 'ACTIVE';
 ```
+
+### Lineage (DECISIONS.md D4)
+
+Every artefact in a supersession chain shares `lineage_id`, the root artefact's id. A root's `lineage_id` is its own `artefact_id`; an artefact with `supersedes_id` inherits the lineage of the artefact it supersedes. Trigger `consent_artefact_lineage` derives the value when it is omitted, rejects a supplied value that disagrees, and makes `lineage_id` and `supersedes_id` immutable. Governed rows are enforced by `lineage_id`, so superseding an artefact narrows or widens access without updating a governed row.
 
 Adding a column to a policy predicate without adding its index is a performance regression that will show up directly in `make bench`.
 
@@ -187,7 +199,6 @@ CREATE TABLE app.txn (
   artefact_id       uuid NOT NULL REFERENCES consent.consent_artefact,
   collected_at      timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON app.txn (artefact_id);
 CREATE INDEX ON app.txn (account_id, txn_time);
 
 CREATE TABLE app.loan_application (
@@ -202,7 +213,16 @@ CREATE TABLE app.loan_application (
 
 `collected_at` exists so data life can be evaluated per row rather than per artefact, which matters when data is collected over time under one long-lived consent.
 
-Every governed table needs an index on `artefact_id`.
+Every governed table also carries `lineage_id uuid NOT NULL` (migration 007), with:
+
+```sql
+CREATE INDEX ON app.txn (lineage_id, collected_at);     -- enforcement path
+CREATE INDEX ON app.txn (artefact_id, collected_at);    -- evidence join
+ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
+  REFERENCES consent.consent_artefact (artefact_id, lineage_id);
+```
+
+`artefact_id` records which artefact authorised collection and never changes. `lineage_id` is what the policy matches on. The composite foreign key stops the two tags disagreeing. Every governed table needs both indexes and the foreign key.
 
 ## 5. MongoDB collections
 
@@ -222,7 +242,7 @@ Every governed table needs an index on `artefact_id`.
 - Principal and Consent Manager attributes live in their own tables.
 
 **Deliberate departures:**
-1. **`artefact_id` on every governed row.** Could be a separate mapping table, but that predicate is evaluated per row on every query, so the join cost is unacceptable. Documented as a normalisation versus performance trade-off.
+1. **`artefact_id` and `lineage_id` on every governed row.** Could be a separate mapping table, but the predicate is evaluated per row on every query, so the join cost is unacceptable. `lineage_id` is also derivable from `artefact_id`, so storing it is a further departure, kept consistent by the composite foreign key. Documented as a normalisation versus performance trade-off.
 2. **The artefact exists in both MongoDB and PostgreSQL.** Different roles: evidence versus working state. Linked by `source_doc_id` and `content_digest` so a projection can always be checked against its original.
 
 ## 7. Row-level security setup
@@ -231,6 +251,8 @@ Every governed table needs an index on `artefact_id`.
 ALTER TABLE app.txn ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.txn FORCE ROW LEVEL SECURITY;
 
+-- installed by adce.compiler.install, rendered from src/adce/compiler/semantics.py;
+-- shown here for reading only
 CREATE POLICY txn_consent ON app.txn
 FOR SELECT TO adce_app
 USING (
@@ -238,7 +260,7 @@ USING (
     SELECT 1
     FROM consent.consent_artefact a
     JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id
-    WHERE a.artefact_id = app.txn.artefact_id
+    WHERE a.lineage_id = app.txn.lineage_id
       AND a.status = 'ACTIVE'
       AND now() >= a.consent_start
       AND now() <  a.consent_expiry
@@ -247,6 +269,8 @@ USING (
   )
 );
 ```
+
+Policies are never written by hand or in a migration. `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
 
 Four details that must not be changed casually:
 
