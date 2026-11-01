@@ -24,21 +24,15 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from pathlib import Path
 
 import psycopg
 
 from adce.db import config
+from adce.seed.keys import CONSENT_MANAGERS, KeysMissing, read_public_keys
 
 ANCHOR = datetime(2026, 10, 5, tzinfo=UTC)
 DEFAULT_SEED = 20261005
 DEFAULT_PRINCIPALS = 200
-KEYS_DIR = Path(__file__).resolve().parents[3] / "seed" / "keys"
-# Simulated Consent Managers: (registration number, algorithm, public key file).
-CONSENT_MANAGERS = [
-    ("TEST-CM-0001", "RS256", "test_cm_public.pem"),
-    ("TEST-CM-0002", "ES256", "test_cm2_es256_public.pem"),
-]
 # Before every seeded consentStart, so seeded artefacts fall inside their
 # Consent Manager's key validity window once ingestion signs them (SIGNING.md
 # section 4). Checked by tests/unit/test_seed.py rather than chosen by eye.
@@ -120,12 +114,17 @@ class Dataset:
         ]
 
     def fingerprint(self) -> str:
-        """sha256 over every generated value, to show two runs are identical."""
+        """sha256 over every generated value, to show two runs are identical.
+
+        Public keys are left out: they are per deployment (``make keys``), not
+        a function of the seed, so the same seed gives the same fingerprint on
+        every machine (SIGNING.md section 5)."""
         digest = hashlib.sha256()
         for name, rows in self.tables():
             digest.update(name.encode())
             for row in rows:
-                digest.update(json.dumps(row, sort_keys=True, default=str).encode())
+                data = {k: v for k, v in row.items() if k != "public_key_pem"}
+                digest.update(json.dumps(data, sort_keys=True, default=str).encode())
         return digest.hexdigest()
 
 
@@ -155,14 +154,14 @@ class _Builder:
 
     def reference_data(self) -> None:
         cm_ids = []
-        for number, (registration_no, sig_alg, key_file) in enumerate(CONSENT_MANAGERS, start=1):
+        for number, (registration_no, sig_alg, stem) in enumerate(CONSENT_MANAGERS, start=1):
             cm_id = self.new_id()
             cm_ids.append(cm_id)
             self.ds.consent_manager.append({
                 "cm_id": cm_id,
                 "name": f"Test Consent Manager {number}",
                 "registration_no": registration_no,
-                "public_key_pem": self.public_keys[key_file],
+                "public_key_pem": self.public_keys[stem],
                 "registered_at": KEY_VALID_FROM,
                 "sig_alg": sig_alg,
                 "key_valid_from": KEY_VALID_FROM,
@@ -376,7 +375,7 @@ def build_dataset(
     principals: int = DEFAULT_PRINCIPALS,
     public_keys: dict[str, str] | None = None,
 ) -> Dataset:
-    keys = public_keys or {f: (KEYS_DIR / f).read_text() for _, _, f in CONSENT_MANAGERS}
+    keys = public_keys or read_public_keys()
     builder = _Builder(seed, keys)
     builder.reference_data()
     builder.fixtures()
@@ -432,7 +431,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dsn", default=None, help="superuser DSN (default: PG_SUPERUSER_DSN)")
     args = parser.parse_args(argv)
 
-    ds = build_dataset(args.seed, args.principals)
+    try:
+        ds = build_dataset(args.seed, args.principals)
+    except KeysMissing as exc:
+        print(f"seed: {exc}", file=sys.stderr)
+        return 2
     counts = load(ds, args.dsn or config.superuser_dsn())
     print(json.dumps({
         "seed": args.seed,

@@ -6,9 +6,18 @@ from adce.seed.generate import (
     DEFAULT_SEED,
     FIXTURE_NO_LOAN_DETAILS,
     FIXTURE_PAST_DATA_LIFE,
-    build_dataset,
     closed_over_parents,
 )
+from adce.seed.generate import build_dataset as _build_dataset
+from adce.seed.keys import CONSENT_MANAGERS
+
+# The dataset needs a public key per Consent Manager only to load it; these
+# tests never load, so they run without `make keys`.
+STUB_KEYS = {stem: f"stub {stem}" for _, _, stem in CONSENT_MANAGERS}
+
+
+def build_dataset(seed, principals):
+    return _build_dataset(seed, principals, public_keys=STUB_KEYS)
 
 
 def test_same_seed_gives_identical_data():
@@ -124,3 +133,10 @@ def test_category_draws_are_closed_over_parent_rows():
         "CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS"]
     assert closed_over_parents(["LOAN_DETAILS"]) == ["CONTACT_DETAILS", "LOAN_DETAILS"]
     assert closed_over_parents([]) == []
+
+
+def test_the_fingerprint_does_not_depend_on_the_keys():
+    # Keys are per deployment; the recorded seed alone fixes the fingerprint.
+    other = {stem: f"other {stem}" for _, _, stem in CONSENT_MANAGERS}
+    assert (build_dataset(7, 5).fingerprint()
+            == _build_dataset(7, 5, public_keys=other).fingerprint())

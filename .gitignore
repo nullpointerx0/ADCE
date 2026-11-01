@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 bench/results/
+# Per-deployment Consent Manager keys, made by `make keys` (docs/SIGNING.md section 5).
+seed/keys/

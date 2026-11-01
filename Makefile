@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test unit adversarial integration bench verify fmt
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -19,6 +19,11 @@ export PG_OWNER_DSN PG_APP_DSN PG_LIFECYCLE_DSN PG_SUPERUSER_DSN MONGO_URI
 
 install:
 	python -m pip install -e ".[dev]"
+
+# Random per-deployment Consent Manager keys into seed/keys/ (git-ignored).
+# Refuses to overwrite: delete the files to rotate (docs/SIGNING.md section 5).
+keys:
+	python -m adce.seed.keys
 
 up:
 	docker compose up -d --build --wait

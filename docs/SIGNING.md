@@ -124,6 +124,8 @@ Required:
 3. `git rm --cached seed/keys/test_cm_private.pem`, then rotate: the old key is in the git history forever, so generate new ones rather than re-committing the same material as "now ignored".
 4. `make seed` fails with a clear message if the keys are absent, pointing at `make keys`.
 
+**Implemented 2026-11-01 (FIXES.md item 13).** `make keys` (`adce.seed.keys`) writes an RS256 and an ES256 pair, from operating-system randomness, and refuses to overwrite existing keys. `seed/keys/` is ignored and nothing under it is tracked; its README moved to `seed/README.md`. The old pair was rotated, not just unstaged: the seeded RS256 Consent Manager is registered with the public half of a newly generated pair, and an artefact signed with the private key from commit `2bfded2` is `SIGNATURE_INVALID` at step 6 against the seeded registry. The seed's fingerprint leaves the public keys out, so it stays a function of the seed alone. `.dockerignore` keeps `seed/keys/` out of the image's build context.
+
 ## 6. Test vectors to generate
 
 Commit these as fixtures, with the private keys absent and the public keys present, so signature verification is testable from a clean clone without the signing capability.

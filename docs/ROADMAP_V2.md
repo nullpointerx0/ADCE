@@ -11,14 +11,14 @@ Not a milestone, a gate. Nothing in M2 should start until these are done, becaus
 - [x] FIXES.md item 1, lineage key. Changes the predicate, so it comes first
 - [x] FIXES.md item 2, write policies
 - [x] FIXES.md item 3, lifecycle role
-- [x] FIXES.md item 4, signing per SIGNING.md. Format frozen 2026-11-01 (SIGNING.md section 6a)
+- [x] FIXES.md item 4, signing per SIGNING.md. Format settled 2026-11-01; the freeze takes effect when item 12 signs the first fixture (SIGNING.md section 6a)
 - [x] FIXES.md item 5, category condition
 - [x] FIXES.md item 6, `clock_timestamp()`
 - [ ] FIXES.md item 7, audit hash trigger pulled into M2
-- [ ] FIXES.md item 13, remove and rotate the committed test key
+- [x] FIXES.md item 13, remove and rotate the committed test key
 - [ ] FIXES.md item 15, confirm CI has run, then tick the last M1 box
 
-FIXES.md item 12 (rebuild the seed through ingestion) is deliberately **not** on this list: it needs the M2 ingestion path, which does not exist yet, so it lands with M2 ("Seed rebuilt through real ingestion" below). What the gate needs from signing is that the format is frozen, and it is.
+FIXES.md item 12 (rebuild the seed through ingestion) is deliberately **not** on this list: it needs the M2 ingestion path, which does not exist yet, so it lands with M2 ("Seed rebuilt through real ingestion" below). What the gate needs from signing is that the format is settled, and it is; it freezes when item 12 signs the first fixture.
 
 M0 (the research-gap verification) runs in parallel, since it needs reading rather than code, and its outcome affects what the report claims rather than what the code does. Log in `docs/M0_GAP_LOG.md`, decision rule per DECISIONS.md D5.
 

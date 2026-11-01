@@ -30,6 +30,7 @@ Needs Docker, GNU make and Python 3.11 or later.
 cp .env.example .env
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 make install
+make keys
 make up
 make migrate
 make seed

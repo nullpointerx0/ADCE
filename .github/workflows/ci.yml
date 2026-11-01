@@ -20,6 +20,10 @@ jobs:
       - name: Install
         run: make install
 
+      # Fresh, random Consent Manager keys for this run (docs/SIGNING.md section 5).
+      - name: Keys
+        run: make keys
+
       - name: Migrate
         run: make migrate
 

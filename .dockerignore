@@ -1,0 +1,10 @@
+# The image needs pyproject.toml and src/ only. Private keys in particular
+# never enter the build context.
+seed/keys/
+.git/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+bench/results/
+.env
