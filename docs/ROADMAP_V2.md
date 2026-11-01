@@ -8,15 +8,17 @@ Weeks are indicative. The ordering is not.
 
 Not a milestone, a gate. Nothing in M2 should start until these are done, because each one changes code that M2 writes.
 
-- [ ] FIXES.md item 1, lineage key. Changes the predicate, so it comes first
-- [ ] FIXES.md item 2, write policies
-- [ ] FIXES.md item 3, lifecycle role
-- [ ] FIXES.md item 4, signing per SIGNING.md
+- [x] FIXES.md item 1, lineage key. Changes the predicate, so it comes first
+- [x] FIXES.md item 2, write policies
+- [x] FIXES.md item 3, lifecycle role
+- [x] FIXES.md item 4, signing per SIGNING.md. Format frozen 2026-11-01 (SIGNING.md section 6a)
 - [ ] FIXES.md item 5, category condition
 - [ ] FIXES.md item 6, `clock_timestamp()`
 - [ ] FIXES.md item 7, audit hash trigger pulled into M2
 - [ ] FIXES.md item 13, remove and rotate the committed test key
 - [ ] FIXES.md item 15, confirm CI has run, then tick the last M1 box
+
+FIXES.md item 12 (rebuild the seed through ingestion) is deliberately **not** on this list: it needs the M2 ingestion path, which does not exist yet, so it lands with M2 ("Seed rebuilt through real ingestion" below). What the gate needs from signing is that the format is frozen, and it is.
 
 M0 (the research-gap verification) runs in parallel, since it needs reading rather than code, and its outcome affects what the report claims rather than what the code does. Log in `docs/M0_GAP_LOG.md`, decision rule per DECISIONS.md D5.
 
@@ -26,7 +28,7 @@ Unchanged in intent, larger in scope because of the gate.
 
 - Format adapter in `src/adce/ingest/adapters/`, so the official Consent Manager format can arrive later as a second adapter
 - Signing per SIGNING.md, including the JCS implementation tested against the RFC vectors
-- Strict order: verify, store raw, project in one transaction. A failed signature writes nothing anywhere except `cm_messages`
+- Strict order: verify, store raw, project in one transaction. A failed signature writes nothing to PostgreSQL; it is recorded in MongoDB `cm_messages`, truncated, best effort, rate limited per source (SIGNING.md section 3)
 - Replay and conflict handling by content digest: same id same content gives 200, same id different content gives 409
 - Supersession per D4, lineage inherited, cross-issuer supersession rejected
 - Second Consent Manager with an ES256 key in the registry and the seed

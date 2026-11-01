@@ -98,6 +98,7 @@ Artefact schema invariants added as assumptions, matching the CHECK constraints 
 a_expiry > a_start
 a_life_days > 0
 a_life_days <= 36500
+r_collected < 10000-01-01T00:00:00Z     (every time finite: integers are, by construction)
 a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
 at most one ACTIVE artefact per lineage_id
 ```
@@ -191,5 +192,6 @@ Step 4 is the one most likely to be skipped under time pressure. Do not skip it;
 - The proof covers the policy predicate, not PostgreSQL's implementation of row-level security. A bug in the engine is outside the model.
 - The proof assumes the session purpose is set truthfully by the session. The threat model is forgetful or buggy applications, not an application deliberately declaring a false purpose. Say this explicitly.
 - A role can preset a purpose for its own future sessions with `ALTER ROLE <itself> SET app.purpose = ...`; PostgreSQL lets an ordinary role change its own defaults. It is not a toggle within a statement and not a leak: the preset is one purpose for a whole session, and the session helper's `SET LOCAL` overrides it. It does mean a session that never declares a purpose can still have one, so "no purpose declared" and "no purpose in force" are not the same thing for a role that has done this. Recorded so it is not discovered as a surprise.
+- The reference artefact format requires second-precision timestamps, and the official Consent Manager format, which commonly carries milliseconds, cannot be translated into it: rewriting a timestamp after signing changes the signed bytes. Supporting it means an adapter with that format's own canonicalisation rule, verifying over its own bytes (SIGNING.md section 6a item 6).
 - Side channels are out of scope: timing, error messages, and constraint violations can reveal the existence of hidden rows, which is a known research area, not something this project solves.
 - `UNKNOWN` outcomes grow with predicate complexity. Report how many occurred rather than hiding them.

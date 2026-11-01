@@ -126,13 +126,25 @@ class Assumption:
     assume because the database cannot contain a state violating it."""
 
     statement: str
-    enforced_by: str  # name of the constraint or index that guarantees it
+    # Name of the constraint or index that guarantees it. With
+    # ``per_governed_table``, every governed table has one named
+    # ``<table>_<enforced_by>``, because ``r`` ranges over all of them.
+    enforced_by: str
+    per_governed_table: bool = False
 
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
     Assumption("a.consent_expiry > a.consent_start", "consent_artefact_check"),
     Assumption("a.data_life_days > 0", "consent_artefact_data_life_days_check"),
     Assumption("a.data_life_days <= 36500", "consent_artefact_data_life_days_max"),
+    # Arithmetic and comparison inputs are finite and bounded, so evaluating the
+    # predicate never raises and no row satisfies a time condition forever
+    # (SIGNING.md section 6a item 8, migration 015). In the SMT encoding times
+    # are integers, finite by construction; the encoder needs the bound.
+    Assumption("isfinite(a.consent_start) and isfinite(a.consent_expiry)",
+               "consent_artefact_window_finite"),
+    Assumption("isfinite(r.collected_at) and r.collected_at < 10000-01-01T00:00:00Z",
+               "collected_at_range", per_governed_table=True),
     # Without this the solver can build two ACTIVE artefacts in one lineage and
     # report a spurious OVER_PERMISSIVE counterexample (FIXES.md item 1).
     Assumption(

@@ -61,6 +61,7 @@ CREATE TABLE consent.consent_artefact (
   content_digest   char(64) NOT NULL,      -- sha256 of the signing input (SIGNING.md 6a)
   ingested_at      timestamptz NOT NULL DEFAULT now(),
   CHECK (consent_expiry > consent_start),
+  -- migrations 014 and 015: data_life_days <= 36500; both window ends finite
   UNIQUE (artefact_id, lineage_id)         -- target of the governed rows' evidence FK
 );
 
@@ -215,7 +216,7 @@ CREATE TABLE app.loan_application (
 );
 ```
 
-`collected_at` exists so data life can be evaluated per row rather than per artefact, which matters when data is collected over time under one long-lived consent.
+`collected_at` exists so data life can be evaluated per row rather than per artefact, which matters when data is collected over time under one long-lived consent. Every governed table constrains it to be finite and before 10000-01-01 (`<table>_collected_at_range`, migration 015), because the predicate adds to it per row (SIGNING.md section 6a item 8).
 
 Every governed table also carries `lineage_id uuid NOT NULL` (migration 007), with:
 
@@ -234,7 +235,7 @@ ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
 | Collection | Document | Written when | Ever updated |
 |---|---|---|---|
 | `artefacts_raw` | `{_id: artefact_id, raw: <string>, received_at, cm_id, signature_valid}` | On receipt, before projection | Never |
-| `cm_messages` | `{_id, kind, raw, received_at, outcome, error}` | Every inbound message including rejected ones | Never |
+| `cm_messages` | `{_id, kind, raw, raw_length, raw_sha256, source, received_at, outcome, error}` | Every inbound message including rejected ones. For a rejected one `raw` is truncated to the first N kilobytes (SIGNING.md section 3); `raw_length` and `raw_sha256` describe the whole | Never |
 | `audit_archive` | `{_id: event_id, entry: {...}, archived_at}` | When old audit entries are archived | Never |
 
 `raw` is stored as the exact received string, not as parsed BSON, because the signature verifies over those bytes. Parsing and re-serialising would change key order and whitespace and break verification.

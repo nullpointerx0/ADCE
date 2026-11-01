@@ -97,8 +97,14 @@ def main():
         "SIGNATURE_INVALID", 6, "V1")
     add("V5", "V1 with members reordered and different whitespace; proves JCS is used",
         json.dumps(dict(reversed(list(v1.items()))), separators=(" ,", " : ")), "VERIFIES", None, "V1")
+    # Second precision only (SIGNING.md section 6a item 6): a fraction is
+    # refused by the schema whether it was added after signing or signed.
     add("V6", "V1 with consentStart rewritten as ...T00:00:00.000Z",
-        raw({**v1, "consentStart": "2026-10-05T00:00:00.000Z"}), "SIGNATURE_INVALID", 6, "V1")
+        raw({**v1, "consentStart": "2026-10-05T00:00:00.000Z"}), "SCHEMA_INVALID", 3, "V1")
+    # What V6 tested before the fraction was refused: the signature covers the
+    # timestamp's bytes. Changed to another valid second-precision value.
+    add("V6b", "V1 with consentExpiry changed from ...T00:00:00Z to ...T00:00:01Z",
+        raw({**v1, "consentExpiry": "2027-10-05T00:00:01Z"}), "SIGNATURE_INVALID", 6, "V1")
     add("V7", 'V1 with "supersedes": null', raw({**v1, "supersedes": None}),
         "SCHEMA_INVALID", 3, "V1")
     add("V8", "V1 with signature.alg present",
@@ -191,8 +197,20 @@ def main():
     add("V33", "artefact with dataLifeDays above 36500",
         raw(sign(artefact(A1, CM_A, dataLifeDays=36501), key_a, "RS256")),
         "SCHEMA_INVALID", 3, "V1")
-    add("V34", "V1 with version beyond the range JCS can represent",
+    # Refused by the schema's maximum before JCS sees it: every integer member
+    # has a maximum inside JCS's range, so V32 is the vector that reaches JCS.
+    add("V34", "V1 with version 2**60, beyond the schema maximum and JCS's integer range",
         raw({**v1, "version": 2**60}), "SCHEMA_INVALID", 3, "V1")
+    add("V35", "artefact with consentExpiry \"infinity\", signed",
+        raw(sign(artefact(A1, CM_A, consentExpiry="infinity"), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V36", "artefact with consentExpiry ...T24:00:00Z, signed; the same instant as "
+        "the next day's T00:00:00Z, so a second encoding",
+        raw(sign(artefact(A1, CM_A, consentExpiry="2027-10-04T24:00:00Z"), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V37", "artefact whose Consent Manager signed consentStart as ...T00:00:00.000Z",
+        raw(sign(artefact(A1, CM_A, consentStart="2026-10-05T00:00:00.000Z"), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
 
     registry = {
         "consent_managers": [

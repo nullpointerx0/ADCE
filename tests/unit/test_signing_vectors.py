@@ -8,6 +8,7 @@ pass by failing somewhere earlier than intended.
 """
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -46,7 +47,11 @@ def test_spec_vectors_are_all_present():
     assert {f"V{n}" for n in range(1, 16)} <= set(VECTORS)
 
 
-@pytest.mark.parametrize("vector_id", sorted(VECTORS, key=lambda v: int(v[1:])))
+def _order(vector_id: str) -> tuple[int, str]:
+    return int(re.match(r"V(\d+)", vector_id)[1]), vector_id
+
+
+@pytest.mark.parametrize("vector_id", sorted(VECTORS, key=_order))
 def test_vector(vector_id):
     vector = VECTORS[vector_id]
     result = outcome(vector_id)

@@ -82,6 +82,16 @@ def test_installed_policies_match_semantics(owner_conn):
 
 @pytest.mark.parametrize("assumption", semantics.ASSUMPTIONS, ids=lambda a: a.enforced_by)
 def test_every_proof_assumption_is_enforced_by_the_schema(owner_conn, assumption):
+    if assumption.per_governed_table:
+        tables = install.governed_tables(owner_conn)
+        assert tables
+        for table in tables:
+            found = owner_conn.execute(
+                "SELECT 1 FROM pg_constraint WHERE conrelid = %s::regclass AND conname = %s",
+                (f"app.{table}", f"{table}_{assumption.enforced_by}"),
+            ).fetchone()
+            assert found, f"{assumption.statement!r} has no backing on app.{table}"
+        return
     found = owner_conn.execute(
         """
         SELECT EXISTS (SELECT 1 FROM pg_constraint

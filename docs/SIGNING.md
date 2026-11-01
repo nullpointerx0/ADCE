@@ -85,7 +85,13 @@ Strict, and tested in this order, because each step protects the next.
 8. For an artefact with `supersedes`, check that the superseded artefact's `cmId` equals this document's `cmId`. Mismatch: `CROSS_ISSUER_SUPERSESSION`, 422.
 9. Only now may anything be written. Store the raw bytes in MongoDB, then project in one PostgreSQL transaction.
 
-Steps 1 to 8 write nothing to MongoDB or PostgreSQL. A rejected document is recorded only in `consent.cm_messages`, with the raw bytes and the rejection code, because the rejections are themselves evidence and because group F attacks assert on them.
+Steps 1 to 8 write nothing to PostgreSQL. A rejected document is recorded only in the MongoDB collection `cm_messages` (DATA_MODEL section 5), with the rejection code, because the rejections are themselves evidence and because group F attacks assert on them. *(Amended 2026-11-01: this said `consent.cm_messages`, a PostgreSQL table that does not exist.)*
+
+The no-PostgreSQL-write rule is a security property, not a convenience: a document no one has authenticated must not be able to cause a write to the enforcement database. Three requirements on ingestion (M2) follow from it:
+
+1. **Recording a rejection never changes the response.** A bad signature is 422 whether or not the rejection reached MongoDB. Every rejection is written to the application log; the MongoDB write is best effort.
+2. **What is stored of a rejected document is bounded.** Its bytes are attacker-controlled and unbounded, so `cm_messages` keeps the first N kilobytes, the length, and the sha256 of the whole, and rejections are rate limited per source. Otherwise the evidence store is a disk-exhaustion target. N and the rate are set in M2, each with its reason.
+3. **Rejection counters are process metrics,** never a PostgreSQL table, for the same reason as the rule itself.
 
 ## 4. Registry
 
@@ -125,7 +131,8 @@ Commit these as fixtures, with the private keys absent and the public keys prese
 | V3 | V1 with one byte of the signature flipped | `SIGNATURE_INVALID` |
 | V4 | V1 with `purposes` extended after signing | `SIGNATURE_INVALID` |
 | V5 | V1 with members reordered, nothing else changed | Verifies. This is the test that proves JCS is actually being used |
-| V6 | V1 with `consentStart` rewritten as `...T00:00:00.000Z` | `SIGNATURE_INVALID`. Shows the timestamp rule is enforced by the bytes, not by a check |
+| V6 | V1 with `consentStart` rewritten as `...T00:00:00.000Z` | `SCHEMA_INVALID`, step 3 *(amended 2026-11-01, section 6a item 6; was `SIGNATURE_INVALID`)* |
+| V6b | V1 with `consentExpiry` changed from `...T00:00:00Z` to `...T00:00:01Z` | `SIGNATURE_INVALID`, step 6. What V6 used to show: the signature covers the timestamp's bytes |
 | V7 | V1 with `"supersedes": null` | `SCHEMA_INVALID` |
 | V8 | V1 with `signature.alg` present | `SCHEMA_INVALID` |
 | V9 | V1 with an unknown member added | `SCHEMA_INVALID` |
@@ -136,7 +143,7 @@ Commit these as fixtures, with the private keys absent and the public keys prese
 | V14 | Byte-identical replay of V1 | 200, `duplicate: true`, no new rows |
 | V15 | Same `artefactId` as V1, different content | 409, `ARTEFACT_CONFLICT` |
 
-V5, V6 and V10 are the three that catch the bugs this specification exists to prevent. If time is short, those three plus V3 and V4 are the minimum.
+V5, V6 (with V6b) and V10 are the three that catch the bugs this specification exists to prevent. If time is short, those three plus V3 and V4 are the minimum.
 
 **As implemented (FIXES.md item 4, 2026-11-01).** The vectors are in `tests/vectors/signing/vectors.json`, written by `tests/vectors/signing/generate.py` with fresh random keys whose private halves are never written down. Each vector records its expected code and the verification step (section 3) that must produce it, and each negative vector names a base vector that verifies and differs from it in the one respect under test, so it cannot pass by failing earlier than intended. V14 and V15 are checked at the level the signing layer can reach, the content digest and the duplicate/conflict decision; their HTTP half (200 with no new rows, 409) arrives with ingestion in M2.
 
@@ -162,21 +169,37 @@ V10 alone does not test domain separation: `docType` is inside the signed body, 
 | V31 | V1 with a non-canonical base64url signature (non-zero trailing bits) | `SCHEMA_INVALID`, step 3 |
 | V32 | V1 with a lone surrogate in the principal handle | `SCHEMA_INVALID`, step 3 |
 | V33 | Artefact with `dataLifeDays` above 36500 | `SCHEMA_INVALID`, step 3 |
-| V34 | V1 with `version` beyond the integer range JCS can represent | `SCHEMA_INVALID`, step 3 |
+| V34 | V1 with `version` 2**60 | `SCHEMA_INVALID`, step 3, by the schema's maximum. JCS's own integer refusal is unreachable, since every integer member has a maximum inside JCS's range |
+| V35 | Artefact with `consentExpiry` `"infinity"`, signed | `SCHEMA_INVALID`, step 3 (the pattern; the database refuses it too, migration 015) |
+| V36 | Artefact with `consentExpiry` `...T24:00:00Z`, signed | `SCHEMA_INVALID`, step 3. The same instant as the next day's `T00:00:00Z`, so a second encoding |
+| V37 | Artefact whose Consent Manager signed `consentStart` as `...T00:00:00.000Z` | `SCHEMA_INVALID`, step 3. With V6, what pins section 6a item 6 |
 
 ## 6a. Gaps resolved while implementing (2026-11-01)
 
-These were not stated above. Each is now normative. They become fixed when the first fixture is signed through ingestion (FIXES.md item 12); until then the vectors can be regenerated.
+These were not stated above. Each is now normative, and the format is **frozen as of 2026-11-01**: items 1 to 9 were reviewed and settled that day. A change from here is a new format version (`adce-v2`), not an edit. The vectors can still be regenerated with fresh keys; their expected outcomes cannot change.
 
 1. **Algorithms are the JOSE ones their names denote** (RFC 7518). RS256 is RSASSA-PKCS1-v1_5 with SHA-256. ES256 is ECDSA on P-256 with SHA-256, and the signature is the 64-byte `R‖S` form, not DER (V24).
 2. **`signature.value` is base64url without padding,** canonical only: padding (V19) or non-zero trailing bits (V31) are `SCHEMA_INVALID` at step 3, before any signature check. The `signature` object holds `value` and nothing else; any other member is `SCHEMA_INVALID`, with `alg` refused already at step 2 (V8).
 3. **Duplicate member names are refused at step 1,** `SCHEMA_INVALID` (V16). JCS assumes I-JSON, which forbids them, and Python's parser would silently keep the last value, so a different parser reading the stored evidence could see a different purpose set from the one verified. Non-JSON constants (`NaN`, `Infinity`) are refused at step 1 as well. Numbers must be integers.
 4. **An unknown target at step 7, or an unknown superseded artefact at step 8,** is `ARTEFACT_NOT_FOUND` (404), the code API.md already defines (V27, V28).
 5. **`content_digest` is the sha256 of the signing input:** the canonical document without its signature, prefix included. Not the raw bytes, which differ for the same document (V5), and not including the signature, because ES256 signatures are randomised and an identical artefact re-signed would otherwise be a conflict rather than a duplicate.
-6. **Timestamps.** The schema accepts `YYYY-MM-DDTHH:MM:SS` with an optional fraction and the suffix `Z`, and nothing else (no offsets). The one-encoding rule of section 2, second precision with no fraction, is the signer's obligation and is enforced by the bytes: V6 rewrites a signed timestamp to `.000Z` and fails at step 6. A Consent Manager that signs a `.000Z` timestamp is therefore accepted. If that should be refused, the schema pattern drops the fraction and V6 becomes `SCHEMA_INVALID` at step 3.
-7. **Anything JCS refuses is `SCHEMA_INVALID` at step 3:** a lone surrogate (V32), an integer beyond 2**53 (V34). Without this the canonicaliser's own error escaped verification, which ingestion would have returned as a 500.
-8. **`dataLifeDays` is at most 36500 (100 years),** in the schema (V33) and as a database CHECK (migration 014). The policies compute `collected_at + make_interval(days => data_life_days)`; with a large enough value that is outside the `timestamptz` range and raises an error, so one validly signed artefact would make every read of its lineage fail instead of returning rows. The bound is a proof assumption in `semantics.ASSUMPTIONS`. 36500 is a technical ceiling chosen here, not a figure from the Rules; change it in both places if a different one is wanted.
-9. **Where rejections are recorded is open.** Section 3 says rejected documents go to `consent.cm_messages` and that steps 1 to 8 write nothing to PostgreSQL; no such table exists, and DATA_MODEL section 5 lists `cm_messages` as a MongoDB collection. Recording rejections is ingestion's job, so this is settled in M2, not here.
+6. **Timestamps are `YYYY-MM-DDTHH:MM:SSZ`, second precision, no fraction, no offset,** enforced by the schema at step 3 whoever added the fraction: V6 (rewritten after signing) and V37 (signed that way) are both `SCHEMA_INVALID`. Accepting a signed `.000Z` would make two encodings of one instant valid, which is what section 2 forbids. Values the pattern admits but that are not instants (`T24:00:00Z`, a 30 February) are refused at step 3 as well (V36). That the signature covers the timestamp's bytes is tested by V6b.
+
+   **Consequence for the official format.** Real Consent Managers commonly emit milliseconds, and no adapter can normalise a timestamp after signing, because normalising changes the signed bytes and the signature then fails. So the reference format requires second precision, and the official format, when it arrives, needs an adapter carrying that format's own canonicalisation rule, verified over that format's bytes, rather than a translation layer that rewrites documents into this one. Signing over canonical bytes moves canonicalisation inside the trust boundary: no one but the signer can do it.
+7. **Anything JCS refuses is `SCHEMA_INVALID` at step 3.** Of what JCS refuses, only a lone surrogate (V32) reaches it; an integer beyond 2**53 is refused first by the schema's maximum (V34). Without this the canonicaliser's own error escaped verification, which ingestion would have returned as a 500.
+8. **Every value the predicate computes with is finite and bounded.** The finding is a class, not an instance. The predicate runs per row, so an arithmetic error in it does not reject one document: it takes out the read path for every query that reaches the row, a denial of service reachable through a document that passes signature verification. And a non-finite time fails open rather than closed: `'infinity'` plus any data life is later than every `t`. The members of the class, swept 2026-11-01:
+
+   | Input | Hazard | Bound | Where |
+   |---|---|---|---|
+   | `dataLifeDays` | the data-life sum leaves the `timestamptz` range and raises | 1 to 36500 | schema (V33), migration 014 |
+   | `consentStart`, `consentExpiry` | `'infinity'` passes `expiry > start` and means consent that never expires; psycopg cannot load it | finite; the schema's four-digit year | schema pattern (V35), migration 015 |
+   | `collected_at` on governed rows, written by `adce_app` | `'infinity'` passes the INSERT WITH CHECK and never leaves its data life; a value near the `timestamptz` maximum, inserted under a short data life, makes every read of the table raise once a valid supersession lengthens it | finite, before 10000-01-01 | migration 015 |
+   | `key_valid_from`, `key_valid_to` | psycopg cannot load an infinite time, so verification raises for every document from that Consent Manager | finite | migration 015 |
+
+   **36500 days is arbitrary,** and is stated as such: it is longer than any plausible retention period and well inside the timestamp range, and nothing else selects it. An over-long value is rejected, never clamped, because clamping would change the meaning of signed content. **10000-01-01** is the first instant the schema's four-digit year cannot express; with 36500 days added it stays in range, and psycopg can load every value below it.
+
+   Each bound is a proof assumption in `semantics.ASSUMPTIONS`, so each needs an SMT encoder at M6 under POLICY_COMPILER section 5's rule. Tested by tests/adversarial/test_predicate_ranges.py, which also reproduces both attacks on `collected_at` with the bound dropped.
+9. **Rejections are recorded in MongoDB `cm_messages`,** never PostgreSQL. Section 3 said `consent.cm_messages`; DATA_MODEL was right and section 3 is amended, with the three requirements that follow for M2.
 
 ## 7. New error codes
 
