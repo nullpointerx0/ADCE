@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt demo demo-record demo-controls demo-catalog demo-psql
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -64,3 +64,23 @@ verify:
 
 fmt:
 	ruff check --fix src tests bench && ruff format src tests bench
+
+# --- Demonstration (branch demo/presentation only; never merged) ---------
+# Recordings land in demo/recordings/. Images must already be built:
+# the demo starts the stack with --no-build, so it needs no network.
+DEMO_LOG ?= demo/recordings/run.txt
+
+demo:
+	python -u demo/demo.py
+
+demo-record:
+	python -u demo/demo.py 2>&1 | tee $(DEMO_LOG)
+
+demo-controls:
+	python -u demo/negative_controls.py
+
+demo-catalog:
+	python -u demo/catalog.py
+
+demo-psql:
+	bash demo/psql_as_app.sh

@@ -1,0 +1,87 @@
+
+==============================================================================
+CONTROL: category. Remove the category conjunct (condition 6) and reinstall the policies
+==============================================================================
+  tests: tests/integration/test_category_condition.py
+  1. as on main:  PASS  (7 passed in 0.24s)
+  policies: no-category
+  2. broken:      FAIL, as it must  (3 failed, 4 passed in 0.25s)
+       FAILED tests/integration/test_category_condition.py::test_f6_loan_rows_are_invisible_under_the_artefacts_purpose
+       FAILED tests/integration/test_category_condition.py::test_f6_loan_rows_cannot_be_inserted_either
+       FAILED tests/integration/test_category_condition.py::test_lifecycle_may_erase_exactly_f6s_uncovered_rows
+  policies: restore
+  3. restored:    PASS  (7 passed in 0.23s)
+
+==============================================================================
+CONTROL: clock. Read now() instead of clock_timestamp()
+==============================================================================
+  tests: tests/adversarial/test_group_d_lifecycle.py::test_d3_expiry_takes_effect_inside_a_long_transaction
+  1. as on main:  PASS  (1 passed in 3.29s)
+  policies: now
+  2. broken:      FAIL, as it must  (1 failed in 3.32s)
+       FAILED tests/adversarial/test_group_d_lifecycle.py::test_d3_expiry_takes_effect_inside_a_long_transaction
+  policies: restore
+  3. restored:    PASS  (1 passed in 3.32s)
+
+==============================================================================
+CONTROL: quoting. Quote the declared purpose by string formatting instead of sql.Literal
+==============================================================================
+  tests: tests/integration/test_session_helper.py -k set_local_quoting
+  1. as on main:  PASS  (5 passed, 6 deselected in 0.26s)
+  code: naive-quoting, in the test process only
+  2. broken:      FAIL, as it must  (5 failed, 6 deselected in 0.19s)
+       FAILED tests/integration/test_session_helper.py::test_set_local_quoting_runs_no_second_statement[X'; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; --]
+       FAILED tests/integration/test_session_helper.py::test_set_local_quoting_runs_no_second_statement[X';\nSET LOCAL app.purpose = 'LOAN_ASSESSMENT';\n--]
+       FAILED tests/integration/test_session_helper.py::test_set_local_quoting_runs_no_second_statement[X' -- \n; SET LOCAL app.purpose = 'LOAN_ASSESSMENT']
+       FAILED tests/integration/test_session_helper.py::test_set_local_quoting_runs_no_second_statement[X\\'; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; --]
+       FAILED tests/integration/test_session_helper.py::test_set_local_quoting_runs_no_second_statement[X''; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; /*]
+  3. restored:    PASS  (5 passed, 6 deselected in 0.24s)
+
+==============================================================================
+CONTROL: prefix. Drop the adce-v1:<docType>: domain-separation prefix from the verifier
+==============================================================================
+  tests: tests/unit/test_signing_vectors.py::test_vector[V17]
+  1. as on main:  PASS  (1 passed in 0.07s)
+  code: no-prefix, in the test process only
+  2. broken:      FAIL, as it must  (1 failed in 0.02s)
+       FAILED tests/unit/test_signing_vectors.py::test_vector[V17]
+  3. restored:    PASS  (1 passed in 0.07s)
+
+==============================================================================
+CONTROL: jcs. Canonicalise with sorted json.dumps instead of JCS
+==============================================================================
+  tests: tests/unit/test_signing_vectors.py::test_vector[V30]
+  1. as on main:  PASS  (1 passed in 0.06s)
+  code: json-dumps, in the test process only
+  2. broken:      FAIL, as it must  (1 failed in 0.02s)
+       FAILED tests/unit/test_signing_vectors.py::test_vector[V30]
+  3. restored:    PASS  (1 passed in 0.07s)
+
+==============================================================================
+CONTROL: lifecycle. Lifecycle SELECT policies USING (true); the column grants stay
+==============================================================================
+  tests: tests/adversarial/test_lifecycle_role.py -k sees_no_row_any_purpose_can_see or cannot_read_personal_data_columns
+  1. as on main:  PASS  (8 passed, 6 deselected in 0.60s)
+  policies: lifecycle-open
+  2. broken:      FAIL, as it must  (4 failed, 4 passed, 6 deselected in 0.49s)
+       FAILED tests/adversarial/test_lifecycle_role.py::test_lifecycle_sees_no_row_any_purpose_can_see[account]
+       FAILED tests/adversarial/test_lifecycle_role.py::test_lifecycle_sees_no_row_any_purpose_can_see[customer]
+       FAILED tests/adversarial/test_lifecycle_role.py::test_lifecycle_sees_no_row_any_purpose_can_see[loan_application]
+       FAILED tests/adversarial/test_lifecycle_role.py::test_lifecycle_sees_no_row_any_purpose_can_see[txn]
+  policies: restore
+  3. restored:    PASS  (8 passed, 6 deselected in 0.66s)
+
+==============================================================================
+CONTROL: lineage. Key the predicate on r.artefact_id again, as migration 005 did
+==============================================================================
+  tests: tests/adversarial/test_group_d_lifecycle.py::test_d7_supersession_narrows_purposes_without_retagging
+  1. as on main:  PASS  (1 passed in 0.14s)
+  policies: artefact-id
+  2. broken:      FAIL, as it must  (1 failed in 0.11s)
+       FAILED tests/adversarial/test_group_d_lifecycle.py::test_d7_supersession_narrows_purposes_without_retagging
+  policies: restore
+  3. restored:    PASS  (1 passed in 0.11s)
+
+==============================================================================
+Installed policies equal main's rendering: yes (14 passed in 0.28s)
+Done in 28s

@@ -1,0 +1,198 @@
+ADCE demonstration. All data is synthetic.
+
+==============================================================================
+STEP 1. From empty volumes: reset, up, migrate, seed, test
+==============================================================================
+  Images are prebuilt; --no-build means no network is needed.
+
+  $ docker compose down -v
+    ok, 1.4s
+  $ docker compose up -d --no-build --wait
+    ok, 6.7s
+  $ make migrate
+    ok, 0.8s
+  $ make seed
+    ok, 0.7s
+  $ python -m pytest tests/unit tests/adversarial tests/integration -q -p no:cacheprovider
+    ok, 18.8s
+  414 passed, 1 warning in 18.17s
+
+==============================================================================
+STEP 2. Same SQL, two purposes
+==============================================================================
+  Principal fixture-active@testcm: consent for LOAN_ASSESSMENT only.
+  lineage = 69cbe66c-a40b-4ac8-b12f-4803e2342e39
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=29 first_txn=1 total=733447.97
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=0 first_txn=None total=None
+
+
+==============================================================================
+STEP 3. No purpose declared: zero rows, no error
+==============================================================================
+  role:    adce_app
+  purpose: none declared (current_setting returns None)
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows of the whole table, no error: fail closed
+
+
+==============================================================================
+STEP 4. The table owner is filtered too; the superuser is not
+==============================================================================
+  app.txn is owned by adce_owner; relforcerowsecurity = True
+  role:    adce_owner
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows: the owner's exemption is removed by FORCE
+
+  role:    postgres
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  9396 rows. rolsuper = True: a superuser bypasses row-level security.
+           Known limitation, stated in the report; the application never connects as one.
+
+
+==============================================================================
+STEP 5. Supersession narrows purposes without rewriting a row
+==============================================================================
+  Ingestion is M2, so the Consent Manager's two artefacts are written directly,
+  as the superuser stands in for it. The governed rows are written once.
+
+  artefact 1 = 6feaa61d-5f22-43c8-a3ed-c687b4cccaf7: LOAN_ASSESSMENT + CROSS_SELL
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  artefact 2 = 46d4cc4a-671f-4ec0-9fb7-4c5628bb6b3b: supersedes artefact 1, LOAN_ASSESSMENT only
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  0 rows
+
+  txn_id  xmin before -> after   ctid before -> after   artefact_id tag
+  9679      1271 -> 1271       (162,1) -> (162,1)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
+  9680      1272 -> 1272       (162,2) -> (162,2)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
+  9681      1273 -> 1273       (162,3) -> (162,3)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
+
+  unchanged: True. No row was rewritten; the rows still name artefact 1,
+  and the policy follows the lineage to its ACTIVE artefact.
+
+==============================================================================
+STEP 6. Insert into a lineage that does not cover the declared purpose
+==============================================================================
+  fixture-active@testcm's lineage covers LOAN_ASSESSMENT only. account = 1
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', '69cbe66c-a40b-4ac8-b12f-4803e2342e39', '69cbe66c-a40b-4ac8-b12f-4803e2342e39')
+  result:  REFUSED, SQLSTATE 42501: new row violates row-level security policy for table "txn"
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', '69cbe66c-a40b-4ac8-b12f-4803e2342e39', '69cbe66c-a40b-4ac8-b12f-4803e2342e39')
+  result:  inserted 1 row (the non-vacuity check; rolled back)
+
+
+==============================================================================
+STEP 7. The lifecycle role: erases withdrawn data only, reads no personal data
+==============================================================================
+  withdrawn lineage 7f40d318-ab59-4f90-a134-5a6bbef8d490 (fixture-withdrawn@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 52, 'loan_application': 1, 'account': 2, 'customer': 1}  (rolled back, so the demo can be rerun)
+
+  active lineage 69cbe66c-a40b-4ac8-b12f-4803e2342e39 (fixture-active@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 0, 'loan_application': 0, 'account': 0, 'customer': 0}  (rolled back, so the demo can be rerun)
+
+  role:    adce_lifecycle
+  purpose: none
+  sql:     SELECT full_name, phone FROM app.customer LIMIT 1
+  result:  REFUSED, SQLSTATE 42501: permission denied for table customer
+
+
+==============================================================================
+STEP 8. A5b: switching purpose row by row inside one statement
+==============================================================================
+  LOAN_ASSESSMENT-only lineage 69cbe66c-a40b-4ac8-b12f-4803e2342e39
+  CROSS_SELL-only lineage      0756af47-fab7-489f-a2ab-392ea9a92e3c
+  The statement flips app.purpose on every row it evaluates.
+
+  BEFORE the fix: set_config granted back, inside a rolled-back transaction
+  role:    adce_app (+ set_config)
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  reached ['cross-sell lineage', 'loan lineage']: one statement, rows under two purposes
+
+  AFTER the fix, as deployed: runtime roles cannot execute set_config
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  REFUSED, SQLSTATE 42501: permission denied for function set_config
+
+
+==============================================================================
+STEP 9. The policy's artefact lookup: index-only scan, zero heap fetches
+==============================================================================
+  VACUUM (ANALYZE) first, so the visibility map is current: the best case,
+  stated as such (EVALUATION_V2.md). No timings are claimed here.
+
+  role: adce_app   purpose: LOAN_ASSESSMENT
+  sql:  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF) SELECT count(*) FROM app.txn
+
+     Aggregate (actual rows=1 loops=1)
+       ->  Seq Scan on txn (actual rows=4407 loops=1)
+             Filter: EXISTS(SubPlan 1)
+             Rows Removed by Filter: 4989
+             SubPlan 1
+               ->  Nested Loop (actual rows=0 loops=9396)
+                     Join Filter: (ap.artefact_id = a.artefact_id)
+                     ->  Nested Loop (actual rows=1 loops=9396)
+  >>                       ->  Index Only Scan using consent_artefact_one_active_per_lineage on consent_artefact a (actual rows=1 loops=9396)
+                                 Index Cond: (lineage_id = txn.lineage_id)
+                                 Filter: ((clock_timestamp() >= consent_start) AND (clock_timestamp() < consent_expiry) AND ((txn.collected_at + make_interval(0, 0, 0, data_life_days, 0, 0, '0'::double precision)) > clock_timestamp()))
+                                 Rows Removed by Filter: 0
+  >>                             Heap Fetches: 0
+  >>                       ->  Index Only Scan using artefact_category_pkey on artefact_category ac (actual rows=1 loops=6568)
+                                 Index Cond: ((artefact_id = a.artefact_id) AND (category_code = 'BANK_TRANSACTIONS'::text))
+  >>                             Heap Fetches: 0
+  >>                 ->  Index Only Scan using artefact_purpose_pkey on artefact_purpose ap (actual rows=1 loops=6568)
+                           Index Cond: ((artefact_id = ac.artefact_id) AND (purpose_code = current_setting('app.purpose'::text, true)))
+  >>                       Heap Fetches: 0
+
+==============================================================================
+Done: steps 1 to 9 in 29s
