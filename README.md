@@ -53,7 +53,7 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 | `postgres` | yes | container bootstrap, the seed loader, and the superuser cases in the adversarial suite |
 | `adce_owner` | no | owns the schemas and runs migrations; bound by forced RLS like any other role |
 | `adce_app` | no | the only role applications connect as; owns nothing |
-| `adce_lifecycle` | no | erases governed rows no purpose can read, and runs the pg_cron lifecycle jobs (M4); can read only the key, `lineage_id` and `collected_at` of a governed row; owns nothing |
+| `adce_lifecycle` | no | erases governed rows no purpose can read, and runs the pg_cron lifecycle jobs (M4); can read only the key, `lineage_id` and `collected_at` of a governed row, only the consent state its predicate needs, and nothing about principals; owns nothing |
 
 `adce_owner` is deliberately not the image's `POSTGRES_USER`, because that role is a superuser and superusers bypass row-level security even when it is forced.
 

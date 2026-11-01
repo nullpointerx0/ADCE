@@ -358,3 +358,45 @@ def test_13_detects_a_grant_that_would_allow_creating_a_function(owner_conn, gra
         owner_conn.execute(grant)
         with pytest.raises(AssertionError):
             test_13_runtime_roles_cannot_create_functions(owner_conn, role)
+
+
+# What adce_lifecycle may read in schema consent: its predicate's inputs and
+# its task queue, nothing about principals (DECISIONS.md D1, D5).
+LIFECYCLE_CONSENT_READABLE = {
+    "consent_artefact": {"artefact_id", "lineage_id", "status", "consent_start",
+                         "consent_expiry", "data_life_days"},
+    "artefact_purpose": None,  # None: every column
+    "artefact_category": None,
+    "erasure_task": None,
+}
+
+
+def test_lifecycle_reads_only_its_predicate_inputs_in_consent(owner_conn):
+    tables = owner_conn.execute(
+        "SELECT c.relname, a.attname, has_column_privilege('adce_lifecycle', c.oid, a.attnum, 'SELECT')"
+        " FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid"
+        " WHERE c.relnamespace = 'consent'::regnamespace AND c.relkind = 'r'"
+        " AND a.attnum > 0 AND NOT a.attisdropped"
+    ).fetchall()
+    readable: dict[str, set] = {}
+    columns: dict[str, set] = {}
+    for table, column, allowed in tables:
+        columns.setdefault(table, set()).add(column)
+        if allowed:
+            readable.setdefault(table, set()).add(column)
+    expected = {t: (cols if cols is not None else columns[t])
+                for t, cols in LIFECYCLE_CONSENT_READABLE.items()}
+    assert readable == expected
+
+
+def test_lifecycle_has_no_access_to_principals(owner_conn):
+    for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES"):
+        assert not owner_conn.execute(
+            "SELECT has_table_privilege('adce_lifecycle', 'consent.data_principal', %s)",
+            (privilege,),
+        ).fetchone()[0], privilege
+    for privilege in ("SELECT", "INSERT", "UPDATE", "REFERENCES"):
+        assert not owner_conn.execute(
+            "SELECT has_any_column_privilege('adce_lifecycle', 'consent.data_principal', %s)",
+            (privilege,),
+        ).fetchone()[0], privilege

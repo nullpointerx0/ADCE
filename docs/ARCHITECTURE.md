@@ -130,7 +130,7 @@ Docker Compose with three services: `postgres` (with `pgcrypto` and `pg_cron`), 
 PostgreSQL roles (the bootstrap superuser is `postgres`, never `adce_owner`):
 - `adce_owner`: created by the container bootstrap, not a superuser; owns schema, runs migrations, is never used by the application
 - `adce_app`, migration `001`: `SELECT`, `INSERT`, `DELETE` and column-scoped `UPDATE` on governed tables, `SELECT` on consent tables, no ownership, not superuser
-- `adce_lifecycle`, migration `010`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; runs the pg_cron lifecycle jobs; no ownership, not superuser
+- `adce_lifecycle`, migrations `010` and `012`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; in schema `consent`, `SELECT` only on the erasable predicate's inputs and the erasure queue, and no access to `data_principal`; runs the pg_cron lifecycle jobs; no ownership, not superuser
 
 ## 7. What is deliberately not in the architecture
 

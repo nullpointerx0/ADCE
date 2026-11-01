@@ -327,7 +327,11 @@ GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never updat
 -- adce_lifecycle (migration 010): targets and deletes, cannot read row contents
 GRANT DELETE ON app.customer, app.account, app.txn, app.loan_application TO adce_lifecycle;
 GRANT SELECT (txn_id, lineage_id, collected_at) ON app.txn TO adce_lifecycle;  -- likewise per table
-GRANT SELECT ON ALL TABLES IN SCHEMA consent TO adce_lifecycle;
+-- consent: only the erasable predicate's inputs and the task queue (migration 012);
+-- nothing on data_principal
+GRANT SELECT (artefact_id, lineage_id, status, consent_start, consent_expiry, data_life_days)
+  ON consent.consent_artefact TO adce_lifecycle;
+GRANT SELECT ON consent.artefact_purpose, consent.artefact_category TO adce_lifecycle;
 GRANT SELECT, UPDATE ON consent.erasure_task TO adce_lifecycle;
 GRANT INSERT ON consent.consent_event TO adce_lifecycle;
 GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;
