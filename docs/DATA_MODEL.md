@@ -90,6 +90,11 @@ CREATE TABLE consent.artefact_category (
   category_code text REFERENCES consent.data_category,
   PRIMARY KEY (artefact_id, category_code)
 );
+
+-- Migration 017 (SIGNING.md section 6a item 10), each a proof assumption:
+-- at most 32 rows per artefact in artefact_purpose and 16 in
+-- artefact_category, by constraint triggers that lock the parent artefact
+-- row before counting; and purpose_code, category_code ~ '^[A-Z_]{1,64}$'.
 ```
 
 ### Indexes that the enforcement path depends on

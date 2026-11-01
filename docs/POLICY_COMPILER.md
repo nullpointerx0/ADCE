@@ -101,6 +101,8 @@ a_life_days <= 36500
 r_collected < 10000-01-01T00:00:00Z     (every time finite: integers are, by construction)
 a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
 at most one ACTIVE artefact per lineage_id
+at most 32 purposes and 16 categories per artefact   (migration 017)
+purpose and category codes match [A-Z_]{1,64}        (migration 017)
 ```
 
 The last assumption matches the partial unique index `consent_artefact_one_active_per_lineage`. Without it the solver can construct two ACTIVE artefacts in one lineage and report a spurious `OVER_PERMISSIVE` counterexample. `semantics.ASSUMPTIONS` lists each assumption with the schema object that enforces it, and a test checks that each object exists.
@@ -194,5 +196,6 @@ Step 4 is the one most likely to be skipped under time pressure. Do not skip it;
 - A role can preset a purpose for its own future sessions with `ALTER ROLE <itself> SET app.purpose = ...`; PostgreSQL lets an ordinary role change its own defaults. It is not a toggle within a statement and not a leak: the preset is one purpose for a whole session, and the session helper's `SET LOCAL` overrides it. It does mean a session that never declares a purpose can still have one, so "no purpose declared" and "no purpose in force" are not the same thing for a role that has done this. Recorded so it is not discovered as a surprise.
 - The reference artefact format requires second-precision timestamps, and the official Consent Manager format, which commonly carries milliseconds, cannot be translated into it: rewriting a timestamp after signing changes the signed bytes. Supporting it means an adapter with that format's own canonicalisation rule, verifying over its own bytes (SIGNING.md section 6a item 6).
 - The predicate reads `clock_timestamp()`, so an artefact that expires during a long transaction stops authorising reads in that transaction (DECISIONS.md D7, test D3). This does not fix D2, which is MVCC snapshot isolation rather than clock choice: a REPEATABLE READ transaction whose snapshot predates a withdrawal keeps seeing the artefact as ACTIVE, whatever clock the predicate reads. Feature F1 is what addresses D2.
+- Reference data has to be provisioned before artefacts arrive. An artefact naming a purpose or category this fiduciary has not registered is refused at step 8b (SIGNING.md section 6a item 11), so a Consent Manager naming a purpose the fiduciary does not implement gets its artefact refused. That is a deployment requirement, not a bug: a fiduciary cannot honour consent to something it does not do.
 - Side channels are out of scope: timing, error messages, and constraint violations can reveal the existence of hidden rows, which is a known research area, not something this project solves.
 - `UNKNOWN` outcomes grow with predicate complexity. Report how many occurred rather than hiding them.

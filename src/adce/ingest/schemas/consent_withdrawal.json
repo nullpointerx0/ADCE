@@ -24,7 +24,8 @@
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
     "signature": {
       "type": "object", "additionalProperties": false, "required": ["value"],
-      "properties": {"value": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}}
+      "properties": {"value": {"type": "string", "maxLength": 683,
+                               "pattern": "^[A-Za-z0-9_-]+$"}}
     }
   }
 }

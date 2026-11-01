@@ -179,9 +179,12 @@ def main():
         "9d6e2a5c-3b7f-4c1d-a0e8-5f2b6c9d3e17", CM_A,
         purposes=[{"code": "LOAN_ASSESSMENT",
                    "text": "ऋण आवेदन का"
-                           " आकलन, \"quoted\" and a control \u0001 character"}],
+                           " आकलन, \"quoted\""}],
     )
-    add("V30", "valid artefact with Devanagari purpose text, a quote and a control character; "
+    # The control character V30 carried until 2026-11-01 is now refused
+    # (section 6a item 10). It never distinguished the serialisers: both
+    # escape it as \u0001. The raw non-ASCII UTF-8 is what does.
+    add("V30", "valid artefact with Devanagari purpose text and a quote; "
         "JCS emits raw UTF-8 where an ASCII-escaping serialiser would not",
         raw(sign(unicode_text, key_a, "RS256")), "VERIFIES")
 
@@ -212,6 +215,45 @@ def main():
         raw(sign(artefact(A1, CM_A, consentStart="2026-10-05T00:00:00.000Z"), key_a, "RS256")),
         "SCHEMA_INVALID", 3, "V1")
 
+    # Strings and arrays are bounded, and no string member holds a control
+    # character (section 6a item 10). Each is signed, so the refusal is
+    # shown to be the schema's and not the signature's.
+    add("V38", "artefact with a NUL in the principal handle, signed",
+        raw(sign(artefact(A1, CM_A, principal={"handle": "priya\u0000@cm"}), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V39", "artefact with a C1 control character (U+009B, CSI) in purpose text, signed",
+        raw(sign(artefact(A1, CM_A, purposes=[{"code": "LOAN_ASSESSMENT",
+                                              "text": "Assess a loan \u009b application"}]),
+                 key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V40", "artefact with a 257-character principal handle, signed",
+        raw(sign(artefact(A1, CM_A, principal={"handle": "p" * 254 + "@cm"}), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    letters = [a + b for a in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" for b in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
+    add("V41", "artefact with 33 purposes, signed",
+        raw(sign(artefact(A1, CM_A, purposes=[{"code": f"P_{c}", "text": "p"}
+                                              for c in letters[:33]]), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V42", "artefact with 17 categories, signed",
+        raw(sign(artefact(A1, CM_A, categories=[f"C_{c}" for c in letters[:17]]),
+                 key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V43", "V1 with a 684-character signature value",
+        raw({**v1, "signature": {"value": "A" * 684}}), "SCHEMA_INVALID", 3, "V1")
+    # Every anchored pattern admits a trailing newline under Python's "$";
+    # the control-character rule is what refuses it.
+    add("V44", "artefact whose artefactId ends in a newline, signed",
+        raw(sign(artefact(A1 + "\n", CM_A), key_a, "RS256")), "SCHEMA_INVALID", 3, "V1")
+    # Step 8b: refused after the signature, before anything is stored.
+    add("V45", "artefact naming a purpose this fiduciary has not registered, signed",
+        raw(sign(artefact(A1, CM_A, purposes=[{"code": "RESALE", "text": "Sell the data"}]),
+                 key_a, "RS256")),
+        "UNKNOWN_PURPOSE", "8b", "V1")
+    add("V46", "artefact naming a category this fiduciary has not registered, signed",
+        raw(sign(artefact(A1, CM_A, categories=["BANK_TRANSACTIONS", "BIOMETRICS"]),
+                 key_a, "RS256")),
+        "UNKNOWN_CATEGORY", "8b", "V1")
+
     registry = {
         "consent_managers": [
             {"cm_id": CM_A, "sig_alg": "RS256", "public_key_pem": pem(key_a),
@@ -222,6 +264,10 @@ def main():
              "key_valid_from": "2020-01-01T00:00:00Z", "key_valid_to": "2025-01-01T00:00:00Z"},
         ],
         "artefact_issuers": {A1: CM_A, A2: CM_B},
+        # What the fiduciary has registered (step 8b); the seed's codes.
+        "purposes": ["LOAN_ASSESSMENT", "CROSS_SELL", "FRAUD_MONITORING"],
+        "categories": ["CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS",
+                       "LOAN_DETAILS"],
     }
     OUT.write_text(json.dumps({"registry": registry, "vectors": vectors}, indent=2) + "\n",
                    encoding="utf-8", newline="\n")

@@ -25,7 +25,7 @@ Ingest a new or amended artefact.
 | 201 | Ingested and queued for compilation | `{artefactId, status: "ACTIVE", compilation: "QUEUED", sourceDocId}` |
 | 200 | Idempotent replay, identical content digest | `{artefactId, status, compilation, duplicate: true}` |
 | 409 | Same artefact id, different content | `{error: "ARTEFACT_CONFLICT", existingDigest, receivedDigest}` |
-| 422 | Signature invalid, unknown Consent Manager, or schema violation | `{error: "SIGNATURE_INVALID" \| "UNKNOWN_CM" \| "SCHEMA_INVALID", detail}` |
+| 422 | Signature invalid, unknown Consent Manager, unregistered purpose or category, or schema violation | `{error: "SIGNATURE_INVALID" \| "UNKNOWN_CM" \| "UNKNOWN_PURPOSE" \| "UNKNOWN_CATEGORY" \| "SCHEMA_INVALID", detail}` |
 | 503 | Evidence store unavailable | `{error: "EVIDENCE_STORE_UNAVAILABLE"}` |
 
 Nothing is written to PostgreSQL unless the signature verifies and the raw document is stored first.
@@ -146,6 +146,8 @@ Error codes are stable strings, never free text, because tests assert on them.
 | `EVIDENCE_STORE_UNAVAILABLE` | 503 |
 | `WITHDRAWAL_ISSUER_MISMATCH` | 422 |
 | `CROSS_ISSUER_SUPERSESSION` | 422 |
+| `UNKNOWN_PURPOSE` | 422 |
+| `UNKNOWN_CATEGORY` | 422 |
 | `VERIFICATION_TIMEOUT` | 200 with `outcome: "UNKNOWN"` |
 
 ## 5. What the API deliberately does not expose

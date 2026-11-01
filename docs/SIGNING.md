@@ -70,6 +70,8 @@ The `"adce-v1:" || docType || ":"` prefix is domain separation. Without it, two 
 | `supersedes` is either omitted or a UUID string. Never `null` | Same reason. This is the one place the previous example violated the rule |
 | No members outside the schema. An unknown member is rejected, not ignored | An ignored member is a channel; a rejected one is not. This makes the format strict, which is correct for a signed document and means every extension needs a version bump |
 | `version` is the artefact's own version counter, not the format version. Format version lives in the `adce-v1` prefix | They were conflated before |
+| No string member contains U+0000 to U+001F, U+007F, or U+0080 to U+009F (section 6a item 10) | PostgreSQL text cannot hold U+0000, and the rest are invisible in output, useful only for confusing a log reader or a diff |
+| Every string and array is bounded: handles 256 characters, purpose text 1024, codes 64, `signature.value` 683; at most 32 purposes and 16 categories (section 6a item 10) | Unbounded input reaches canonicalisation and projection. Bounding it is free now and a format version later |
 
 ## 3. Verification order
 
@@ -83,9 +85,11 @@ Strict, and tested in this order, because each step protects the next.
 6. Recompute the signing input per section 2 and verify. Failure: `SIGNATURE_INVALID`, 422.
 7. For `CONSENT_WITHDRAWAL`, check that the target artefact's `cmId` equals this document's `cmId`. Mismatch: `WITHDRAWAL_ISSUER_MISMATCH`, 422.
 8. For an artefact with `supersedes`, check that the superseded artefact's `cmId` equals this document's `cmId`. Mismatch: `CROSS_ISSUER_SUPERSESSION`, 422.
+
+   8b. For an artefact, check every purpose code against `consent.purpose` and every category code against `consent.data_category`. Unregistered purpose: `UNKNOWN_PURPOSE`, 422. Unregistered category: `UNKNOWN_CATEGORY`, 422. After the signature check, so that only an authenticated Consent Manager learns which codes this fiduciary registers (section 6a item 11). *(Added 2026-11-01, before the freeze took effect.)*
 9. Only now may anything be written. Store the raw bytes in MongoDB, then project in one PostgreSQL transaction.
 
-Steps 1 to 8 write nothing to PostgreSQL. A rejected document is recorded only in the MongoDB collection `cm_messages` (DATA_MODEL section 5), with the rejection code, because the rejections are themselves evidence and because group F attacks assert on them. *(Amended 2026-11-01: this said `consent.cm_messages`, a PostgreSQL table that does not exist.)*
+Steps 1 to 8b write nothing to PostgreSQL. A rejected document is recorded only in the MongoDB collection `cm_messages` (DATA_MODEL section 5), with the rejection code, because the rejections are themselves evidence and because group F attacks assert on them. *(Amended 2026-11-01: this said `consent.cm_messages`, a PostgreSQL table that does not exist.)*
 
 The no-PostgreSQL-write rule is a security property, not a convenience: a document no one has authenticated must not be able to cause a write to the enforcement database. Three requirements on ingestion (M2) follow from it:
 
@@ -165,7 +169,7 @@ V10 alone does not test domain separation: `docType` is inside the signed body, 
 | V27 | Withdrawal of an unknown artefact | `ARTEFACT_NOT_FOUND` |
 | V28 | Artefact superseding an unknown artefact | `ARTEFACT_NOT_FOUND` |
 | V29 | V1 with no `signature` member | `SCHEMA_INVALID` |
-| V30 | Valid artefact with Devanagari purpose text, a quote and a control character | Verifies. **This, not V5, is the vector that proves JCS is used:** for ASCII documents with integers, sorted compact `json.dumps` produces the same bytes as JCS, so a verifier using it passes V1 to V29; it fails V30, because JCS emits raw UTF-8 where `json.dumps` escapes |
+| V30 | Valid artefact with Devanagari purpose text and a quote | Verifies. *(Amended 2026-11-01: it also carried U+0001, now refused by section 6a item 10. Both serialisers escape a control character identically, so the raw non-ASCII UTF-8 was always what told them apart; with JCS replaced by sorted compact `json.dumps`, V30 still fails and V1 still passes.)* **This, not V5, is the vector that proves JCS is used:** for ASCII documents with integers, sorted compact `json.dumps` produces the same bytes as JCS, so a verifier using it passes V1 to V29; it fails V30, because JCS emits raw UTF-8 where `json.dumps` escapes |
 | V31 | V1 with a non-canonical base64url signature (non-zero trailing bits) | `SCHEMA_INVALID`, step 3 |
 | V32 | V1 with a lone surrogate in the principal handle | `SCHEMA_INVALID`, step 3 |
 | V33 | Artefact with `dataLifeDays` above 36500 | `SCHEMA_INVALID`, step 3 |
@@ -173,10 +177,21 @@ V10 alone does not test domain separation: `docType` is inside the signed body, 
 | V35 | Artefact with `consentExpiry` `"infinity"`, signed | `SCHEMA_INVALID`, step 3 (the pattern; the database refuses it too, migration 015) |
 | V36 | Artefact with `consentExpiry` `...T24:00:00Z`, signed | `SCHEMA_INVALID`, step 3. The same instant as the next day's `T00:00:00Z`, so a second encoding |
 | V37 | Artefact whose Consent Manager signed `consentStart` as `...T00:00:00.000Z` | `SCHEMA_INVALID`, step 3. With V6, what pins section 6a item 6 |
+| V38 | Artefact with a NUL in the principal handle, signed | `SCHEMA_INVALID`, step 3 (section 6a item 10) |
+| V39 | Artefact with U+009B (a C1 control) in purpose text, signed | `SCHEMA_INVALID`, step 3 |
+| V40 | Artefact with a 257-character principal handle, signed | `SCHEMA_INVALID`, step 3 |
+| V41 | Artefact with 33 purposes, signed | `SCHEMA_INVALID`, step 3 |
+| V42 | Artefact with 17 categories, signed | `SCHEMA_INVALID`, step 3 |
+| V43 | V1 with a 684-character `signature.value` | `SCHEMA_INVALID`, step 3 |
+| V44 | Artefact whose `artefactId` ends in a newline, signed | `SCHEMA_INVALID`, step 3. The uuid pattern admits it under Python's `$`; the control-character rule refuses it |
+| V45 | Artefact naming a purpose the fiduciary has not registered, signed | `UNKNOWN_PURPOSE`, step 8b |
+| V46 | Artefact naming a category the fiduciary has not registered, signed | `UNKNOWN_CATEGORY`, step 8b |
 
 ## 6a. Gaps resolved while implementing (2026-11-01)
 
-These were not stated above. Each is now normative, and the format is **frozen as of 2026-11-01**: items 1 to 9 were reviewed and settled that day. A change from here is a new format version (`adce-v2`), not an edit. The vectors can still be regenerated with fresh keys; their expected outcomes cannot change.
+These were not stated above. Each is now normative. Items 1 to 9 were reviewed and settled on 2026-11-01, and items 10 and 11 were added the same day, after that review: **the format as amended on 2026-11-01 is the one that freezes.**
+
+**The freeze takes effect with FIXES.md item 12, when the first fixture is signed.** Until then no stored signature depends on these bytes and an amendment costs nothing; from then on a change is a new format version (`adce-v2`), not an edit. The vectors can still be regenerated with fresh keys; their expected outcomes cannot change. *(Amended 2026-11-01: this said the format was frozen as of that date, which was true on paper only, since nothing had been signed.)*
 
 1. **Algorithms are the JOSE ones their names denote** (RFC 7518). RS256 is RSASSA-PKCS1-v1_5 with SHA-256. ES256 is ECDSA on P-256 with SHA-256, and the signature is the 64-byte `R‖S` form, not DER (V24).
 2. **`signature.value` is base64url without padding,** canonical only: padding (V19) or non-zero trailing bits (V31) are `SCHEMA_INVALID` at step 3, before any signature check. The `signature` object holds `value` and nothing else; any other member is `SCHEMA_INVALID`, with `alg` refused already at step 2 (V8).
@@ -200,6 +215,12 @@ These were not stated above. Each is now normative, and the format is **frozen a
 
    Each bound is a proof assumption in `semantics.ASSUMPTIONS`, so each needs an SMT encoder at M6 under POLICY_COMPILER section 5's rule. Tested by tests/adversarial/test_predicate_ranges.py, which also reproduces both attacks on `collected_at` with the bound dropped.
 9. **Rejections are recorded in MongoDB `cm_messages`,** never PostgreSQL. Section 3 said `consent.cm_messages`; DATA_MODEL was right and section 3 is amended, with the three requirements that follow for M2.
+10. **Strings carry no control characters, and every string and array is bounded.** No string member may contain U+0000 to U+001F, U+007F, or U+0080 to U+009F: `SCHEMA_INVALID` at step 3 (V38, V39). The rule is searched over every string, not written into each anchored pattern, because a pattern cannot carry it portably: Python's `$` matches before a trailing newline and JSON Schema validators search patterns, so every anchored pattern in the schemas admits a value ending in a newline (V44). C1 goes one range beyond the original request: a C1 character is as invisible as a C0 one, and the C1 vector asked for (V39) would otherwise verify. Format characters such as U+200B are not refused.
+
+    Lengths: handles 256 characters (V40), purpose text 1024, codes 64, `signature.value` 683 (V43). Arrays: at most 32 purposes (V41) and 16 categories (V42). **683 is arbitrary,** in the same way as 36500: it is the length of an RS256 signature under a 4096-bit key, so it admits every key size up to that and nothing larger, and nothing else selects it. A Consent Manager with a larger RSA key cannot be served under `adce-v1`. **32 and 16 are arbitrary** as well: well above any artefact in the seed, and nothing else selects them.
+
+    The two set caps and the code pattern are enforced by the database too (migration 017) and are proof assumptions in `semantics.ASSUMPTIONS`. The string lengths are not: purpose text is not stored in PostgreSQL and the predicate never reads a handle, so no constraint could back such an assumption.
+11. **Unregistered codes are refused at step 8b** (V45, V46), never accepted and ignored. Dropping an unknown purpose at projection would make the projected state differ from the signed document, and the equivalence between evidence and projection is what the design rests on. A fiduciary cannot honour an artefact it does not understand, so refusing it is the correct behaviour rather than the convenient one. Checked before anything is stored, because a document stored in MongoDB that can never project would be retried by reconciliation forever. The operational consequence is in POLICY_COMPILER section 9.
 
 ## 7. New error codes
 
@@ -207,5 +228,7 @@ These were not stated above. Each is now normative, and the format is **frozen a
 |---|---|
 | `WITHDRAWAL_ISSUER_MISMATCH` | 422 |
 | `CROSS_ISSUER_SUPERSESSION` | 422 |
+| `UNKNOWN_PURPOSE` | 422 |
+| `UNKNOWN_CATEGORY` | 422 |
 
 Added to API.md section 4's table.

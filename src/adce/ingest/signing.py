@@ -1,6 +1,6 @@
 """Document verification, docs/SIGNING.md.
 
-``verify`` runs SIGNING.md section 3's steps 1 to 8 in order and either
+``verify`` runs SIGNING.md section 3's steps 1 to 8b in order and either
 returns the verified document or raises ``Rejected`` with the stable error
 code and the step that refused it. It writes nothing: storing evidence and
 projecting it is ingestion's job, and happens only after this returns.
@@ -17,6 +17,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import resources
@@ -41,11 +42,14 @@ HTTP_STATUS = {
     "WITHDRAWAL_ISSUER_MISMATCH": 422,
     "CROSS_ISSUER_SUPERSESSION": 422,
     "ARTEFACT_NOT_FOUND": 404,
+    "UNKNOWN_PURPOSE": 422,
+    "UNKNOWN_CATEGORY": 422,
 }
 
 
 class Rejected(Exception):
-    def __init__(self, code: str, step: int, detail: str):
+    # ``step`` is SIGNING.md section 3's label: an int, or "8b".
+    def __init__(self, code: str, step: int | str, detail: str):
         super().__init__(f"{code} at step {step}: {detail}")
         self.code, self.step, self.detail = code, step, detail
         self.http_status = HTTP_STATUS[code]
@@ -66,6 +70,10 @@ class Registry(Protocol):
     def consent_manager(self, cm_id: str) -> CmKey | None: ...
 
     def artefact_issuer(self, artefact_id: str) -> str | None: ...
+
+    def unknown_purposes(self, codes: list[str]) -> list[str]: ...
+
+    def unknown_categories(self, codes: list[str]) -> list[str]: ...
 
 
 @dataclass(frozen=True)
@@ -148,6 +156,23 @@ def _no_floats(value: Any) -> bool:
     return True
 
 
+# C0, DEL and C1. PostgreSQL text cannot hold U+0000, and the rest are
+# invisible in output. Searched, not anchored: Python's "$" matches before a
+# trailing newline, so every anchored pattern in the schemas admits one, and
+# this is what refuses it (SIGNING.md section 6a item 10).
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _no_controls(value: Any) -> bool:
+    if isinstance(value, str):
+        return _CONTROL.search(value) is None
+    if isinstance(value, dict):
+        return all(_no_controls(v) for v in value.values())
+    if isinstance(value, list):
+        return all(_no_controls(v) for v in value)
+    return True
+
+
 def _timestamp(value: str) -> datetime:
     return datetime.fromisoformat(value).astimezone(UTC)
 
@@ -164,6 +189,8 @@ def _validate_schema(document: dict[str, Any]) -> str:
         raise Rejected("SCHEMA_INVALID", 3, f"{where}: {e.message}")
     if not _no_floats(document):
         raise Rejected("SCHEMA_INVALID", 3, "numbers must be integers")
+    if not _no_controls(document):
+        raise Rejected("SCHEMA_INVALID", 3, "a string member contains a control character")
     # One encoding per signature: padding is refused by the schema pattern,
     # non-zero trailing bits here, so neither reaches the signature check.
     try:
@@ -248,6 +275,14 @@ def verify(raw: bytes | str, registry: Registry) -> Verified:
         if issuer != cm_id:
             raise Rejected("CROSS_ISSUER_SUPERSESSION", 8,
                            "supersedes an artefact from another Consent Manager")
+    if doc_type == "CONSENT_ARTEFACT":  # 8b, after the signature: only an
+        # authenticated Consent Manager learns what this fiduciary registers.
+        unknown = registry.unknown_purposes([p["code"] for p in document["purposes"]])
+        if unknown:
+            raise Rejected("UNKNOWN_PURPOSE", "8b", f"unregistered purposes {unknown}")
+        unknown = registry.unknown_categories(document["categories"])
+        if unknown:
+            raise Rejected("UNKNOWN_CATEGORY", "8b", f"unregistered categories {unknown}")
     return Verified(doc_type, document, cm_id, message)
 
 
@@ -269,15 +304,23 @@ def sign(document: dict[str, Any], private_key: Any, sig_alg: str) -> dict[str, 
 
 
 class InMemoryRegistry:
-    def __init__(self, keys: list[CmKey], issuers: dict[str, str]):
+    def __init__(self, keys: list[CmKey], issuers: dict[str, str],
+                 purposes: list[str], categories: list[str]):
         self._keys = {k.cm_id: k for k in keys}
         self._issuers = dict(issuers)
+        self._purposes, self._categories = set(purposes), set(categories)
 
     def consent_manager(self, cm_id: str) -> CmKey | None:
         return self._keys.get(cm_id)
 
     def artefact_issuer(self, artefact_id: str) -> str | None:
         return self._issuers.get(artefact_id)
+
+    def unknown_purposes(self, codes: list[str]) -> list[str]:
+        return [c for c in codes if c not in self._purposes]
+
+    def unknown_categories(self, codes: list[str]) -> list[str]:
+        return [c for c in codes if c not in self._categories]
 
 
 class PgRegistry:
@@ -300,3 +343,17 @@ class PgRegistry:
             (artefact_id,),
         ).fetchone()
         return row[0] if row else None
+
+    def unknown_purposes(self, codes: list[str]) -> list[str]:
+        return self._unknown("consent.purpose", "purpose_code", codes)
+
+    def unknown_categories(self, codes: list[str]) -> list[str]:
+        return self._unknown("consent.data_category", "category_code", codes)
+
+    def _unknown(self, table: str, column: str, codes: list[str]) -> list[str]:
+        rows = self._conn.execute(
+            f"SELECT c FROM unnest(%s::text[]) WITH ORDINALITY AS u(c, n)"
+            f" WHERE NOT EXISTS (SELECT 1 FROM {table} r WHERE r.{column} = u.c) ORDER BY n",
+            (codes,),
+        ).fetchall()
+        return [r[0] for r in rows]

@@ -33,7 +33,8 @@ def registry() -> InMemoryRegistry:
               _time(c["key_valid_from"]), _time(c["key_valid_to"]))
         for c in DATA["registry"]["consent_managers"]
     ]
-    return InMemoryRegistry(keys, DATA["registry"]["artefact_issuers"])
+    return InMemoryRegistry(keys, DATA["registry"]["artefact_issuers"],
+                            DATA["registry"]["purposes"], DATA["registry"]["categories"])
 
 
 def outcome(vector_id: str) -> Verified | Rejected:

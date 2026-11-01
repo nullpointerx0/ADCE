@@ -45,7 +45,7 @@ def test_valid_vectors_verify_against_the_database_registry(registry, vector_id)
     verify(VECTORS[vector_id]["raw"], registry)
 
 
-@pytest.mark.parametrize("vector_id", ["V10", "V11", "V12", "V13", "V25", "V27"])
+@pytest.mark.parametrize("vector_id", ["V10", "V11", "V12", "V13", "V25", "V27", "V45", "V46"])
 def test_refused_vectors_are_refused_by_the_database_registry(registry, vector_id):
     vector = VECTORS[vector_id]
     with pytest.raises(Rejected) as caught:

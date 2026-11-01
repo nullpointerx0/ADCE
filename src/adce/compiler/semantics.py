@@ -175,6 +175,13 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
                "consent_artefact_window_finite"),
     Assumption("isfinite(r.collected_at) and r.collected_at < 10000-01-01T00:00:00Z",
                "collected_at_range", per_governed_table=True),
+    # The sets and codes the predicate reads are bounded (SIGNING.md section
+    # 6a item 10, migration 017): an encoder can model each as a finite set
+    # over a finite alphabet. The caps match the document schema's maxItems.
+    Assumption("count(ap) per artefact <= 32", "artefact_purpose_at_most_32"),
+    Assumption("count(ac) per artefact <= 16", "artefact_category_at_most_16"),
+    Assumption("purpose_code matches [A-Z_]{1,64}", "purpose_code_format"),
+    Assumption("category_code matches [A-Z_]{1,64}", "data_category_code_format"),
     # Without this the solver can build two ACTIVE artefacts in one lineage and
     # report a spurious OVER_PERMISSIVE counterexample (FIXES.md item 1).
     Assumption(
