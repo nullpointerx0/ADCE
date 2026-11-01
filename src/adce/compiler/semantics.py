@@ -9,6 +9,12 @@ governed row ``r``, an artefact ``a``, the declared purpose ``p`` and time ``t``
   ``r.artefact_id`` is the lineage's ACTIVE artefact, so a new row's evidence
   tag names the artefact that authorised collecting it.
 
+and one derived from them for the lifecycle role (DECISIONS.md D1):
+
+- ``erasable``: no purpose can read ``r``. The negation of ``authorises_read``
+  with the purpose condition removed, since the lifecycle role erases what no
+  purpose may see and has no purpose of its own.
+
 Each conjunct names the commands it applies to; a predicate is the conjunction
 of the conjuncts for its command. Every installed policy is rendered from this
 module and no predicate text is written anywhere else (enforced by
@@ -105,6 +111,13 @@ def authorises_read_sql(row: str) -> str:
 
 def authorises_create_sql(row: str) -> str:
     return authorised_sql(row, CREATE_CONDITIONS)
+
+
+ERASE_CONDITIONS = tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
+
+
+def erasable_sql(row: str) -> str:
+    return f"NOT {authorised_sql(row, ERASE_CONDITIONS)}"
 
 
 @dataclass(frozen=True)

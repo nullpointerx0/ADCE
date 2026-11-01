@@ -125,9 +125,10 @@ Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than 
 
 Docker Compose with three services: `postgres` (with `pgcrypto` and `pg_cron`), `mongo`, and `api`. One shared network, named volumes for both databases. Service versions pinned exactly, because measurements must be reproducible.
 
-Two PostgreSQL roles created by migration `001`:
-- `adce_owner`: owns schema, runs migrations, is never used by the application
-- `adce_app`: `SELECT`, `INSERT`, `UPDATE`, `DELETE` on governed tables, `SELECT` on consent tables, no ownership, not superuser
+PostgreSQL roles (the bootstrap superuser is `postgres`, never `adce_owner`):
+- `adce_owner`: created by the container bootstrap, not a superuser; owns schema, runs migrations, is never used by the application
+- `adce_app`, migration `001`: `SELECT`, `INSERT`, `DELETE` and column-scoped `UPDATE` on governed tables, `SELECT` on consent tables, no ownership, not superuser
+- `adce_lifecycle`, migration `010`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; runs the pg_cron lifecycle jobs; no ownership, not superuser
 
 ## 7. What is deliberately not in the architecture
 

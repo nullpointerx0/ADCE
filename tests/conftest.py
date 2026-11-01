@@ -29,6 +29,13 @@ def app_conn() -> Iterator[psycopg.Connection]:
 
 
 @pytest.fixture
+def lifecycle_conn() -> Iterator[psycopg.Connection]:
+    conn = _connect(config.lifecycle_dsn(), "adce_lifecycle")
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
 def owner_conn() -> Iterator[psycopg.Connection]:
     conn = _connect(config.owner_dsn(), "adce_owner")
     yield conn

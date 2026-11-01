@@ -20,4 +20,8 @@ EOSQL
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-'EOSQL'
 	CREATE EXTENSION IF NOT EXISTS pg_cron;
 	CREATE EXTENSION IF NOT EXISTS pgcrypto;
+	-- Lets migrations pass cron USAGE to adce_lifecycle, which runs the
+	-- lifecycle jobs (DECISIONS.md D1). adce_owner cannot grant on a schema
+	-- the superuser owns without this.
+	GRANT USAGE ON SCHEMA cron TO adce_owner WITH GRANT OPTION;
 EOSQL

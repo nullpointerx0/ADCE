@@ -78,7 +78,9 @@ def _ensure_ledger(conn: psycopg.Connection) -> None:
     )
 
 
-def migrate(dsn: str, directory: Path, app_password: str | None) -> list[str]:
+def migrate(
+    dsn: str, directory: Path, app_password: str | None, lifecycle_password: str | None = None
+) -> list[str]:
     migrations = discover(directory)
     applied_now = []
     with psycopg.connect(dsn, autocommit=True) as conn:
@@ -95,11 +97,15 @@ def migrate(dsn: str, directory: Path, app_password: str | None) -> list[str]:
                 )
             applied_now.append(m.filename)
 
-        if app_password:
-            # ALTER ROLE takes no bind parameters, so the literal is quoted client side.
-            conn.execute(
-                sql.SQL("ALTER ROLE adce_app PASSWORD {}").format(sql.Literal(app_password))
-            )
+        for role, password in (("adce_app", app_password), ("adce_lifecycle", lifecycle_password)):
+            exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+            if password and exists:
+                # ALTER ROLE takes no bind parameters, so the literal is quoted client side.
+                conn.execute(
+                    sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                        sql.Identifier(role), sql.Literal(password)
+                    )
+                )
     return applied_now
 
 
@@ -114,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             args.dsn or config.owner_dsn(),
             args.dir,
             os.environ.get("APP_PASSWORD", "devapp"),
+            os.environ.get("LIFECYCLE_PASSWORD", "devlifecycle"),
         )
     except MigrationError as exc:
         print(f"migration refused: {exc}", file=sys.stderr)

@@ -38,21 +38,62 @@ def test_1_every_app_table_has_rls_enabled_and_forced(owner_conn):
     assert unforced == [], f"tables without enabled and forced RLS: {unforced}"
 
 
-def test_2_every_app_table_has_a_select_policy_for_adce_app(owner_conn):
-    missing = owner_conn.execute(
-        """
-        SELECT c.relname FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')
-          AND NOT EXISTS (
-            SELECT 1 FROM pg_policy p
-            WHERE p.polrelid = c.oid
-              AND p.polcmd IN ('r', '*')
-              AND 'adce_app'::regrole = ANY (p.polroles)
-          )
-        """
-    ).fetchall()
-    assert missing == [], f"tables with no SELECT policy for adce_app: {missing}"
+UNCOVERED_GRANTS = """
+    WITH grants AS (
+      SELECT table_name, grantee, privilege_type
+      FROM information_schema.role_table_grants WHERE table_schema = 'app'
+      UNION
+      SELECT table_name, grantee, privilege_type
+      FROM information_schema.role_column_grants WHERE table_schema = 'app'
+    )
+    SELECT g.table_name, g.grantee, g.privilege_type
+    FROM grants g
+    JOIN pg_class c ON c.relname = g.table_name AND c.relnamespace = 'app'::regnamespace
+    WHERE g.grantee <> pg_get_userbyid(c.relowner)
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_policy p
+        WHERE p.polrelid = c.oid
+          AND g.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+          AND p.polcmd::text IN ('*', CASE g.privilege_type
+                                        WHEN 'SELECT' THEN 'r' WHEN 'INSERT' THEN 'a'
+                                        WHEN 'UPDATE' THEN 'w' WHEN 'DELETE' THEN 'd' END)
+          AND (0 = ANY (p.polroles)
+               OR (g.grantee <> 'PUBLIC' AND g.grantee::regrole = ANY (p.polroles)))
+      )
+    ORDER BY 1, 2, 3
+"""
+
+
+def _uncovered_grants(conn):
+    """Every (table, grantee, operation) granted on a governed table, at table
+    or column level, to a role other than the owner, with no policy for that
+    operation and role. TRUNCATE, REFERENCES and TRIGGER can never be covered
+    by a policy, so any grant of them is reported."""
+    return conn.execute(UNCOVERED_GRANTS).fetchall()
+
+
+def test_2_every_granted_operation_has_a_policy(owner_conn):
+    # TESTING_V2.md section 1, check 2 replaced: reads table-level and
+    # column-level grants, since adce_app's UPDATE and adce_lifecycle's SELECT
+    # are now granted per column.
+    uncovered = _uncovered_grants(owner_conn)
+    assert uncovered == [], f"granted operations with no policy (table, role, op): {uncovered}"
+
+
+@pytest.mark.parametrize(
+    "grant",
+    [
+        "GRANT INSERT (amount) ON app.txn TO adce_lifecycle",
+        "GRANT INSERT ON app.txn TO adce_lifecycle",
+        "GRANT UPDATE (amount) ON app.txn TO adce_lifecycle",
+        "GRANT TRUNCATE ON app.txn TO adce_app",
+    ],
+)
+def test_2_detects_a_grant_with_no_policy(owner_conn, grant):
+    # Demonstration that check 2 is not vacuous, column-level grants included.
+    with owner_conn.transaction(force_rollback=True):
+        owner_conn.execute(grant)
+        assert _uncovered_grants(owner_conn) != []
 
 
 def test_3_every_app_table_has_indexed_artefact_fk(owner_conn):
@@ -81,21 +122,24 @@ def test_3_every_app_table_has_indexed_artefact_fk(owner_conn):
     assert bad == [], f"(table, has_column, has_fk, has_leading_index): {bad}"
 
 
-def test_4_adce_app_is_unprivileged_and_owns_nothing(owner_conn):
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+def test_4_runtime_roles_are_unprivileged_and_own_nothing(owner_conn, role):
     super_, bypass, createrole, createdb = owner_conn.execute(
         "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb"
-        " FROM pg_roles WHERE rolname = 'adce_app'"
+        " FROM pg_roles WHERE rolname = %s",
+        (role,),
     ).fetchone()
     assert not (super_ or bypass or createrole or createdb)
 
     owned = owner_conn.execute(
         """
         SELECT classid::regclass, objid FROM pg_shdepend
-        WHERE refobjid = 'adce_app'::regrole AND deptype = 'o'
+        WHERE refobjid = %s::regrole AND deptype = 'o'
           AND dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
-        """
+        """,
+        (role,),
     ).fetchall()
-    assert owned == [], f"adce_app owns objects: {owned}"
+    assert owned == [], f"{role} owns objects: {owned}"
 
 
 def test_4b_owner_is_not_superuser(owner_conn):
@@ -232,3 +276,40 @@ def test_12_adce_app_cannot_update_row_tags_or_collected_at(owner_conn):
         assert owner_conn.execute(
             "SELECT has_any_column_privilege('adce_app', %s, 'UPDATE')", (table,)
         ).fetchone()[0], table
+
+
+# What adce_lifecycle may read of each governed table: enough to target a
+# DELETE, nothing of the row's contents (DECISIONS.md D1, amended 2026-11-01).
+LIFECYCLE_READABLE = {
+    "customer": {"customer_id", "lineage_id", "collected_at"},
+    "account": {"account_id", "lineage_id", "collected_at"},
+    "txn": {"txn_id", "lineage_id", "collected_at"},
+    "loan_application": {"application_id", "lineage_id", "collected_at"},
+}
+
+
+@pytest.mark.parametrize("table", sorted(GOVERNED_TABLES))
+def test_lifecycle_reads_only_targeting_columns(owner_conn, table):
+    columns = owner_conn.execute(
+        "SELECT attname, has_column_privilege('adce_lifecycle', attrelid, attnum, 'SELECT')"
+        " FROM pg_attribute WHERE attrelid = %s::regclass AND attnum > 0 AND NOT attisdropped",
+        (f"app.{table}",),
+    ).fetchall()
+    readable = {name for name, allowed in columns if allowed}
+    assert readable == LIFECYCLE_READABLE[table]
+
+
+@pytest.mark.parametrize("table", sorted(GOVERNED_TABLES))
+def test_lifecycle_cannot_insert_or_update(owner_conn, table):
+    for privilege in ("INSERT", "UPDATE"):
+        assert not owner_conn.execute(
+            "SELECT has_any_column_privilege('adce_lifecycle', %s, %s)",
+            (f"app.{table}", privilege),
+        ).fetchone()[0], f"adce_lifecycle holds {privilege} on app.{table}"
+
+
+def test_lifecycle_can_use_pg_cron(owner_conn):
+    # Requirement for the M4 lifecycle jobs, which run under pg_cron as adce_lifecycle.
+    assert owner_conn.execute(
+        "SELECT has_schema_privilege('adce_lifecycle', 'cron', 'USAGE')"
+    ).fetchone()[0]

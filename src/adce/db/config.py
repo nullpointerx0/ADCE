@@ -1,8 +1,9 @@
 """Connection settings, read from the environment with local Docker defaults.
 
-Three PostgreSQL identities exist and are kept apart deliberately:
+Four PostgreSQL identities exist and are kept apart deliberately:
 
 - app: ``adce_app``, the only role applications use. Owns nothing.
+- lifecycle: ``adce_lifecycle``, erases rows no purpose can read. Owns nothing.
 - owner: ``adce_owner``, owns the schema and runs migrations.
 - superuser: the bootstrap ``postgres`` role. Used by the seed loader and by
   the adversarial cases that document the superuser bypass (TESTING.md C2).
@@ -22,6 +23,12 @@ def _dsn(user: str, password_var: str, default_password: str) -> str:
 
 def app_dsn() -> str:
     return os.environ.get("PG_APP_DSN") or _dsn("adce_app", "APP_PASSWORD", "devapp")
+
+
+def lifecycle_dsn() -> str:
+    return os.environ.get("PG_LIFECYCLE_DSN") or _dsn(
+        "adce_lifecycle", "LIFECYCLE_PASSWORD", "devlifecycle"
+    )
 
 
 def owner_dsn() -> str:

@@ -87,11 +87,18 @@ def policy_specs(table: str) -> list[PolicySpec]:
     row = f"app.{table}"
     read = semantics.authorises_read_sql(row)
     create = semantics.authorises_create_sql(row)
+    erasable = semantics.erasable_sql(row)
     return [
         PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", read, None),
         PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, create),
         PolicySpec(table, f"{table}_app_update", "UPDATE", "adce_app", read, read),
         PolicySpec(table, f"{table}_app_delete", "DELETE", "adce_app", read, None),
+        # PostgreSQL applies SELECT policies to a DELETE whose WHERE reads a
+        # column, so a DELETE policy alone could target nothing (DECISIONS.md
+        # D1, amended 2026-11-01). The role's column grants keep it from
+        # reading anything but the key, lineage_id and collected_at.
+        PolicySpec(table, f"{table}_lifecycle_select", "SELECT", "adce_lifecycle", erasable, None),
+        PolicySpec(table, f"{table}_lifecycle_delete", "DELETE", "adce_lifecycle", erasable, None),
     ]
 
 

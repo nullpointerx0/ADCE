@@ -20,5 +20,5 @@ def test_health_counts_every_installed_policy_as_unverified_before_m6(owner_conn
     tables = governed_tables(owner_conn)
     assert len(tables) == 4
     expected = sum(len(policy_specs(t)) for t in tables)
-    assert expected == 16
+    assert expected == 24
     assert TestClient(app).get("/v1/health").json()["unverifiedPolicies"] == expected

@@ -78,6 +78,8 @@ The application supplies `lineage_id` and `artefact_id` explicitly on insert. Th
 
 ## 3. Lifecycle role (D1)
 
+*As landed, superseded in two respects by the DECISIONS.md D1 amendment of 2026-11-01: the role also has a SELECT policy with the same predicate as its DELETE policy, since PostgreSQL applies SELECT policies to a DELETE whose WHERE reads a column, and its SELECT on governed tables is column-scoped to the key, `lineage_id` and `collected_at` rather than `ON ALL TABLES`.*
+
 **Change:**
 
 ```sql

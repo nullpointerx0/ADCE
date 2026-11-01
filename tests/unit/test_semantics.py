@@ -66,3 +66,11 @@ def test_purpose_free_rendering_has_no_purpose_reference():
 def test_unknown_command_is_rejected():
     with pytest.raises(ValueError):
         conditions_for("TRUNCATE")
+
+
+def test_erasable_is_the_negated_purpose_free_read_predicate():
+    from adce.compiler.semantics import ERASE_CONDITIONS, erasable_sql
+
+    assert ERASE_CONDITIONS == tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
+    assert erasable_sql("app.txn") == "NOT " + authorised_sql("app.txn", ERASE_CONDITIONS)
+    assert DECLARED_PURPOSE not in erasable_sql("app.txn")

@@ -53,8 +53,13 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 | `postgres` | yes | container bootstrap, the seed loader, and the superuser cases in the adversarial suite |
 | `adce_owner` | no | owns the schemas and runs migrations; bound by forced RLS like any other role |
 | `adce_app` | no | the only role applications connect as; owns nothing |
+| `adce_lifecycle` | no | erases governed rows no purpose can read, and runs the pg_cron lifecycle jobs (M4); can read only the key, `lineage_id` and `collected_at` of a governed row; owns nothing |
 
 `adce_owner` is deliberately not the image's `POSTGRES_USER`, because that role is a superuser and superusers bypass row-level security even when it is forced.
+
+`make migrate` sets the passwords of `adce_app` and `adce_lifecycle` from `APP_PASSWORD` and `LIFECYCLE_PASSWORD` (see `.env.example`).
+
+**pg_cron requirement.** The lifecycle jobs (M4) run under pg_cron as `adce_lifecycle`, which needs `USAGE` on schema `cron`. That schema belongs to the bootstrap superuser, so the bootstrap grants it to `adce_owner` `WITH GRANT OPTION` and migration 010 passes it on. A data volume created before that bootstrap change makes migration 010 stop with `adce_owner cannot grant USAGE on schema cron`; run `make reset`, then `make up`, `make migrate` and `make seed`.
 
 ## The claim this project makes
 

@@ -281,6 +281,10 @@ Every governed table carries four policies, all for `adce_app`:
 | `<table>_app_insert` | INSERT | `WITH CHECK` | `authorises_create` |
 | `<table>_app_update` | UPDATE | `USING` and `WITH CHECK` | `authorises_read` |
 | `<table>_app_delete` | DELETE | `USING` | `authorises_read` |
+| `<table>_lifecycle_select` | SELECT, for `adce_lifecycle` | `USING` | `erasable` |
+| `<table>_lifecycle_delete` | DELETE, for `adce_lifecycle` | `USING` | `erasable` |
+
+`erasable` is the negation of `authorises_read` with the purpose condition removed: no purpose can read the row (DECISIONS.md D1). The lifecycle SELECT policy exists because PostgreSQL applies SELECT policies to a DELETE whose WHERE clause reads a column.
 
 `authorises_create` is `authorises_read` plus the condition that the new row's `artefact_id` is the lineage's ACTIVE artefact (POLICY_COMPILER section 2, condition 7). So a session may insert, change or delete a row only in a lineage its declared purpose can read, a new row's evidence tag names the artefact authorising its collection, and an UPDATE cannot move a row out of a visible lineage into one the session may not see (DECISIONS.md D1, FIXES.md item 2). A write refused by `WITH CHECK` fails with `new row violates row-level security policy`; an UPDATE or DELETE aimed at rows the session cannot see affects zero rows.
 
@@ -319,6 +323,15 @@ GRANT SELECT, INSERT, DELETE ON app.customer, app.account, app.txn,
 -- artefact_id, lineage_id and collected_at, which adce_app can never change
 GRANT UPDATE (txn_id, account_id, amount, txn_time, merchant_category) ON app.txn TO adce_app;
 GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never update or delete
+
+-- adce_lifecycle (migration 010): targets and deletes, cannot read row contents
+GRANT DELETE ON app.customer, app.account, app.txn, app.loan_application TO adce_lifecycle;
+GRANT SELECT (txn_id, lineage_id, collected_at) ON app.txn TO adce_lifecycle;  -- likewise per table
+GRANT SELECT ON ALL TABLES IN SCHEMA consent TO adce_lifecycle;
+GRANT SELECT, UPDATE ON consent.erasure_task TO adce_lifecycle;
+GRANT INSERT ON consent.consent_event TO adce_lifecycle;
+GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;
+GRANT USAGE ON SCHEMA cron TO adce_lifecycle;
 ```
 
 The application can append audit entries but can never modify them. Nothing except the migration owner may update or delete `consent_event`.

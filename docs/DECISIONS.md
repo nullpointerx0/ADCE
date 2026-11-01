@@ -32,6 +32,11 @@ Option A is the only one where the deleting identity is still inside the enforce
 4. The pg_cron job runs as `adce_lifecycle`.
 5. Test (TESTING group D, new case D9): with an ACTIVE in-window artefact, `adce_lifecycle` attempting `DELETE FROM app.txn WHERE lineage_id = <active>` affects zero rows. This is the test that answers "what stops it deleting live data".
 
+**Amended 2026-11-01**, while landing FIXES item 3. PostgreSQL applies SELECT policies when a DELETE's WHERE clause reads a column, so a DELETE-only policy cannot target anything: with only `<table>_lifecycle_delete`, `DELETE ... WHERE lineage_id = <withdrawn>` removed 0 of 51 rows. Two changes, both binding:
+
+1. **A SELECT policy for `adce_lifecycle`**, `<table>_lifecycle_select`, with the same `USING` as the DELETE policy: the erasable predicate, generated from `semantics.py`. Without it D9's zero-rows half would pass for the wrong reason and its erasure half would fail.
+2. **Column-scoped SELECT.** `adce_lifecycle` holds `SELECT` only on each governed table's primary key, `lineage_id` and `collected_at`, which is all a targeted DELETE reads, and on no personal-data column. Even a wrong SELECT policy then exposes no personal data: with the SELECT policy replaced by `USING (true)`, the role still could not read a single personal-data column. The guarantee is that the erasure role cannot see personal data at all, not merely that it sees only erasable data.
+
 ### The related gap this closes
 
 The documents never said where an inserting application gets the `artefact_id` it must tag a row with. Settled here: the application supplies it explicitly, and an `INSERT` policy's `WITH CHECK` requires that the referenced artefact is ACTIVE, in window, covers the session's declared purpose, and covers the table's category. An application therefore cannot tag a row to an artefact that does not authorise the purpose it is currently operating under. See FIXES.md item 2 for the policy text.
@@ -172,6 +177,7 @@ A leaves a plaintext identifier sitting in a table after the system has claimed 
 
 1. At erasure, `data_principal.cm_handle` is replaced with `'erased:' || encode(hmac(cm_handle, :pepper, 'sha256'), 'hex')`. The pepper comes from the environment and is never stored in the database, so the mapping is not reversible from a database dump alone.
 2. `processing_log.query_fingerprint` stores a hash of the normalised query shape with all literals stripped before hashing, not the query text.
+   **Erasure records, settled 2026-11-01.** The minimal record retained after erasure identifies what was erased by a digest over identifiers only, `hmac(table || primary key || lineage_id, :pepper, 'sha256')`, never over row contents. Two reasons. Contents would force `adce_lifecycle`'s column-scoped SELECT (D1) to widen to the personal-data columns, losing the guarantee that the erasure role cannot see personal data. And nothing in the report needs contents: the record shows that processing happened and that erasure occurred, which needs identity, not values. The digest is peppered rather than a plain hash because artefact rows are retained (point 3), so an unpeppered digest of a `lineage_id` could be reversed by hashing every retained artefact id, which would be a linkage to the principal reversible without the pepper.
 3. The raw MongoDB document is retained unchanged. This is deliberate and is the single clearest statement of the tension: the Act requires both erasure of personal data and retention of records of processing, and consent evidence is the record. Say that in the limitations rather than pretending it resolves.
 4. FR4.5 is reworded. "Does not identify the principal" becomes: contains no plaintext identifier, and no linkage to the principal that is reversible without the deployment pepper. FIXES.md item 10.
 
