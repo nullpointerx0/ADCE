@@ -407,7 +407,6 @@ LIFECYCLE_CONSENT_READABLE = {
                          "consent_expiry", "data_life_days"},
     "artefact_purpose": None,  # None: every column
     "artefact_category": None,
-    "table_category": None,
     "erasure_task": None,
 }
 

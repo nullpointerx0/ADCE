@@ -4,8 +4,10 @@ from adce.seed.generate import (
     ANCHOR,
     DEFAULT_PRINCIPALS,
     DEFAULT_SEED,
+    FIXTURE_NO_LOAN_DETAILS,
     FIXTURE_PAST_DATA_LIFE,
     build_dataset,
+    closed_over_parents,
 )
 
 
@@ -88,3 +90,37 @@ def test_every_artefact_starts_inside_its_consent_managers_key_window():
 def test_seed_registers_one_consent_manager_per_algorithm():
     algorithms = sorted(cm["sig_alg"] for cm in build_dataset(7, 0).consent_manager)
     assert algorithms == ["ES256", "RS256"]
+
+
+TABLE_CATEGORY = {"customer": "CONTACT_DETAILS", "account": "ACCOUNT_DETAILS",
+                  "txn": "BANK_TRANSACTIONS", "loan_application": "LOAN_DETAILS"}
+
+
+def _uncovered(ds):
+    covered = {}
+    for row in ds.artefact_category:
+        covered.setdefault(row["artefact_id"], set()).add(row["category_code"])
+    return {
+        table: [r for r in getattr(ds, table) if category not in covered[r["artefact_id"]]]
+        for table, category in TABLE_CATEGORY.items()
+    }
+
+
+def test_rows_are_written_only_under_artefacts_covering_their_category():
+    # FIXES.md item 5: an uncovered row is readable by no purpose and so
+    # erasable. Only F6's loan rows are uncovered, deliberately.
+    ds = build_dataset(DEFAULT_SEED, DEFAULT_PRINCIPALS)
+    f6 = next(p["principal_id"] for p in ds.data_principal
+              if p["cm_handle"] == FIXTURE_NO_LOAN_DETAILS)
+    f6_customers = {c["customer_id"] for c in ds.customer if c["principal_id"] == f6}
+    uncovered = _uncovered(ds)
+    assert uncovered["loan_application"]
+    assert {r["customer_id"] for r in uncovered["loan_application"]} == f6_customers
+    assert uncovered["customer"] == uncovered["account"] == uncovered["txn"] == []
+
+
+def test_category_draws_are_closed_over_parent_rows():
+    assert closed_over_parents(["BANK_TRANSACTIONS"]) == [
+        "CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS"]
+    assert closed_over_parents(["LOAN_DETAILS"]) == ["CONTACT_DETAILS", "LOAN_DETAILS"]
+    assert closed_over_parents([]) == []

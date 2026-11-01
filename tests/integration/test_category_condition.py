@@ -88,3 +88,32 @@ def test_lifecycle_may_erase_exactly_f6s_uncovered_rows(lifecycle_conn, f6):
             ).rowcount
     assert erased == {"txn": 0, "loan_application": f6["counts"]["loan_application"],
                       "account": 0, "customer": 0}
+
+
+UNCOVERED = """
+    SELECT tc.table_name, count(*)
+    FROM consent.table_category tc
+    CROSS JOIN LATERAL (
+      SELECT lineage_id FROM app.customer WHERE tc.table_name = 'customer'
+      UNION ALL SELECT lineage_id FROM app.account WHERE tc.table_name = 'account'
+      UNION ALL SELECT lineage_id FROM app.txn WHERE tc.table_name = 'txn'
+      UNION ALL SELECT lineage_id FROM app.loan_application
+                WHERE tc.table_name = 'loan_application'
+    ) r
+    JOIN consent.consent_artefact a
+      ON a.lineage_id = r.lineage_id AND a.status = 'ACTIVE'
+     AND clock_timestamp() >= a.consent_start AND clock_timestamp() < a.consent_expiry
+    WHERE tc.schema_name = 'app'
+      AND NOT EXISTS (SELECT 1 FROM consent.artefact_category ac
+                      WHERE ac.artefact_id = a.artefact_id AND ac.category_code = tc.category_code)
+    GROUP BY 1
+"""
+
+
+def test_only_f6s_loan_rows_are_uncovered_in_the_seed(f6):
+    # Before the seed was fixed, 81 of 160 customers, 163 of 330 accounts and
+    # 45 of 80 loan applications under live artefacts were uncovered, readable
+    # by no purpose and so erasable by the lifecycle sweep.
+    with psycopg.connect(config.superuser_dsn()) as conn:
+        uncovered = dict(conn.execute(UNCOVERED).fetchall())
+    assert uncovered == {"loan_application": f6["counts"]["loan_application"]}

@@ -363,7 +363,8 @@ GRANT SELECT (txn_id, lineage_id, collected_at) ON app.txn TO adce_lifecycle;  -
 GRANT SELECT (artefact_id, lineage_id, status, consent_start, consent_expiry, data_life_days)
   ON consent.consent_artefact TO adce_lifecycle;
 GRANT SELECT ON consent.artefact_purpose, consent.artefact_category TO adce_lifecycle;
-GRANT SELECT ON consent.table_category TO adce_lifecycle;  -- migration 016
+-- consent.table_category: no grant. The category is a literal in each policy,
+-- so no role reads the table at run time (migration 019 revoked 016's grant)
 GRANT SELECT, UPDATE ON consent.erasure_task TO adce_lifecycle;
 GRANT INSERT ON consent.consent_event TO adce_lifecycle;
 GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;

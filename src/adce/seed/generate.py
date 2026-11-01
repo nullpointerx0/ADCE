@@ -52,6 +52,27 @@ PURPOSES = [
 # Created by migration 016 with each governed table's category; the seed
 # only refers to them.
 CATEGORIES = ["CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS", "LOAN_DETAILS"]
+# The category of each governed table's parent row, following the foreign
+# keys: an account belongs to a customer, a transaction to an account, a loan
+# to a customer. A row is written only under an artefact covering its
+# category (FIXES.md item 5), so a drawn category set is closed over these:
+# covering transactions without the accounts they belong to would leave the
+# account uncovered, erasable by the predicate and undeletable while its
+# transactions exist (the foreign keys are NO ACTION, migration 008).
+PARENT_CATEGORY = {
+    "ACCOUNT_DETAILS": "CONTACT_DETAILS",
+    "BANK_TRANSACTIONS": "ACCOUNT_DETAILS",
+    "LOAN_DETAILS": "CONTACT_DETAILS",
+}
+
+
+def closed_over_parents(categories: list[str]) -> list[str]:
+    closed = set(categories)
+    for code in categories:
+        while code in PARENT_CATEGORY:
+            code = PARENT_CATEGORY[code]
+            closed.add(code)
+    return [code for code in CATEGORIES if code in closed]
 
 # One principal per artefact state, at fixed handles, so tests can find them.
 # TESTING.md section 4 lists the standard fixture set.
@@ -114,6 +135,7 @@ class _Builder:
         self.ds = Dataset(seed=seed)
         self.public_keys = public_keys
         self.lineage_of: dict[uuid.UUID, uuid.UUID] = {}
+        self.categories_of: dict[uuid.UUID, set[str]] = {}
         self.next_id = {"customer": 1, "account": 1, "txn": 1, "loan_application": 1}
 
     def new_id(self) -> uuid.UUID:
@@ -222,6 +244,7 @@ class _Builder:
             "ingested_at": start,
         }
         self.lineage_of[artefact_id] = row["lineage_id"]
+        self.categories_of[artefact_id] = set(categories)
         self.ds.consent_artefact.append(row)
         for code in purposes:
             self.ds.artefact_purpose.append({"artefact_id": artefact_id, "purpose_code": code})
@@ -241,8 +264,9 @@ class _Builder:
                       with_loan: bool = False) -> None:
         """Customer, accounts, transactions and loans. Rows are tagged with a
         randomly chosen artefact from ``artefacts``; usually there is one.
-        A loan application is generated for about half of principals, or
-        always with ``with_loan``."""
+        A loan application is generated for about half of principals whose
+        artefact covers LOAN_DETAILS. ``with_loan`` writes one whatever the
+        artefact covers: F6 only, the deliberate exception."""
         pick = lambda: self.rng.choice(artefacts)
         owner = artefacts[0]
         customer_id = self.take_id("customer")
@@ -283,8 +307,9 @@ class _Builder:
                     "lineage_id": txn_artefact["lineage_id"],
                     "collected_at": collected,
                 })
-        if with_loan or self.rng.random() < 0.5:
-            loan_artefact = pick()
+        loan_artefact = pick()
+        covers_loans = "LOAN_DETAILS" in self.categories_of[loan_artefact["artefact_id"]]
+        if with_loan or (covers_loans and self.rng.random() < 0.5):
             self.ds.loan_application.append({
                 "application_id": self.take_id("loan_application"),
                 "customer_id": customer_id,
@@ -339,8 +364,8 @@ class _Builder:
             principal_id = self.principal(f"principal{index:05d}@testcm")
             state = self.rng.choices(STATES, weights=STATE_WEIGHTS)[0]
             purposes = sorted(self.rng.sample(purpose_codes, self.rng.randint(1, 3)))
-            categories = ["BANK_TRANSACTIONS"] + sorted(
-                self.rng.sample(other_categories, self.rng.randint(0, 3))
+            categories = closed_over_parents(
+                ["BANK_TRANSACTIONS"] + self.rng.sample(other_categories, self.rng.randint(0, 3))
             )
             artefact = self.artefact(principal_id, state, purposes, categories)
             self.governed_rows(principal_id, index, [artefact])
