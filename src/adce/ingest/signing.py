@@ -164,6 +164,18 @@ def _validate_schema(document: dict[str, Any]) -> str:
         raise Rejected("SCHEMA_INVALID", 3, f"{where}: {e.message}")
     if not _no_floats(document):
         raise Rejected("SCHEMA_INVALID", 3, "numbers must be integers")
+    # One encoding per signature: padding is refused by the schema pattern,
+    # non-zero trailing bits here, so neither reaches the signature check.
+    try:
+        b64url_decode(document["signature"]["value"])
+    except ValueError as exc:
+        raise Rejected("SCHEMA_INVALID", 3, "signature.value is not canonical base64url") from exc
+    # Anything JCS refuses (a lone surrogate, an integer beyond 2**53) is a
+    # malformed document, refused here rather than escaping from step 6.
+    try:
+        rfc8785.dumps({k: v for k, v in document.items() if k != "signature"})
+    except rfc8785.CanonicalizationError as exc:
+        raise Rejected("SCHEMA_INVALID", 3, f"not canonicalisable: {exc}") from exc
     try:
         times = {k: _timestamp(document[k])
                  for k in ("consentStart", "consentExpiry", "issuedAt") if k in document}

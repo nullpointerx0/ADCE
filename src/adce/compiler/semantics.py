@@ -132,6 +132,7 @@ class Assumption:
 ASSUMPTIONS: tuple[Assumption, ...] = (
     Assumption("a.consent_expiry > a.consent_start", "consent_artefact_check"),
     Assumption("a.data_life_days > 0", "consent_artefact_data_life_days_check"),
+    Assumption("a.data_life_days <= 36500", "consent_artefact_data_life_days_max"),
     # Without this the solver can build two ACTIVE artefacts in one lineage and
     # report a spurious OVER_PERMISSIVE counterexample (FIXES.md item 1).
     Assumption(

@@ -9,7 +9,7 @@
   "properties": {
     "docType": {"const": "CONSENT_ARTEFACT"},
     "artefactId": {"$ref": "#/$defs/uuid"},
-    "version": {"type": "integer", "minimum": 1},
+    "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
     "consentManager": {
       "type": "object", "additionalProperties": false, "required": ["cmId", "handle"],
       "properties": {"cmId": {"$ref": "#/$defs/uuid"}, "handle": {"$ref": "#/$defs/handle"}}
@@ -38,7 +38,7 @@
     },
     "consentStart": {"$ref": "#/$defs/timestamp"},
     "consentExpiry": {"$ref": "#/$defs/timestamp"},
-    "dataLifeDays": {"type": "integer", "minimum": 1},
+    "dataLifeDays": {"type": "integer", "minimum": 1, "maximum": 36500},
     "supersedes": {"$ref": "#/$defs/uuid"},
     "signature": {"$ref": "#/$defs/signature"}
   },

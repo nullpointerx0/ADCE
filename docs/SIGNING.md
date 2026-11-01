@@ -158,18 +158,25 @@ V10 alone does not test domain separation: `docType` is inside the signed body, 
 | V27 | Withdrawal of an unknown artefact | `ARTEFACT_NOT_FOUND` |
 | V28 | Artefact superseding an unknown artefact | `ARTEFACT_NOT_FOUND` |
 | V29 | V1 with no `signature` member | `SCHEMA_INVALID` |
+| V30 | Valid artefact with Devanagari purpose text, a quote and a control character | Verifies. **This, not V5, is the vector that proves JCS is used:** for ASCII documents with integers, sorted compact `json.dumps` produces the same bytes as JCS, so a verifier using it passes V1 to V29; it fails V30, because JCS emits raw UTF-8 where `json.dumps` escapes |
+| V31 | V1 with a non-canonical base64url signature (non-zero trailing bits) | `SCHEMA_INVALID`, step 3 |
+| V32 | V1 with a lone surrogate in the principal handle | `SCHEMA_INVALID`, step 3 |
+| V33 | Artefact with `dataLifeDays` above 36500 | `SCHEMA_INVALID`, step 3 |
+| V34 | V1 with `version` beyond the integer range JCS can represent | `SCHEMA_INVALID`, step 3 |
 
 ## 6a. Gaps resolved while implementing (2026-11-01)
 
 These were not stated above. Each is now normative. They become fixed when the first fixture is signed through ingestion (FIXES.md item 12); until then the vectors can be regenerated.
 
 1. **Algorithms are the JOSE ones their names denote** (RFC 7518). RS256 is RSASSA-PKCS1-v1_5 with SHA-256. ES256 is ECDSA on P-256 with SHA-256, and the signature is the 64-byte `R‖S` form, not DER (V24).
-2. **`signature.value` is base64url without padding,** canonical only: padding or any other encoding of the same bytes is `SCHEMA_INVALID` (V19). The `signature` object holds `value` and nothing else; any other member is `SCHEMA_INVALID`, with `alg` refused already at step 2 (V8).
+2. **`signature.value` is base64url without padding,** canonical only: padding (V19) or non-zero trailing bits (V31) are `SCHEMA_INVALID` at step 3, before any signature check. The `signature` object holds `value` and nothing else; any other member is `SCHEMA_INVALID`, with `alg` refused already at step 2 (V8).
 3. **Duplicate member names are refused at step 1,** `SCHEMA_INVALID` (V16). JCS assumes I-JSON, which forbids them, and Python's parser would silently keep the last value, so a different parser reading the stored evidence could see a different purpose set from the one verified. Non-JSON constants (`NaN`, `Infinity`) are refused at step 1 as well. Numbers must be integers.
 4. **An unknown target at step 7, or an unknown superseded artefact at step 8,** is `ARTEFACT_NOT_FOUND` (404), the code API.md already defines (V27, V28).
 5. **`content_digest` is the sha256 of the signing input:** the canonical document without its signature, prefix included. Not the raw bytes, which differ for the same document (V5), and not including the signature, because ES256 signatures are randomised and an identical artefact re-signed would otherwise be a conflict rather than a duplicate.
 6. **Timestamps.** The schema accepts `YYYY-MM-DDTHH:MM:SS` with an optional fraction and the suffix `Z`, and nothing else (no offsets). The one-encoding rule of section 2, second precision with no fraction, is the signer's obligation and is enforced by the bytes: V6 rewrites a signed timestamp to `.000Z` and fails at step 6. A Consent Manager that signs a `.000Z` timestamp is therefore accepted. If that should be refused, the schema pattern drops the fraction and V6 becomes `SCHEMA_INVALID` at step 3.
-7. **Where rejections are recorded is open.** Section 3 says rejected documents go to `consent.cm_messages` and that steps 1 to 8 write nothing to PostgreSQL; no such table exists, and DATA_MODEL section 5 lists `cm_messages` as a MongoDB collection. Recording rejections is ingestion's job, so this is settled in M2, not here.
+7. **Anything JCS refuses is `SCHEMA_INVALID` at step 3:** a lone surrogate (V32), an integer beyond 2**53 (V34). Without this the canonicaliser's own error escaped verification, which ingestion would have returned as a 500.
+8. **`dataLifeDays` is at most 36500 (100 years),** in the schema (V33) and as a database CHECK (migration 014). The policies compute `collected_at + make_interval(days => data_life_days)`; with a large enough value that is outside the `timestamptz` range and raises an error, so one validly signed artefact would make every read of its lineage fail instead of returning rows. The bound is a proof assumption in `semantics.ASSUMPTIONS`. 36500 is a technical ceiling chosen here, not a figure from the Rules; change it in both places if a different one is wanted.
+9. **Where rejections are recorded is open.** Section 3 says rejected documents go to `consent.cm_messages` and that steps 1 to 8 write nothing to PostgreSQL; no such table exists, and DATA_MODEL section 5 lists `cm_messages` as a MongoDB collection. Recording rejections is ingestion's job, so this is settled in M2, not here.
 
 ## 7. New error codes
 

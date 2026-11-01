@@ -176,3 +176,15 @@ def test_a5b_switch_inside_set_expression_fails_closed(super_conn, two_lineages)
                 " 'CROSS_SELL', true) IS NULL THEN 1 ELSE 0 END WHERE lineage_id = %s",
                 (loan["lineage_id"],),
             )
+
+
+@pytest.mark.attack("A5b")
+def test_a5b_pg_settings_update_route_is_refused(app_conn):
+    # pg_settings is updatable; its rule calls set_config, so it is the same
+    # function by another door, and refused for the same reason.
+    with app_conn.transaction(force_rollback=True):
+        declare_purpose(app_conn, "LOAN_ASSESSMENT")
+        with pytest.raises(errors.InsufficientPrivilege), app_conn.transaction():
+            app_conn.execute(
+                "UPDATE pg_settings SET setting = 'CROSS_SELL' WHERE name = 'app.purpose'"
+            )

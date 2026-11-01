@@ -97,6 +97,7 @@ Artefact schema invariants added as assumptions, matching the CHECK constraints 
 ```
 a_expiry > a_start
 a_life_days > 0
+a_life_days <= 36500
 a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
 at most one ACTIVE artefact per lineage_id
 ```

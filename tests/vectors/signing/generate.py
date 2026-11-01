@@ -169,6 +169,31 @@ def main():
     add("V29", "V1 with no signature member", raw({k: v for k, v in v1.items() if k != "signature"}),
         "SCHEMA_INVALID", 3, "V1")
 
+    unicode_text = artefact(
+        "9d6e2a5c-3b7f-4c1d-a0e8-5f2b6c9d3e17", CM_A,
+        purposes=[{"code": "LOAN_ASSESSMENT",
+                   "text": "ऋण आवेदन का"
+                           " आकलन, \"quoted\" and a control \u0001 character"}],
+    )
+    add("V30", "valid artefact with Devanagari purpose text, a quote and a control character; "
+        "JCS emits raw UTF-8 where an ASCII-escaping serialiser would not",
+        raw(sign(unicode_text, key_a, "RS256")), "VERIFIES")
+
+    sig = v1["signature"]["value"]
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    # 256 bytes in 342 characters leaves 4 unused low bits in the last one
+    nonzero_tail = sig[:-1] + alphabet[alphabet.index(sig[-1]) | 0b0001]
+    assert b64url_decode(sig) == base64.urlsafe_b64decode(nonzero_tail + "==")
+    add("V31", "V1 with a non-canonical base64url signature (non-zero trailing bits)",
+        raw({**v1, "signature": {"value": nonzero_tail}}), "SCHEMA_INVALID", 3, "V1")
+    add("V32", "V1 with a lone surrogate in the principal handle",
+        raw({**v1, "principal": {"handle": "\udead"}}), "SCHEMA_INVALID", 3, "V1")
+    add("V33", "artefact with dataLifeDays above 36500",
+        raw(sign(artefact(A1, CM_A, dataLifeDays=36501), key_a, "RS256")),
+        "SCHEMA_INVALID", 3, "V1")
+    add("V34", "V1 with version beyond the range JCS can represent",
+        raw({**v1, "version": 2**60}), "SCHEMA_INVALID", 3, "V1")
+
     registry = {
         "consent_managers": [
             {"cm_id": CM_A, "sig_alg": "RS256", "public_key_pem": pem(key_a),
