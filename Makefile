@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt demo demo-record demo-controls demo-catalog demo-psql
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -84,3 +84,12 @@ demo-catalog:
 
 demo-psql:
 	bash demo/psql_as_app.sh
+
+# PRD section 9's two applications side by side, http://127.0.0.1:8765
+demo-ui:
+	python demo/ui/server.py
+
+# Withdraws fixture-active@testcm's consent, standing in for the Consent
+# Manager; undo with `make seed`.
+demo-withdraw:
+	python demo/ui/withdraw.py

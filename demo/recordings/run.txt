@@ -10,12 +10,12 @@ STEP 1. From empty volumes: reset, up, migrate, seed, test
   $ docker compose up -d --no-build --wait
     ok, 6.7s
   $ make migrate
-    ok, 0.8s
+    ok, 0.9s
   $ make seed
     ok, 0.7s
   $ python -m pytest tests/unit tests/adversarial tests/integration -q -p no:cacheprovider
-    ok, 18.8s
-  414 passed, 1 warning in 18.17s
+    ok, 19.4s
+  414 passed, 1 warning in 18.68s
 
 ==============================================================================
 STEP 2. Same SQL, two purposes
@@ -67,7 +67,7 @@ STEP 5. Supersession narrows purposes without rewriting a row
   Ingestion is M2, so the Consent Manager's two artefacts are written directly,
   as the superuser stands in for it. The governed rows are written once.
 
-  artefact 1 = 6feaa61d-5f22-43c8-a3ed-c687b4cccaf7: LOAN_ASSESSMENT + CROSS_SELL
+  artefact 1 = b7339145-9199-4f23-897f-1174ba5a62d5: LOAN_ASSESSMENT + CROSS_SELL
   role:    adce_app
   purpose: LOAN_ASSESSMENT
   sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
@@ -78,7 +78,7 @@ STEP 5. Supersession narrows purposes without rewriting a row
   sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
   result:  3 rows
 
-  artefact 2 = 46d4cc4a-671f-4ec0-9fb7-4c5628bb6b3b: supersedes artefact 1, LOAN_ASSESSMENT only
+  artefact 2 = c9883229-ae02-48d3-a524-ee7da4cfb23f: supersedes artefact 1, LOAN_ASSESSMENT only
 
   role:    adce_app
   purpose: LOAN_ASSESSMENT
@@ -91,9 +91,9 @@ STEP 5. Supersession narrows purposes without rewriting a row
   result:  0 rows
 
   txn_id  xmin before -> after   ctid before -> after   artefact_id tag
-  9679      1271 -> 1271       (162,1) -> (162,1)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
-  9680      1272 -> 1272       (162,2) -> (162,2)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
-  9681      1273 -> 1273       (162,3) -> (162,3)    6feaa61d-5f22-43c8-a3ed-c687b4cccaf7
+  9679      1272 -> 1272       (162,1) -> (162,1)    b7339145-9199-4f23-897f-1174ba5a62d5
+  9680      1273 -> 1273       (162,2) -> (162,2)    b7339145-9199-4f23-897f-1174ba5a62d5
+  9681      1274 -> 1274       (162,3) -> (162,3)    b7339145-9199-4f23-897f-1174ba5a62d5
 
   unchanged: True. No row was rewritten; the rows still name artefact 1,
   and the policy follows the lineage to its ACTIVE artefact.
@@ -195,4 +195,4 @@ STEP 9. The policy's artefact lookup: index-only scan, zero heap fetches
   >>                       Heap Fetches: 0
 
 ==============================================================================
-Done: steps 1 to 9 in 29s
+Done: steps 1 to 9 in 30s

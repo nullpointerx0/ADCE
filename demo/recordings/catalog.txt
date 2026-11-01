@@ -200,9 +200,13 @@ e465a31 fix(5): category condition, compiled per table and checked per row
 ==============================================================================
 $ git status --short --branch
 ==============================================================================
-## demo/presentation
+## demo/presentation...origin/demo/presentation
  M Makefile
-?? demo/
+ M demo/RUNSHEET.md
+ M demo/recordings/catalog.txt
+ M demo/recordings/controls.txt
+ M demo/recordings/run.txt
+?? demo/ui/
 
 ==============================================================================
 $ git diff --stat main -- src migrations tests
