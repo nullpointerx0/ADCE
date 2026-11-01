@@ -138,6 +138,39 @@ Commit these as fixtures, with the private keys absent and the public keys prese
 
 V5, V6 and V10 are the three that catch the bugs this specification exists to prevent. If time is short, those three plus V3 and V4 are the minimum.
 
+**As implemented (FIXES.md item 4, 2026-11-01).** The vectors are in `tests/vectors/signing/vectors.json`, written by `tests/vectors/signing/generate.py` with fresh random keys whose private halves are never written down. Each vector records its expected code and the verification step (section 3) that must produce it, and each negative vector names a base vector that verifies and differs from it in the one respect under test, so it cannot pass by failing earlier than intended. V14 and V15 are checked at the level the signing layer can reach, the content digest and the duplicate/conflict decision; their HTTP half (200 with no new rows, 409) arrives with ingestion in M2.
+
+V10 alone does not test domain separation: `docType` is inside the signed body, so a verifier without the `adce-v1:<docType>:` prefix still rejects it. V17 and V18 do. Additional vectors:
+
+| # | Vector | Expected |
+|---|---|---|
+| V16 | V1 with a duplicated member name | `SCHEMA_INVALID`, step 1 |
+| V17 | V1 signed over JCS without the `adce-v1:<docType>:` prefix | `SIGNATURE_INVALID`. Verifies under a verifier that drops the prefix, so it catches one |
+| V18 | V1 signed with an `adce-v2:` prefix | `SIGNATURE_INVALID` |
+| V19 | V1 with the signature base64url padded | `SCHEMA_INVALID` |
+| V20 | Valid withdrawal by CM A of its own artefact (base for V10) | Verifies |
+| V21 | Valid withdrawal by CM B of its own artefact (base for V11) | Verifies |
+| V22 | Valid artefact by CM A superseding its own artefact | Verifies |
+| V23 | Valid artefact by CM C inside its key's validity window (base for V13) | Verifies |
+| V24 | V2 with a DER-encoded ES256 signature instead of R‖S | `SIGNATURE_INVALID` |
+| V25 | Artefact naming an unregistered Consent Manager | `UNKNOWN_CM` |
+| V26 | Artefact with `consentExpiry` before `consentStart` | `SCHEMA_INVALID` |
+| V27 | Withdrawal of an unknown artefact | `ARTEFACT_NOT_FOUND` |
+| V28 | Artefact superseding an unknown artefact | `ARTEFACT_NOT_FOUND` |
+| V29 | V1 with no `signature` member | `SCHEMA_INVALID` |
+
+## 6a. Gaps resolved while implementing (2026-11-01)
+
+These were not stated above. Each is now normative. They become fixed when the first fixture is signed through ingestion (FIXES.md item 12); until then the vectors can be regenerated.
+
+1. **Algorithms are the JOSE ones their names denote** (RFC 7518). RS256 is RSASSA-PKCS1-v1_5 with SHA-256. ES256 is ECDSA on P-256 with SHA-256, and the signature is the 64-byte `R‖S` form, not DER (V24).
+2. **`signature.value` is base64url without padding,** canonical only: padding or any other encoding of the same bytes is `SCHEMA_INVALID` (V19). The `signature` object holds `value` and nothing else; any other member is `SCHEMA_INVALID`, with `alg` refused already at step 2 (V8).
+3. **Duplicate member names are refused at step 1,** `SCHEMA_INVALID` (V16). JCS assumes I-JSON, which forbids them, and Python's parser would silently keep the last value, so a different parser reading the stored evidence could see a different purpose set from the one verified. Non-JSON constants (`NaN`, `Infinity`) are refused at step 1 as well. Numbers must be integers.
+4. **An unknown target at step 7, or an unknown superseded artefact at step 8,** is `ARTEFACT_NOT_FOUND` (404), the code API.md already defines (V27, V28).
+5. **`content_digest` is the sha256 of the signing input:** the canonical document without its signature, prefix included. Not the raw bytes, which differ for the same document (V5), and not including the signature, because ES256 signatures are randomised and an identical artefact re-signed would otherwise be a conflict rather than a duplicate.
+6. **Timestamps.** The schema accepts `YYYY-MM-DDTHH:MM:SS` with an optional fraction and the suffix `Z`, and nothing else (no offsets). The one-encoding rule of section 2, second precision with no fraction, is the signer's obligation and is enforced by the bytes: V6 rewrites a signed timestamp to `.000Z` and fails at step 6. A Consent Manager that signs a `.000Z` timestamp is therefore accepted. If that should be refused, the schema pattern drops the fraction and V6 becomes `SCHEMA_INVALID` at step 3.
+7. **Where rejections are recorded is open.** Section 3 says rejected documents go to `consent.cm_messages` and that steps 1 to 8 write nothing to PostgreSQL; no such table exists, and DATA_MODEL section 5 lists `cm_messages` as a MongoDB collection. Recording rejections is ingestion's job, so this is settled in M2, not here.
+
 ## 7. New error codes
 
 | Code | HTTP |

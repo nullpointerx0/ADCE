@@ -19,7 +19,11 @@ CREATE TABLE consent.consent_manager (
   name             text NOT NULL,
   registration_no  text NOT NULL UNIQUE,
   public_key_pem   text NOT NULL,
-  registered_at    timestamptz NOT NULL DEFAULT now()
+  registered_at    timestamptz NOT NULL DEFAULT now(),
+  -- migration 013, SIGNING.md section 4: verification algorithm and key window
+  sig_alg          text NOT NULL DEFAULT 'RS256' CHECK (sig_alg IN ('RS256', 'ES256')),
+  key_valid_from   timestamptz NOT NULL DEFAULT now(),
+  key_valid_to     timestamptz
 );
 
 CREATE TABLE consent.data_fiduciary (
@@ -54,7 +58,7 @@ CREATE TABLE consent.consent_artefact (
   supersedes_id    uuid REFERENCES consent.consent_artefact,
   lineage_id       uuid NOT NULL,          -- root artefact of the supersession chain
   source_doc_id    text NOT NULL,          -- MongoDB _id, traceability
-  content_digest   char(64) NOT NULL,      -- sha256 of canonical raw document
+  content_digest   char(64) NOT NULL,      -- sha256 of the signing input (SIGNING.md 6a)
   ingested_at      timestamptz NOT NULL DEFAULT now(),
   CHECK (consent_expiry > consent_start),
   UNIQUE (artefact_id, lineage_id)         -- target of the governed rows' evidence FK

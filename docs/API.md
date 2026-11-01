@@ -8,31 +8,7 @@ Base path: `/v1`
 
 Modelled on the Account Aggregator consent artefact. The shape is read by the adapter in `src/adce/ingest/adapters/`, so the official Consent Manager format can be added as a second adapter without touching anything else.
 
-```json
-{
-  "artefactId": "8f1c2b64-....",
-  "version": 1,
-  "consentManager": { "cmId": "0d4b...", "handle": "priya@cm" },
-  "principal": { "handle": "priya@cm" },
-  "fiduciary": { "fiduciaryId": "2a77..." },
-  "purposes": [{ "code": "LOAN_ASSESSMENT", "text": "Assess a loan application" }],
-  "categories": ["BANK_TRANSACTIONS"],
-  "consentStart": "2026-10-05T00:00:00Z",
-  "consentExpiry": "2027-10-05T00:00:00Z",
-  "dataLifeDays": 365,
-  "supersedes": null,
-  "signature": {
-    "alg": "RS256",
-    "value": "base64...",
-    "signedFields": ["artefactId","version","consentManager","principal","fiduciary",
-                     "purposes","categories","consentStart","consentExpiry","dataLifeDays","supersedes"]
-  }
-}
-```
-
-The signature is computed over the canonical serialisation of `signedFields` in the listed order. The server verifies against the stored public key of `cmId`.
-
-A withdrawal is the same envelope with `"action": "WITHDRAW"` and a `targetArtefactId`.
+**The document format, canonicalisation, signature and verification order are specified in `docs/SIGNING.md`, which supersedes the earlier description here.** In short: every document carries `docType` (`CONSENT_ARTEFACT` or `CONSENT_WITHDRAWAL`); the signature covers the whole document except `signature`, as `"adce-v1:" || docType || ":" || JCS(document)`; `signature` holds only `value`; the algorithm comes from the Consent Manager's registry entry, never from the document. The JSON Schemas are in `src/adce/ingest/schemas/`.
 
 ## 2. Endpoints
 
@@ -168,6 +144,8 @@ Error codes are stable strings, never free text, because tests assert on them.
 | `ARTEFACT_NOT_FOUND` | 404 |
 | `INVALID_STATE_TRANSITION` | 409 |
 | `EVIDENCE_STORE_UNAVAILABLE` | 503 |
+| `WITHDRAWAL_ISSUER_MISMATCH` | 422 |
+| `CROSS_ISSUER_SUPERSESSION` | 422 |
 | `VERIFICATION_TIMEOUT` | 200 with `outcome: "UNKNOWN"` |
 
 ## 5. What the API deliberately does not expose

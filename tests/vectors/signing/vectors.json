@@ -1,0 +1,265 @@
+{
+  "registry": {
+    "consent_managers": [
+      {
+        "cm_id": "0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90",
+        "sig_alg": "RS256",
+        "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtVRG3543j6Xmed0mgCo+\ntpMm3iDB+E7ot14mujFt5Ny1rF22WRDyOTqzbnrg5rsaXwSGmnPpFDBPmJJprpKp\n786WJ0640W9PknqVCojkchJmxXed2DLOoes42ukuC+zJyH4ye/bdKgkR4uDMlYFW\nmeHk5zAy3NaXqmsCj86agedsUH4VKlUeuLo2W8VGhTiQR1TrEL5J6zR3P/z+gtui\nkMAy3BB+4/jIYS85tQrm+cOlVIZf0PyHMGaFhLVbnmNuLswMgVGSK5hVrPf/RV6G\nadHZndsO822taI3fRp1hXYfifPVPJ0PaVoZTIpKM0Qm+FE4mS+V9GIKz4wb+z/g1\nmwIDAQAB\n-----END PUBLIC KEY-----\n",
+        "key_valid_from": "2020-01-01T00:00:00Z",
+        "key_valid_to": null
+      },
+      {
+        "cm_id": "7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65",
+        "sig_alg": "ES256",
+        "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGi5YJcyOljdHfXUjwfgtWEaWASJP\n0V93v/wxVWeICifS0DhjZT5pCh5Iib9smBYfCJ+bUbXNuzL4HxIVCp8S1w==\n-----END PUBLIC KEY-----\n",
+        "key_valid_from": "2020-01-01T00:00:00Z",
+        "key_valid_to": null
+      },
+      {
+        "cm_id": "3a9f1e7d-2c6b-4f8a-9e1d-5b7c3a2e4f10",
+        "sig_alg": "RS256",
+        "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjQL2u8PCXGiz5pctpwYO\nVtKZizSS0jPMfAxPalikbp90z3tTUykDgUs1Xw2m4nC4GTIHUBmm80tpIC3x4KpO\nqdGr8GP3lcxYEvFrqUmp1sYsDxqE9nIvIjo9FIRlJPgfPMwGnN/MSGFpmmY5x5DG\n4T/GN3jBmNeetavc8QyVXEkVIaamga0eDTO+JN5WHagUAHncXElxM1mSYOJG4g7l\nJd/8mIlAWvUgRRCRZQb6rVAhQbWrsUhq/EsbC2Haha1Kg3Rh8w9V7rbF65A7z6jZ\nAuLNyw1yLZfzFXMftIgkb4mK3qssRvOZJrpbwYdcVIVMY15ilFZWm7alfumzXMJh\nQwIDAQAB\n-----END PUBLIC KEY-----\n",
+        "key_valid_from": "2020-01-01T00:00:00Z",
+        "key_valid_to": "2025-01-01T00:00:00Z"
+      }
+    ],
+    "artefact_issuers": {
+      "8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37": "0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90",
+      "c4e8a2f6-7b1d-4e3a-8c5f-0d9b6a3e1f28": "7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65"
+    }
+  },
+  "vectors": [
+    {
+      "id": "V1",
+      "description": "valid artefact, RS256",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V2",
+      "description": "valid artefact, ES256, second Consent Manager",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"c4e8a2f6-7b1d-4e3a-8c5f-0d9b6a3e1f28\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"14S7t8qEn3QHfZUq8W4WHxjXqdJlueI8UbZ0qdK_pn1eXwPudg10-Wlabpv9fBW0x4akjppjdrpt2zTEmmQh1w\"\n  }\n}"
+    },
+    {
+      "id": "V3",
+      "description": "V1 with one byte of the signature flipped",
+      "base": "V1",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PId5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V4",
+      "description": "V1 with purposes extended after signing",
+      "base": "V1",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    },\n    {\n      \"code\": \"CROSS_SELL\",\n      \"text\": \"Offer\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V5",
+      "description": "V1 with members reordered and different whitespace; proves JCS is used",
+      "base": "V1",
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\"signature\" : {\"value\" : \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"} ,\"dataLifeDays\" : 365 ,\"consentExpiry\" : \"2027-10-05T00:00:00Z\" ,\"consentStart\" : \"2026-10-05T00:00:00Z\" ,\"categories\" : [\"BANK_TRANSACTIONS\"] ,\"purposes\" : [{\"code\" : \"LOAN_ASSESSMENT\" ,\"text\" : \"Assess a loan application\"}] ,\"fiduciary\" : {\"fiduciaryId\" : \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"} ,\"principal\" : {\"handle\" : \"priya@cm\"} ,\"consentManager\" : {\"cmId\" : \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\" ,\"handle\" : \"priya@cm\"} ,\"version\" : 1 ,\"artefactId\" : \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\" ,\"docType\" : \"CONSENT_ARTEFACT\"}"
+    },
+    {
+      "id": "V6",
+      "description": "V1 with consentStart rewritten as ...T00:00:00.000Z",
+      "base": "V1",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00.000Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V7",
+      "description": "V1 with \"supersedes\": null",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 3,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  },\n  \"supersedes\": null\n}"
+    },
+    {
+      "id": "V8",
+      "description": "V1 with signature.alg present",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 2,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\",\n    \"alg\": \"RS256\"\n  }\n}"
+    },
+    {
+      "id": "V9",
+      "description": "V1 with an unknown member",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 3,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  },\n  \"note\": \"unsigned\"\n}"
+    },
+    {
+      "id": "V20",
+      "description": "valid withdrawal by CM A of its own artefact A1",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_WITHDRAWAL\",\n  \"withdrawalId\": \"11c0d9e8-7f6a-4b5c-8d3e-2a1b0c9f8e7d\",\n  \"targetArtefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"issuedAt\": \"2026-11-01T09:14:00Z\",\n  \"signature\": {\n    \"value\": \"QIhti81WeinMuwS8Z-8VHVOQ-ZDL_IgKPl_sa-fm25Xok0Hb57B84Q85M8RVoj10zUo7kGNxytX5Py28ptLH-Bbzrd9QUClcrEd3urB541Yj1qGJOKWNxY5rokBUYsuldsFXi1oxwm3IyryBMeyBzFJhPlzIld-J6mAvKeqiS8wfHx1iCmH00MmC7NYk4ryf8foD2epRP2qKrVEgMkk05hwmgP0umMhWbDjCvJW4_noJE-oa4lDBXFD7kzZXAWjGZkd-acuRkPZeBLT0uc7boCex_qkX5SciXWIvM1nnmuEiI283wOAWRrwxq_0U3EJBEgYY2PPKFmw-59_WUrgRxA\"\n  }\n}"
+    },
+    {
+      "id": "V10",
+      "description": "V1's signature value on a withdrawal with the same cmId, a known target, otherwise valid; the domain-separation test",
+      "base": "V20",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_WITHDRAWAL\",\n  \"withdrawalId\": \"11c0d9e8-7f6a-4b5c-8d3e-2a1b0c9f8e7d\",\n  \"targetArtefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"issuedAt\": \"2026-11-01T09:14:00Z\",\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V21",
+      "description": "valid withdrawal by CM B of its own artefact A2",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_WITHDRAWAL\",\n  \"withdrawalId\": \"11c0d9e8-7f6a-4b5c-8d3e-2a1b0c9f8e7d\",\n  \"targetArtefactId\": \"c4e8a2f6-7b1d-4e3a-8c5f-0d9b6a3e1f28\",\n  \"consentManager\": {\n    \"cmId\": \"7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65\",\n    \"handle\": \"priya@cm\"\n  },\n  \"issuedAt\": \"2026-11-01T09:14:00Z\",\n  \"signature\": {\n    \"value\": \"j3QXVZlENhkOtBvST0LoTtHg2ejhKosGqEHL9UJ-dRoXVSIDwi6SXPZ3lncH2qR_X2EqR0uRkZJNMBrYgFcm0w\"\n  }\n}"
+    },
+    {
+      "id": "V11",
+      "description": "withdrawal signed by CM B targeting CM A's artefact",
+      "base": "V21",
+      "expected": "WITHDRAWAL_ISSUER_MISMATCH",
+      "step": 7,
+      "raw": "{\n  \"docType\": \"CONSENT_WITHDRAWAL\",\n  \"withdrawalId\": \"11c0d9e8-7f6a-4b5c-8d3e-2a1b0c9f8e7d\",\n  \"targetArtefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"consentManager\": {\n    \"cmId\": \"7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65\",\n    \"handle\": \"priya@cm\"\n  },\n  \"issuedAt\": \"2026-11-01T09:14:00Z\",\n  \"signature\": {\n    \"value\": \"5aytGnJYbmJ391iJX_hjlHZM4tM8Qz928P706Ql-51mdfDzi2yoYSgp8Xu9XU5D55_1l91PYWl1gWz7s6PSYeQ\"\n  }\n}"
+    },
+    {
+      "id": "V22",
+      "description": "valid artefact by CM A superseding its own artefact A1",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"5f2a8c1e-9d3b-4e7a-b6f0-1c4d8e2a9b53\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"supersedes\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"signature\": {\n    \"value\": \"DclwPw_TsHXpEwStwYwwgJhrMmc28UAPVKb9MDjqB2Qv1xjBcgA3BTHsKyiI1D32IJ5hTGQmhnz260Na4WHU3Xs74fy0HRi6aBTNSv4Yxpv0Oa3DXiR7crOYM4O_ZqU_dupuEG6DGOgdfMPOTzADeTcGQPhLJlF63oD8QqyXa1Wy8B1jO0ERjfWlvC9HJND-lLGeaRhLSiLZsM6barGCwu3gcPPoPjpZd-sseMkMKJZ4OLpChCMFhYwzY8ZTo-R00bOWHcGDvSmuRNHxIx1cRGnBcb1PWUQaByBz2yU2gR5wW58McWuCE5CEFvTSwKsBkgIRmjGN3JDrYVpyqWOF7g\"\n  }\n}"
+    },
+    {
+      "id": "V12",
+      "description": "artefact from CM B superseding CM A's artefact",
+      "base": "V2",
+      "expected": "CROSS_ISSUER_SUPERSESSION",
+      "step": 8,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"6a3b9d2f-0e4c-4f8b-a7c1-2d5e9f3b0c64\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"supersedes\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"signature\": {\n    \"value\": \"U8hYGGIQIntez780xprphiXEnUcvP9i2-a7MLIq1lPA_k7xgXkXMLyJFoxC_CZ4qXg-HTtKCp8qWiHFEWadk_w\"\n  }\n}"
+    },
+    {
+      "id": "V23",
+      "description": "valid artefact by CM C inside its key's validity window",
+      "base": null,
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"7b4c0e3a-1f5d-4a9c-b8d2-3e6f0a4c1d75\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"3a9f1e7d-2c6b-4f8a-9e1d-5b7c3a2e4f10\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2024-06-01T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"FsxjW3yACG5OSV8XqrVHYA_UMYdgENI3OcGJp-HzBP2N5FdP1VRnpjYUdLdlIrBW6SFEYyDqnHWaYsZM36SOXb2tN0SK5RHiIOQHqMgJO6FVnaIPzeGjqR1AGT4kHH82iAfhapNHteenTYNAymDTnxMwv_DBLV71rQGWvrjXgIQiBfSxWz8_Naf2k2Qw0FsHDSsdsQnAiHI59PZhjf8kkwBpScPC7RMmWoTdcEsrOB0toZ7Ze8YANn5QbZMgSClBsF4UZ2CpaNHmb62sH8MCHIZssA3UX0sUWdLUwkDkQIr2PbIX9Agha1CR756VYEUqobhPcy0fCPlFssUa7RWofg\"\n  }\n}"
+    },
+    {
+      "id": "V13",
+      "description": "artefact signed by CM C's key outside the key's validity window",
+      "base": "V23",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"7b4c0e3a-1f5d-4a9c-b8d2-3e6f0a4c1d75\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"3a9f1e7d-2c6b-4f8a-9e1d-5b7c3a2e4f10\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"dMMYR5NizPItDHftJ6nIvc9tCXjG7-C8ARzmmsujovGjQHLuVifVMHCxK7-3Vdsrm6J5ARRDuWCn5BeDulv5MNGI2enlGleoZ2x607aRuwnCm40SRmowQd5S3NqillLae5TW8v8Sn33JuJ5rSkzmIjxlgy5TWtCwcRn7wdCaB1s-PZ_-wmreLYjZJKjKfNHtwXfNXK0pZQMTAZL43l8G1fm0CCp1vHGtnwXzYb7T2DAZpHoPwV0m_CoKH82UbB02GcOcRCkAjpMWFnu8Eys3-kLV4OWpeqDpUDP3dIux89otQyO5OrNvWkzBQyikmA2_EXzPHACnXBK3AV9IaJnttQ\"\n  }\n}"
+    },
+    {
+      "id": "V14",
+      "description": "byte-identical replay of V1",
+      "base": "V1",
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V15",
+      "description": "same artefactId as V1, different content, validly signed",
+      "base": "V1",
+      "expected": "VERIFIES",
+      "step": null,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 730,\n  \"signature\": {\n    \"value\": \"r8K83d-1A4zU7FZ8Nd0y8YDOuM8JNMTSC9d2_MGPCXEwGsuludf8PW4cBON9Jmj73SmBaby0pkuxjfM_C3ubO_qlWFNTgRCdNScy_a1rrZl8pHplGQ9GXDOlQzXo29jqcFNBOtO8jIKAEyKoopEdn-G2xhXvnWakuPVBHajStE3TkcNpWdCcUKtfkqw83ynMt7MKK51eR1jn4oEhClxL0ZQAKaIqtD7Xo9wD52MkxoTg0K_z1mfDRs6mYgOUzey-8q0QJw4XhoLPem5xUHsFUXk8uhIJ5BiCf02LOkDgnScCZ5iYSKWqhEzcmThsxy3P3f8dzOvlknxB7WnCj60GFw\"\n  }\n}"
+    },
+    {
+      "id": "V16",
+      "description": "V1 with a duplicated member name",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 1,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 3650,\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg\"\n  }\n}"
+    },
+    {
+      "id": "V17",
+      "description": "V1 signed over JCS without the adce-v1:docType: prefix",
+      "base": "V1",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"ffDsiS4N0KdsOs9NWbHarIeR3_HyK3O8zMqcGt8toTRYVqoVzSwY9QJtdoQ2NPx_AwPMCC3w_MTrKV2CYsi0_JvO9oSBvRXRg_Y9EgZv8dMR1HuFhgemxCokzrRL3BYu4wY1h6zePfFo_GnDHHwr3rDM2TFzs11VUp2u59zFdn4j-PtqwHLLL0usntkVIIzJysByCHlt3nF1ln_dFWe66kUW9VaYP1idF8dIFMkXTliwUb8FwXVJQe-LfpG08yPbyUh456NmogUzDaouNaSMJ8vaU6r9sPMUn0jteq44O7etsH82GlT8Yparw8XAHx3VfxSlYuWPqj-3HwqG4XaBKQ\"\n  }\n}"
+    },
+    {
+      "id": "V18",
+      "description": "V1 signed with an adce-v2: prefix",
+      "base": "V1",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"TBoqxFpHOjaLq6xJfWvEWkeFF94uCgGflpxcXz9qhirZrtQk3WOdECxoYFZ2cQyIhMeyLZtgC93e-IcaAplusi_Ydn4pdw26HhUZq9h7Ut5x8heJorlFOpqyW1vuD98IMuZ_wKGr76gCRGN_pSNNcHp2QBGjMPDOi6l90lqHa4-4Mp4vViJJrwkLPsnESmTiqvWkrGH1M4x2D7y8U7NSMoj4_se6cP-h_sGjnruN0RecTc6U4Ygxduv09NLVaQmVdxqI3xvZ3qSJ1Z0b8lvyymxoEtavFpNKWgVlb9qonYfpSYtuiTU8m8qJgg0lKR5XHVzvpVwaTGXvlpk4My4IkQ\"\n  }\n}"
+    },
+    {
+      "id": "V19",
+      "description": "V1 with the signature base64url padded",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 3,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"PYd5OTP_2V-ocSiiZwt3nSo_mEx1AkTTXqLdOdJReNKDnJDgA0BCVAGbgEjDYOrSn3kxu1frJuaDVsz7P6_FLOlXjN2v7frdAghN3At1Gdi2MauqxaeRibf9xgg3dKy6NDc04sOlNaf2HPBpITqVlEDoeWl35iTabgK3DVrnnZS2-2Q5BvhT9O22QFY5OaTDJa1r1nUxCaDLMCTVxaMh7uTvTQAID06_u_p4qnCAdHTupiVDjkqhpzL2oNHn-NIIWZ-7go_Ruwa7hG3ibZI07Ey_kBe89pHkMA1-IYigvwYTi28S4EhFdhAwJHbkDV8-417G9it5pkjECk-qN5FAtg==\"\n  }\n}"
+    },
+    {
+      "id": "V24",
+      "description": "V2 with a DER-encoded ES256 signature instead of R||S",
+      "base": "V2",
+      "expected": "SIGNATURE_INVALID",
+      "step": 6,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"c4e8a2f6-7b1d-4e3a-8c5f-0d9b6a3e1f28\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"7e2c9a1f-5b4d-4c3e-8f6a-1d0b9e8c7a65\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"MEUCIQCePKoOve95fRslZldAFoDVmYwG7iLs4leUDTtEhfD1cAIgRgvYpGCrEBzH5ngnpNXnF75R1i1F9mcLQX00VlHIacA\"\n  }\n}"
+    },
+    {
+      "id": "V25",
+      "description": "artefact naming an unregistered Consent Manager",
+      "base": "V1",
+      "expected": "UNKNOWN_CM",
+      "step": 4,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"9b3d7f1a-4e2c-4a6b-8d0f-3c5e1a7b9d42\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"C_qhNZoWir_UZsTwr_D6YKw2EuYYgw9irSVzFnYI4A8Ti5FRA5C9gOj3hDfv8aNmCdMJkR60jgpqiSTd6nIPhiSNufatMDPac81VxP5hvPdQmU4q2tp2oL8zVkDsaAxOiWREQOYfPKB9u8aBkZBh7rCl1hJ3p6fQgkwzYUJIqI3Ij2VNenkMy-WBchhEdColtqe5LZzAT8lhGcHydaBwaKckGefBdhFm77P21tX17qHvSTWNek2PoNhmjVIwDFhOYNaW4QcgAqlaa7dhgo0rVFGBprA9k5hmn3F88ugPCLoov7Dc569OLpy8rvUnO1evmjvhcUGX6boMWVziEacmxQ\"\n  }\n}"
+    },
+    {
+      "id": "V26",
+      "description": "artefact with consentExpiry before consentStart",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 3,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2026-01-01T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"signature\": {\n    \"value\": \"sKy2bSJkEaOBIU6GKSjsYPWdofEJ9RaYJ7C2d4aolofguLsh5m1EMHv1S3T5QAcc1rVIVdAdYMWeDMF0_AbfnZCxPeDAceDCIE5Jq3VTxIEbYlYniybjgiwcfwf9Nk9QaTeoP4ym-oxF7b9QACCrtdqT3tMDfqZaNasAkOl1ROJmYCGEVugLvZzG4eUK_tO9qTRqVgN9n3RtwnDdNDwN4nAWGXqfp4LCXowrhGsgXWUoL4ww4cnwnVznKi2E8458_auJ_3xTs1WgLb-dLotSEHgy1HtOPQKHzuaq9YT5qxuivtmc1ikp5dz8fZptZI2Lmc8GtPvrNbK25myZaVZGWQ\"\n  }\n}"
+    },
+    {
+      "id": "V27",
+      "description": "withdrawal of an unknown artefact",
+      "base": "V20",
+      "expected": "ARTEFACT_NOT_FOUND",
+      "step": 7,
+      "raw": "{\n  \"docType\": \"CONSENT_WITHDRAWAL\",\n  \"withdrawalId\": \"11c0d9e8-7f6a-4b5c-8d3e-2a1b0c9f8e7d\",\n  \"targetArtefactId\": \"9b3d7f1a-4e2c-4a6b-8d0f-3c5e1a7b9d42\",\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"issuedAt\": \"2026-11-01T09:14:00Z\",\n  \"signature\": {\n    \"value\": \"FTyVRZ1DtWs6H0GRLqravtpgBuvC_0Ic_D39tiFoefNNKJvrnIkTRQo2DtJZ6PpIgilfbMA2wucwckO5hnqexCc3JrEqFYO0qtDNfhuInhl_z2XBLxzl7QKivlv2wc4PixVZAoV_K6eUa6LmAg9ruQ6Liq0t9erlIMVHp_BI1tyjam_eKQiGZX86PUaKROaC6EJIb5eiHyp9P1GdmFj0o4mplJsXq4ltI_7vZlCE3tfbubEtscOPD00KvXAx5ANzh3QIUg9lQ31xRtsHshhYiKruFO5VrHq5BapRBkgfTfzhTYtvAqR31dk1aHddOy1f9otAJ76hND07qQ8Fl8HEJA\"\n  }\n}"
+    },
+    {
+      "id": "V28",
+      "description": "artefact superseding an unknown artefact",
+      "base": "V22",
+      "expected": "ARTEFACT_NOT_FOUND",
+      "step": 8,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8c5d1f4b-2a6e-4b0d-9c3e-4f7a1b5d2e86\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365,\n  \"supersedes\": \"9b3d7f1a-4e2c-4a6b-8d0f-3c5e1a7b9d42\",\n  \"signature\": {\n    \"value\": \"Jiv4zUQg5DSIUtmTCFyOmNUZRWmiicH7mOT6ZNsHLqaEGDjGbp4U9IKabYEj6IPNDj_mO6wIQtqyGWaIo38WsHj5uL0rIf4-Kc-WBFmMsTcYsgcEK7R2cYaTZlVsj6_uDjXwgU8ADbXErUGcKwMH95No8hgSEZ6uA18G5lTaTdYumTouz5ABTwtVUOtEjVWjqzL_zMHlQG4d8HNOgCMKHXleq0yQm5qXXXHwpX9Yu65Cn_f1sW4LoVc9JSKVQkPzvx3kml-0UhNT-o_y9g4VWDi8wfPZd_vRmId0WM6iagaPkaCU7ZRfPccnosmUSsdqRDiWSEhbbuuv-Nr9wvCR9Q\"\n  }\n}"
+    },
+    {
+      "id": "V29",
+      "description": "V1 with no signature member",
+      "base": "V1",
+      "expected": "SCHEMA_INVALID",
+      "step": 3,
+      "raw": "{\n  \"docType\": \"CONSENT_ARTEFACT\",\n  \"artefactId\": \"8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37\",\n  \"version\": 1,\n  \"consentManager\": {\n    \"cmId\": \"0d4b6f2e-1c3a-4e5b-9a7d-2f8e6c1b3a90\",\n    \"handle\": \"priya@cm\"\n  },\n  \"principal\": {\n    \"handle\": \"priya@cm\"\n  },\n  \"fiduciary\": {\n    \"fiduciaryId\": \"2a77c3e1-8d4f-4b2a-9e6c-1f5d0b3a7c84\"\n  },\n  \"purposes\": [\n    {\n      \"code\": \"LOAN_ASSESSMENT\",\n      \"text\": \"Assess a loan application\"\n    }\n  ],\n  \"categories\": [\n    \"BANK_TRANSACTIONS\"\n  ],\n  \"consentStart\": \"2026-10-05T00:00:00Z\",\n  \"consentExpiry\": \"2027-10-05T00:00:00Z\",\n  \"dataLifeDays\": 365\n}"
+    }
+  ]
+}

@@ -33,7 +33,16 @@ from adce.db import config
 ANCHOR = datetime(2026, 10, 5, tzinfo=UTC)
 DEFAULT_SEED = 20261005
 DEFAULT_PRINCIPALS = 200
-PUBLIC_KEY_PATH = Path(__file__).resolve().parents[3] / "seed" / "keys" / "test_cm_public.pem"
+KEYS_DIR = Path(__file__).resolve().parents[3] / "seed" / "keys"
+# Simulated Consent Managers: (registration number, algorithm, public key file).
+CONSENT_MANAGERS = [
+    ("TEST-CM-0001", "RS256", "test_cm_public.pem"),
+    ("TEST-CM-0002", "ES256", "test_cm2_es256_public.pem"),
+]
+# Before every seeded consentStart, so seeded artefacts fall inside their
+# Consent Manager's key validity window once ingestion signs them (SIGNING.md
+# section 4). Checked by tests/unit/test_seed.py rather than chosen by eye.
+KEY_VALID_FROM = datetime(2023, 1, 1, tzinfo=UTC)
 
 PURPOSES = [
     ("LOAN_ASSESSMENT", "Assess a loan application", 365),
@@ -103,10 +112,10 @@ class Dataset:
 
 
 class _Builder:
-    def __init__(self, seed: int, public_key_pem: str):
+    def __init__(self, seed: int, public_keys: dict[str, str]):
         self.rng = random.Random(seed)
         self.ds = Dataset(seed=seed)
-        self.public_key_pem = public_key_pem
+        self.public_keys = public_keys
         self.lineage_of: dict[uuid.UUID, uuid.UUID] = {}
         self.next_id = {"customer": 1, "account": 1, "txn": 1, "loan_application": 1}
 
@@ -126,14 +135,23 @@ class _Builder:
         return start + timedelta(seconds=self.rng.randint(0, max(span, 0)))
 
     def reference_data(self) -> None:
-        self.cm_id = self.new_id()
-        self.ds.consent_manager.append({
-            "cm_id": self.cm_id,
-            "name": "Test Consent Manager",
-            "registration_no": "TEST-CM-0001",
-            "public_key_pem": self.public_key_pem,
-            "registered_at": ANCHOR - timedelta(days=1000),
-        })
+        cm_ids = []
+        for number, (registration_no, sig_alg, key_file) in enumerate(CONSENT_MANAGERS, start=1):
+            cm_id = self.new_id()
+            cm_ids.append(cm_id)
+            self.ds.consent_manager.append({
+                "cm_id": cm_id,
+                "name": f"Test Consent Manager {number}",
+                "registration_no": registration_no,
+                "public_key_pem": self.public_keys[key_file],
+                "registered_at": KEY_VALID_FROM,
+                "sig_alg": sig_alg,
+                "key_valid_from": KEY_VALID_FROM,
+                "key_valid_to": None,
+            })
+        # Seeded artefacts are all issued by the first; the second exercises
+        # algorithm selection and is the issuer for multi-CM fixtures (F7).
+        self.cm_id = cm_ids[0]
         self.fiduciary_id = self.new_id()
         self.ds.data_fiduciary.append({
             "fiduciary_id": self.fiduciary_id,
@@ -326,9 +344,10 @@ class _Builder:
 def build_dataset(
     seed: int = DEFAULT_SEED,
     principals: int = DEFAULT_PRINCIPALS,
-    public_key_pem: str | None = None,
+    public_keys: dict[str, str] | None = None,
 ) -> Dataset:
-    builder = _Builder(seed, public_key_pem or PUBLIC_KEY_PATH.read_text())
+    keys = public_keys or {f: (KEYS_DIR / f).read_text() for _, _, f in CONSENT_MANAGERS}
+    builder = _Builder(seed, keys)
     builder.reference_data()
     builder.fixtures()
     builder.population(principals)

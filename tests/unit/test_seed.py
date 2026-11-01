@@ -1,6 +1,12 @@
 from datetime import timedelta
 
-from adce.seed.generate import ANCHOR, FIXTURE_PAST_DATA_LIFE, build_dataset
+from adce.seed.generate import (
+    ANCHOR,
+    DEFAULT_PRINCIPALS,
+    DEFAULT_SEED,
+    FIXTURE_PAST_DATA_LIFE,
+    build_dataset,
+)
 
 
 def test_same_seed_gives_identical_data():
@@ -65,3 +71,20 @@ def test_governed_rows_carry_their_artefacts_lineage():
     lineage = {a["artefact_id"]: a["lineage_id"] for a in ds.consent_artefact}
     for rows in (ds.customer, ds.account, ds.txn, ds.loan_application):
         assert all(r["lineage_id"] == lineage[r["artefact_id"]] for r in rows)
+
+
+def test_every_artefact_starts_inside_its_consent_managers_key_window():
+    # SIGNING.md section 4: an artefact is verified with the key valid at its
+    # consentStart. A key window starting after any seeded consentStart would
+    # make that artefact SIGNATURE_INVALID once ingestion signs the seed.
+    ds = build_dataset(DEFAULT_SEED, DEFAULT_PRINCIPALS)
+    keys = {cm["cm_id"]: cm for cm in ds.consent_manager}
+    for a in ds.consent_artefact:
+        cm = keys[a["cm_id"]]
+        assert cm["key_valid_from"] <= a["consent_start"], a["artefact_id"]
+        assert cm["key_valid_to"] is None or a["consent_start"] < cm["key_valid_to"]
+
+
+def test_seed_registers_one_consent_manager_per_algorithm():
+    algorithms = sorted(cm["sig_alg"] for cm in build_dataset(7, 0).consent_manager)
+    assert algorithms == ["ES256", "RS256"]
