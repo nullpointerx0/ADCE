@@ -290,7 +290,7 @@ def test_no_governed_foreign_key_into_consent_cascades(owner_conn):
 FROZEN_COLUMNS = ("artefact_id", "lineage_id", "collected_at")
 
 
-def test_12_adce_app_cannot_update_row_tags_or_collected_at(owner_conn):
+def test_12_adce_app_cannot_update_row_tags_or_write_collected_at(owner_conn):
     # DECISIONS.md D1, amended 2026-11-01. Moving the tags rewrites evidence;
     # moving collected_at forward revives rows past their data life.
     tables = [f"app.{t}" for t in GOVERNED_TABLES]
@@ -306,6 +306,15 @@ def test_12_adce_app_cannot_update_row_tags_or_collected_at(owner_conn):
         # non-vacuity: the rest of the row is still maintainable
         assert owner_conn.execute(
             "SELECT has_any_column_privilege('adce_app', %s, 'UPDATE')", (table,)
+        ).fetchone()[0], table
+        # Nor may it supply collected_at on INSERT (migration 018): the default
+        # always applies. has_column_privilege reports table-level grants too,
+        # so a later blanket GRANT INSERT fails this as well.
+        assert not owner_conn.execute(
+            "SELECT has_column_privilege('adce_app', %s, 'collected_at', 'INSERT')", (table,)
+        ).fetchone()[0], f"adce_app can INSERT {table}.collected_at"
+        assert owner_conn.execute(
+            "SELECT has_any_column_privilege('adce_app', %s, 'INSERT')", (table,)
         ).fetchone()[0], table
 
 

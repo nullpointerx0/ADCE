@@ -46,6 +46,11 @@ The documents never said where an inserting application gets the `artefact_id` i
 1. **Create predicate.** `INSERT` is held to `authorises_create`, which is the read predicate and also `r.artefact_id` = the lineage's ACTIVE artefact. Insert only: older rows legitimately name superseded artefacts. M6 therefore proves two faithfulness properties, read and create (POLICY_COMPILER section 1), with mutations M16 and M17 distinguishing them.
 2. **Frozen columns.** `adce_app` holds column-level `UPDATE` on every governed column except `artefact_id`, `lineage_id` and `collected_at` (migration 009, invariant check 12). Moving `collected_at` forward would revive rows past their data life with the `WITH CHECK` passing, which defeats FR4.4.
 
+**Amended 2026-11-01**, after migration 015 bounded `collected_at`. The bound left the value the application's choice on `INSERT`: a row inserted with a `collected_at` in the future stays inside its data life for as long as the application likes. `adce_app` now holds column-level `INSERT` on every governed column except `collected_at` (migration 018, invariant check 12), so the column default always applies and `collected_at` is the time of the inserting transaction. Revoking the column was chosen over a trigger comparing it with `clock_timestamp()`, which would bound the value and still let the application choose it. Two consequences, both binding:
+
+1. The seed writes aged data as the bootstrap superuser, as it always has, so the data-life fixtures and E3 are unaffected.
+2. **A production loader importing historical data needs a role of its own,** holding `INSERT` on `collected_at` with a bounded check on the value (no later than the time of loading, and inside the range migration 015 enforces). None exists. `adce_app` must not become that role: granting it the column back reopens the surface this amendment closes.
+
 ---
 
 ## D2. Category model (blocks M6)

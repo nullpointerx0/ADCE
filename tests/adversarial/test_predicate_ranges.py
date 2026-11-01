@@ -11,6 +11,12 @@ assumptions, in test_policy_source.py.
 
 Each attack runs as adce_app inside a superuser transaction that is rolled
 back, so it needs no committed fixtures and leaves nothing behind.
+
+Since migration 018 adce_app cannot supply collected_at at all; the column
+default always applies. The range constraint still guards every role that can
+write the column (the seed, and any future loader), so the reproductions
+grant the column back to adce_app inside their rolled-back transaction, as a
+stand-in for such a role.
 """
 
 import pytest
@@ -38,6 +44,8 @@ def _lineage(conn):
 
 
 def _insert_as_app(conn, lineage, collected_at):
+    # As a role that may write collected_at; adce_app as deployed may not.
+    conn.execute("GRANT INSERT (collected_at) ON app.txn TO adce_app")
     conn.execute("SET LOCAL ROLE adce_app")
     declare_purpose(conn, "LOAN_ASSESSMENT")
     conn.execute(INSERT_TXN, (lineage["account_id"], lineage["artefact_id"],
@@ -45,8 +53,47 @@ def _insert_as_app(conn, lineage, collected_at):
     conn.execute("RESET ROLE")
 
 
+@pytest.mark.parametrize("collected_at", ["infinity", NEAR_MAXIMUM, "2036-01-01 00:00:00+00",
+                                          "2020-01-01 00:00:00+00"])
+def test_app_cannot_supply_collected_at_at_all(super_conn, collected_at):
+    # Migration 018. A future value inside the range would keep a row inside
+    # its data life for as long as the application liked. INSERT ... SELECT
+    # ... WHERE false reaches no row, so no policy is evaluated: a 42501 here
+    # can only be the missing column privilege, whatever the value.
+    with super_conn.transaction(force_rollback=True):
+        lineage = _lineage(super_conn)
+        super_conn.execute("SET LOCAL ROLE adce_app")
+        declare_purpose(super_conn, "LOAN_ASSESSMENT")
+        with pytest.raises(errors.InsufficientPrivilege), super_conn.transaction():
+            super_conn.execute(
+                "INSERT INTO app.txn (account_id, amount, txn_time, merchant_category,"
+                " artefact_id, lineage_id, collected_at)"
+                " SELECT %s, 10.00, now(), 'FUEL', %s, %s, %s WHERE false",
+                (lineage["account_id"], lineage["artefact_id"], lineage["lineage_id"],
+                 collected_at))
+
+
+def test_app_rows_take_collected_at_from_the_default(super_conn):
+    # Non-vacuity: adce_app can still insert, and the row's collected_at is
+    # the inserting transaction's time.
+    with super_conn.transaction(force_rollback=True):
+        lineage = _lineage(super_conn)
+        super_conn.execute("SET LOCAL ROLE adce_app")
+        declare_purpose(super_conn, "LOAN_ASSESSMENT")
+        txn_id = super_conn.execute(
+            "INSERT INTO app.txn (account_id, amount, txn_time, merchant_category,"
+            " artefact_id, lineage_id) VALUES (%s, 10.00, now(), 'FUEL', %s, %s)"
+            " RETURNING txn_id",
+            (lineage["account_id"], lineage["artefact_id"], lineage["lineage_id"]),
+        ).fetchone()[0]
+        super_conn.execute("RESET ROLE")
+        assert super_conn.execute(
+            "SELECT collected_at = now() FROM app.txn WHERE txn_id = %s", (txn_id,)
+        ).fetchone()[0]
+
+
 @pytest.mark.parametrize("collected_at", ["infinity", NEAR_MAXIMUM])
-def test_app_cannot_insert_a_collected_at_outside_the_range(super_conn, collected_at):
+def test_a_role_that_may_write_collected_at_is_still_held_to_the_range(super_conn, collected_at):
     # Both pass the policy's WITH CHECK; only the constraint refuses them.
     with super_conn.transaction(force_rollback=True):
         lineage = _lineage(super_conn)

@@ -20,7 +20,7 @@ Demonstrate the check works the way checks 1, 3 and 6 were demonstrated: inside 
 
 **New check 13 (A5b, 2026-11-01).** No runtime role (`adce_app`, `adce_lifecycle`) holds `CREATE` on any schema, or `CREATE` or `TEMPORARY` on the database, and no function anywhere has `SET app.purpose` in its definition. A function with that clause would change the purpose for the duration of a call without `set_config`, reopening A5b. Shown not to be vacuous by granting `CREATE` on a schema, or `TEMPORARY` on the database, in a rolled-back transaction.
 
-**New check 12 (D1, amended 2026-11-01).** `adce_app` holds no `UPDATE` privilege on `artefact_id`, `lineage_id` or `collected_at` of any governed table, and no table-level `UPDATE` that would cover them.
+**New check 12 (D1, amended 2026-11-01).** `adce_app` holds no `UPDATE` privilege on `artefact_id`, `lineage_id` or `collected_at` of any governed table, and no table-level `UPDATE` that would cover them. Nor any `INSERT` privilege on `collected_at`, table-level grants included (migration 018).
 
 ## 2. New cases on existing groups
 

@@ -344,11 +344,15 @@ REVOKE ALL ON ALL TABLES IN SCHEMA consent, app FROM PUBLIC;
 
 GRANT USAGE ON SCHEMA consent, app TO adce_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA consent TO adce_app;
-GRANT SELECT, INSERT, DELETE ON app.customer, app.account, app.txn,
+GRANT SELECT, DELETE ON app.customer, app.account, app.txn,
       app.loan_application TO adce_app;
 -- UPDATE is per column (migration 009): every governed column except
 -- artefact_id, lineage_id and collected_at, which adce_app can never change
 GRANT UPDATE (txn_id, account_id, amount, txn_time, merchant_category) ON app.txn TO adce_app;
+-- INSERT is per column (migration 018): every governed column except
+-- collected_at, which always takes its default. Likewise per table.
+GRANT INSERT (txn_id, account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+  ON app.txn TO adce_app;
 GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never update or delete
 
 -- adce_lifecycle (migration 010): targets and deletes, cannot read row contents

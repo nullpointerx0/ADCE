@@ -37,7 +37,7 @@ A new row `r` may be **created** under `a`, `p` and `t` when conditions 1 to 6 h
 
 With conditions 1 and 2, `a` is the lineage's single ACTIVE artefact, so condition 7 says a new row's evidence tag names the artefact that authorises collecting it. Condition 7 applies to `INSERT` only. Rows collected before a supersession legitimately name the artefact that has since been superseded, and applying condition 7 to `UPDATE` would block maintenance of every such row (mutation M17).
 
-In `semantics.py` these are two named predicates, `authorises_read` (conditions 1 to 6) and `authorises_create` (1 to 7), not one predicate with a flag. `artefact_id`, `lineage_id` and `collected_at` are not updatable by `adce_app` at all (column privileges, invariant check 12), so an `UPDATE` cannot change the row's inputs to the read predicate.
+In `semantics.py` these are two named predicates, `authorises_read` (conditions 1 to 6) and `authorises_create` (1 to 7), not one predicate with a flag. `artefact_id`, `lineage_id` and `collected_at` are not updatable by `adce_app` at all (column privileges, invariant check 12), so an `UPDATE` cannot change the row's inputs to the read predicate. Nor can `adce_app` supply `collected_at` on `INSERT` (migration 018): the default always applies.
 
 Since at most one artefact per lineage is ACTIVE, condition 2 makes the existential over `a` a lookup of that lineage's single ACTIVE artefact. Superseding an artefact therefore changes which purposes cover a lineage's rows without re-tagging any row.
 
