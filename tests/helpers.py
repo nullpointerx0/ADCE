@@ -1,19 +1,44 @@
 """Helpers shared by adversarial and integration tests."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import psycopg
+
+from adce.db.session import set_local_purpose
+
+
+def declare_purpose(conn: psycopg.Connection, value: str) -> None:
+    """SET LOCAL the purpose without the session helper's validation, so
+    attacks can send values the helper would refuse. Same quoting as the helper."""
+    set_local_purpose(conn, value)
+
+
+@contextmanager
+def as_app_with_set_config(super_conn: psycopg.Connection) -> Iterator[psycopg.Connection]:
+    """Act as adce_app with set_config granted back, in a transaction that is
+    rolled back. adce_app cannot call set_config (TESTING.md A5b); this exists to
+    test what the policies would do if it could, so a WITH CHECK or an
+    evaluation-order property stays tested and does not depend only on the
+    function being unavailable."""
+    with super_conn.transaction(force_rollback=True):
+        super_conn.execute(
+            "GRANT EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) TO adce_app"
+        )
+        super_conn.execute("SET LOCAL ROLE adce_app")
+        yield super_conn
 
 
 def visible_txn_rows(conn: psycopg.Connection, purpose: str | None, artefact_id=None) -> int:
     """Count app.txn rows visible in one transaction under ``purpose``.
 
-    ``purpose=None`` declares nothing. Uses set_config directly rather than
-    the session helper so attacks can send values the helper would refuse.
+    ``purpose=None`` declares nothing. Uses ``declare_purpose`` rather than the
+    session helper so attacks can send values the helper would refuse.
     """
     with conn.transaction():
         if purpose is not None:
-            conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+            declare_purpose(conn, purpose)
         if artefact_id is None:
             return conn.execute("SELECT count(*) FROM app.txn").fetchone()[0]
         return conn.execute(
@@ -24,7 +49,7 @@ def visible_txn_rows(conn: psycopg.Connection, purpose: str | None, artefact_id=
 def visible_lineage_rows(conn: psycopg.Connection, purpose: str, lineage_id) -> int:
     """Count app.txn rows of one lineage visible in one transaction under ``purpose``."""
     with conn.transaction():
-        conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+        declare_purpose(conn, purpose)
         return conn.execute(
             "SELECT count(*) FROM app.txn WHERE lineage_id = %s", (lineage_id,)
         ).fetchone()[0]

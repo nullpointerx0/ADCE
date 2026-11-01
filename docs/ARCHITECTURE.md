@@ -101,6 +101,8 @@ Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than 
 
 **Purpose carried as a session setting, not a query parameter.** A parameter can be forged by editing SQL. A `SET LOCAL` on the connection is set by infrastructure the query author does not control, and is cleared at transaction end.
 
+**The purpose changes only between statements.** `SET LOCAL` is itself a statement, so it cannot run inside a query. The function that could, `set_config`, is not executable by any runtime role: the container bootstrap revokes it from PUBLIC and grants it back to `adce_owner` alone, because pg_dump calls it. Without that, `set_config` in a WHERE clause could switch the purpose row by row and one statement would read or write under two purposes (TESTING.md A5b). `SET` takes no bind parameters, so the session helper writes the code into the statement, after checking it against `^[A-Z_]{1,64}$` and quoting it with `psycopg.sql.Literal`; the quoting is tested as an injection surface. The code is not checked against `consent.purpose`, since an unknown purpose must be declarable and then return nothing (PRD FR3.4).
+
 **Tag on the row, not in a side table.** Governed tables carry `artefact_id` directly. A side table would add a join inside a predicate evaluated per row. This is a deliberate departure from strict normalisation and is documented as such.
 
 **Forced RLS and a non-owner application role.** PostgreSQL exempts a table owner from its own policies unless forced. Migrations run as `adce_owner`; the application connects as `adce_app`, which owns nothing.

@@ -313,3 +313,48 @@ def test_lifecycle_can_use_pg_cron(owner_conn):
     assert owner_conn.execute(
         "SELECT has_schema_privilege('adce_lifecycle', 'cron', 'USAGE')"
     ).fetchone()[0]
+
+
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+def test_13_runtime_roles_cannot_create_functions(owner_conn, role):
+    # A function whose definition SETs app.purpose would change the purpose
+    # for the call without set_config, reopening A5b. So no runtime role may
+    # create anything: no CREATE on any schema (pg_temp included, via TEMP),
+    # and no CREATE on the database, which would let it make a schema.
+    schemas = owner_conn.execute(
+        "SELECT nspname FROM pg_namespace"
+        " WHERE has_schema_privilege(%s, oid, 'CREATE')",
+        (role,),
+    ).fetchall()
+    assert schemas == [], f"{role} can create objects in {schemas}"
+    for privilege in ("CREATE", "TEMPORARY"):
+        assert not owner_conn.execute(
+            "SELECT has_database_privilege(%s, current_database(), %s)", (role, privilege)
+        ).fetchone()[0], f"{role} holds {privilege} on the database"
+
+
+def test_13_no_function_sets_the_purpose(owner_conn):
+    # An existing function with SET app.purpose in its definition would be the
+    # same toggle, callable without creating anything.
+    functions = owner_conn.execute(
+        "SELECT oid::regprocedure::text FROM pg_proc"
+        " WHERE EXISTS (SELECT 1 FROM unnest(proconfig) c WHERE c LIKE 'app.purpose=%%')"
+    ).fetchall()
+    assert functions == []
+
+
+@pytest.mark.parametrize(
+    "grant",
+    [
+        "GRANT CREATE ON SCHEMA app TO adce_app",
+        "GRANT TEMPORARY ON DATABASE adce TO adce_app",
+        "GRANT CREATE ON SCHEMA public TO adce_lifecycle",
+    ],
+)
+def test_13_detects_a_grant_that_would_allow_creating_a_function(owner_conn, grant):
+    # Demonstration that check 13 is not vacuous.
+    role = grant.rsplit(" ", 1)[-1]
+    with owner_conn.transaction(force_rollback=True):
+        owner_conn.execute(grant)
+        with pytest.raises(AssertionError):
+            test_13_runtime_roles_cannot_create_functions(owner_conn, role)

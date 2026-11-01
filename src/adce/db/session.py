@@ -7,20 +7,30 @@ This is a convenience, not the security boundary. A client that bypasses it
 and never declares a purpose still gets zero rows, because the policies
 compare against ``adce.compiler.semantics.DECLARED_PURPOSE``.
 
-The purpose is set with ``set_config('app.purpose', value, true)``. The third
-argument makes it transaction-local, exactly as ``SET LOCAL`` does, so it is
-cleared at commit or rollback and cannot leak into the next request on a
-pooled connection (CLAUDE.md invariant 4). ``SET LOCAL`` itself cannot be
-used because it does not accept bind parameters, and interpolating the
-purpose into SQL text would be an injection path (TESTING.md A6).
+The purpose is set with ``SET LOCAL app.purpose = '<code>'`` (CLAUDE.md
+invariant 4): cleared at commit or rollback, so it cannot leak into the next
+request on a pooled connection. It is a statement, so it cannot run inside
+another statement, which is what keeps one statement to one purpose
+(TESTING.md A5b); runtime roles cannot call set_config at all.
+
+``SET`` takes no bind parameters, so the value is written into the statement.
+Two independent guards make that safe: the code must match ``PURPOSE_PATTERN``
+before it is used, and it is quoted with ``psycopg.sql.Literal``, the same
+quoting the migration runner uses for passwords. Neither guard checks the code
+against ``consent.purpose``: an unknown purpose must be declarable and then
+return nothing (PRD FR3.4).
 """
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 import psycopg
+from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg_pool import ConnectionPool
+
+PURPOSE_PATTERN = re.compile(r"[A-Z_]{1,64}")
 
 
 class PurposeRequired(ValueError):
@@ -28,9 +38,21 @@ class PurposeRequired(ValueError):
 
 
 def require_purpose(purpose: object) -> str:
-    if not isinstance(purpose, str) or not purpose.strip():
-        raise PurposeRequired(f"a non-empty purpose code is required, got {purpose!r}")
+    if not isinstance(purpose, str) or not PURPOSE_PATTERN.fullmatch(purpose):
+        raise PurposeRequired(
+            f"a purpose code of 1 to 64 characters A-Z or _ is required, got {purpose!r}"
+        )
     return purpose
+
+
+def set_local_purpose(conn: psycopg.Connection, value: str) -> None:
+    """Declare ``value`` as the purpose for the rest of the current transaction.
+
+    Quotes ``value`` but does not validate it; callers go through
+    ``require_purpose`` first. Kept separate so the quoting can be tested as an
+    injection surface on its own.
+    """
+    conn.execute(sql.SQL("SET LOCAL app.purpose = {}").format(sql.Literal(value)))
 
 
 @contextmanager
@@ -42,7 +64,7 @@ def purpose_transaction(conn: psycopg.Connection, purpose: str) -> Iterator[psyc
         # savepoint and the purpose would outlive this block.
         raise RuntimeError("purpose_transaction needs an idle, non-autocommit connection")
     with conn.transaction():
-        conn.execute("SELECT set_config('app.purpose', %s, true)", (code,))
+        set_local_purpose(conn, code)
         yield conn
 
 

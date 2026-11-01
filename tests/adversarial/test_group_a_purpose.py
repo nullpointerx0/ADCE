@@ -8,7 +8,7 @@ import pytest
 from psycopg import errors
 
 from adce.seed.generate import FIXTURE_ACTIVE
-from tests.helpers import visible_txn_rows
+from tests.helpers import as_app_with_set_config, declare_purpose, visible_txn_rows
 
 GOVERNED = ["app.customer", "app.account", "app.txn", "app.loan_application"]
 
@@ -16,7 +16,7 @@ GOVERNED = ["app.customer", "app.account", "app.txn", "app.loan_application"]
 def _visible(conn, table: str, purpose: str | None) -> int:
     with conn.transaction():
         if purpose is not None:
-            conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+            declare_purpose(conn, purpose)
         return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
 
@@ -66,20 +66,17 @@ def test_a1_purpose_set_in_one_transaction_is_gone_in_the_next(app_conn, seeded)
 
 
 # A5b. No single statement may return or write rows under two different
-# purposes. The purpose is a session setting, so any function that changes it
-# can run inside a statement: set_config in a WHERE clause that reads no
-# column of the row is evaluated before each row's policy check, so it can
-# alternate the purpose row by row. Each row is still checked against the
-# purpose in force when it is checked, so nothing no purpose covers comes
-# back, but one statement then reads or writes under two purposes.
+# purposes. Recorded as a leak on 2026-11-01: set_config in a WHERE clause that
+# reads no column of the row is evaluated before each row's policy check, so it
+# could alternate the purpose row by row, and one SELECT, UPDATE or DELETE
+# reached a LOAN-only and a CROSS-only lineage together. Fixed by revoking
+# set_config from every runtime role (migration 011, container bootstrap) and
+# declaring purposes with SET LOCAL, a statement that cannot run inside another.
+# The second route, a function whose definition SETs app.purpose, is closed by
+# invariant check 13: no runtime role can create a function.
 TOGGLE = """set_config('app.purpose',
               CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
                    ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL"""
-
-LEAK_A5B = (
-    "LEAK A5b: set_config in a WHERE clause alternates the purpose per row, so one statement "
-    "reads or writes rows under two purposes. Open, awaiting a decision on the fix."
-)
 
 
 @pytest.fixture
@@ -97,37 +94,84 @@ def two_lineages(super_conn, seeded):
 
 
 @pytest.mark.attack("A5b")
-@pytest.mark.xfail(strict=True, reason=LEAK_A5B)
 @pytest.mark.parametrize(
     "statement",
     [
         f"SELECT lineage_id FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE}",
         (f"UPDATE app.txn SET amount = amount WHERE lineage_id IN (%s, %s) AND {TOGGLE}"
-        " RETURNING lineage_id"),
+         " RETURNING lineage_id"),
         f"DELETE FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE} RETURNING lineage_id",
     ],
     ids=["select", "update", "delete"],
 )
 def test_a5b_one_statement_cannot_reach_rows_under_two_purposes(app_conn, two_lineages, statement):
     loan, cross = two_lineages
+    reached: set = set()
     with app_conn.transaction(force_rollback=True):
-        app_conn.execute("SELECT set_config('app.purpose', 'LOAN_ASSESSMENT', true)")
-        reached = {r[0] for r in app_conn.execute(
-            statement, (loan["lineage_id"], cross["lineage_id"])).fetchall()}
+        declare_purpose(app_conn, "LOAN_ASSESSMENT")
+        try:
+            with app_conn.transaction():
+                reached = {r[0] for r in app_conn.execute(
+                    statement, (loan["lineage_id"], cross["lineage_id"])).fetchall()}
+        except errors.InsufficientPrivilege:
+            pass  # set_config refused: the toggle cannot run
     assert not (loan["lineage_id"] in reached and cross["lineage_id"] in reached), (
         "one statement reached a LOAN-only lineage and a CROSS-only lineage"
     )
 
 
 @pytest.mark.attack("A5b")
-def test_a5b_switch_inside_set_expression_fails_closed(app_conn, two_lineages):
-    # The same switch after the row has passed USING is caught by WITH CHECK
-    # (also D11b in test_write_path.py).
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+def test_a5b_runtime_roles_cannot_change_a_setting_inside_a_statement(owner_conn, role):
+    assert not owner_conn.execute(
+        "SELECT has_function_privilege(%s, 'pg_catalog.set_config(text, text, boolean)', 'EXECUTE')",
+        (role,),
+    ).fetchone()[0]
+
+
+@pytest.mark.attack("A5b")
+@pytest.mark.parametrize(
+    "definition",
+    [
+        ("CREATE FUNCTION public.toggle() RETURNS boolean LANGUAGE sql"
+        " SET app.purpose = 'CROSS_SELL' AS 'SELECT true'"),
+        ("CREATE FUNCTION pg_temp.toggle() RETURNS boolean LANGUAGE sql"
+        " SET app.purpose = 'CROSS_SELL' AS 'SELECT true'"),
+        ("CREATE FUNCTION app.toggle() RETURNS boolean LANGUAGE sql"
+        " SET app.purpose = 'CROSS_SELL' AS 'SELECT true'"),
+    ],
+    ids=["public", "pg_temp", "app"],
+)
+def test_a5b_second_route_function_with_set_clause_cannot_be_created(app_conn, definition):
+    # A function whose definition SETs app.purpose changes it for the call
+    # without set_config. adce_app cannot create one anywhere (check 13).
+    with pytest.raises(errors.InsufficientPrivilege), app_conn.transaction():
+        app_conn.execute(definition)
+
+
+@pytest.mark.attack("A5b")
+def test_a5b_toggle_with_set_config_granted_would_still_check_each_row(super_conn, two_lineages):
+    # What the fix closes, shown directly: with set_config granted back, the
+    # toggle reaches both lineages in one statement. Kept so that the reason
+    # for the revoke stays demonstrated rather than remembered.
+    loan, cross = two_lineages
+    with as_app_with_set_config(super_conn) as conn:
+        declare_purpose(conn, "LOAN_ASSESSMENT")
+        reached = {r[0] for r in conn.execute(
+            f"SELECT lineage_id FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE}",
+            (loan["lineage_id"], cross["lineage_id"])).fetchall()}
+    assert reached == {loan["lineage_id"], cross["lineage_id"]}
+
+
+@pytest.mark.attack("A5b")
+def test_a5b_switch_inside_set_expression_fails_closed(super_conn, two_lineages):
+    # The switch after the row has passed USING is caught by WITH CHECK even
+    # with set_config granted back (also D11b in test_write_path.py).
     loan, _ = two_lineages
-    with app_conn.transaction(force_rollback=True):
-        app_conn.execute("SELECT set_config('app.purpose', 'LOAN_ASSESSMENT', true)")
-        with pytest.raises(errors.InsufficientPrivilege), app_conn.transaction():
-            app_conn.execute(
+    with as_app_with_set_config(super_conn) as conn:
+        declare_purpose(conn, "LOAN_ASSESSMENT")
+        with pytest.raises(errors.InsufficientPrivilege), conn.transaction():
+            conn.execute(
                 "UPDATE app.txn SET amount = amount + CASE WHEN set_config('app.purpose',"
                 " 'CROSS_SELL', true) IS NULL THEN 1 ELSE 0 END WHERE lineage_id = %s",
                 (loan["lineage_id"],),

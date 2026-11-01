@@ -11,7 +11,13 @@ import pytest
 from psycopg import errors
 
 from adce.seed.generate import FIXTURE_WITHDRAWN
-from tests.helpers import drop_principal, make_lineage, supersede
+from tests.helpers import (
+    as_app_with_set_config,
+    declare_purpose,
+    drop_principal,
+    make_lineage,
+    supersede,
+)
 
 INSERT_TXN = """
     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
@@ -39,7 +45,7 @@ def lineages(super_conn, seeded):
 def app_tx(conn, purpose):
     with conn.transaction(force_rollback=True):
         if purpose is not None:
-            conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+            declare_purpose(conn, purpose)
         yield conn
 
 
@@ -128,22 +134,33 @@ SWITCH_PURPOSE_IN_SET = """
 
 
 @pytest.mark.attack("D11b")
-def test_d11b_update_with_check_refuses_a_row_invisible_at_check_time(app_conn, lineages):
-    # With the tags and collected_at frozen, no updatable column appears in
-    # the predicate, and USING and WITH CHECK read consent state from the same
-    # snapshot. The one input that can differ between them is the declared
-    # purpose: here the row passes USING under LOAN_ASSESSMENT, the SET
-    # expression switches the purpose, and WITH CHECK must refuse the new row,
-    # which CROSS_SELL cannot read.
+def test_d11b_update_with_check_refuses_a_row_invisible_at_check_time(super_conn, lineages):
+    # With the tags and collected_at frozen, no updatable column appears in the
+    # predicate, and USING and WITH CHECK read consent state from one snapshot.
+    # The one input that could differ between them is the declared purpose,
+    # switched inside the SET expression. adce_app cannot do that as deployed
+    # (next test), so this runs with set_config granted back, in a rolled-back
+    # transaction, to show WITH CHECK still refuses the new row.
     loan, _ = lineages
-    with app_tx(app_conn, "LOAN_ASSESSMENT"):
-        _refused(app_conn, SWITCH_PURPOSE_IN_SET.format(extra=""), (loan["lineage_id"],))
-    # Structural check that the refusal above was the policy, not a privilege:
-    # the same statement reaching no row succeeds.
-    with app_tx(app_conn, "LOAN_ASSESSMENT"):
-        assert app_conn.execute(
+    with as_app_with_set_config(super_conn) as conn:
+        declare_purpose(conn, "LOAN_ASSESSMENT")
+        _refused(conn, SWITCH_PURPOSE_IN_SET.format(extra=""), (loan["lineage_id"],))
+        # Structural check that the refusal was the policy, not a privilege:
+        # the same statement reaching no row succeeds.
+        assert conn.execute(
             SWITCH_PURPOSE_IN_SET.format(extra="AND false"), (loan["lineage_id"],)
         ).rowcount == 0
+
+
+@pytest.mark.attack("D11b")
+def test_d11b_update_with_check_is_unreachable_for_adce_app_as_deployed(app_conn, lineages):
+    # Stated rather than assumed: with the tags and collected_at frozen and
+    # set_config revoked, adce_app has no way to make a row it may update
+    # invisible between USING and WITH CHECK. The only route is refused by
+    # privilege before any row is reached.
+    loan, _ = lineages
+    with app_tx(app_conn, "LOAN_ASSESSMENT"):
+        _refused(app_conn, SWITCH_PURPOSE_IN_SET.format(extra="AND false"), (loan["lineage_id"],))
 
 
 @pytest.mark.parametrize(

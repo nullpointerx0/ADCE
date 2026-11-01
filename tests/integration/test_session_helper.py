@@ -51,3 +51,43 @@ def test_refuses_autocommit_connection():
         purpose_transaction(conn, "LOAN_ASSESSMENT"),
     ):
         pass
+
+
+# The purpose is written into a SET LOCAL statement because SET takes no bind
+# parameters, so the quoting is an injection surface and is tested as one, with
+# the helper's character-class check bypassed. psycopg sends a statement with
+# no parameters over the simple query protocol, which runs several statements
+# if it is given several: a quoting failure would execute the payload's second
+# statement, and that statement would set the purpose to LOAN_ASSESSMENT.
+INJECTIONS = [
+    "X'; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; --",
+    "X';\nSET LOCAL app.purpose = 'LOAN_ASSESSMENT';\n--",
+    "X' -- \n; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'",
+    "X\\'; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; --",
+    "X''; SET LOCAL app.purpose = 'LOAN_ASSESSMENT'; /*",
+]
+
+
+@pytest.mark.parametrize("payload", INJECTIONS)
+def test_set_local_quoting_runs_no_second_statement(app_conn, seeded, payload):
+    from adce.db.session import set_local_purpose
+
+    with app_conn.transaction():
+        set_local_purpose(app_conn, payload)
+        setting = app_conn.execute("SELECT current_setting('app.purpose', true)").fetchone()[0]
+        visible = app_conn.execute("SELECT count(*) FROM app.txn").fetchone()[0]
+    # The whole payload became the purpose, literally; LOAN_ASSESSMENT was never set.
+    assert setting == payload
+    assert visible == 0
+    with app_conn.transaction():
+        after = app_conn.execute("SELECT current_setting('app.purpose', true)").fetchone()[0]
+    assert after in (None, "")
+
+
+def test_unknown_well_formed_purpose_is_declared_and_returns_nothing(seeded):
+    # PRD FR3.4, through the helper: declarable, and zero rows.
+    with purpose_session(config.app_dsn(), "NOT_A_REAL_PURPOSE") as conn:
+        assert conn.execute("SELECT current_setting('app.purpose')").fetchone()[0] == (
+            "NOT_A_REAL_PURPOSE"
+        )
+        assert conn.execute("SELECT count(*) FROM app.txn").fetchone()[0] == 0

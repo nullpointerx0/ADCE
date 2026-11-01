@@ -15,7 +15,7 @@ from adce.seed.generate import (
     FIXTURE_WITHDRAWN,
 )
 from tests.adversarial.test_invariants import LIFECYCLE_READABLE
-from tests.helpers import drop_principal, make_lineage
+from tests.helpers import declare_purpose, drop_principal, make_lineage
 
 KEYS = {"customer": "customer_id", "account": "account_id", "txn": "txn_id",
         "loan_application": "application_id"}
@@ -31,7 +31,7 @@ def _ids(conn, table, purpose=None, lineage=None):
     key = KEYS[table]
     with conn.transaction():
         if purpose is not None:
-            conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+            declare_purpose(conn, purpose)
         where = "" if lineage is None else " WHERE lineage_id = %s"
         rows = conn.execute(f"SELECT {key} FROM app.{table}{where}",
                             () if lineage is None else (lineage,)).fetchall()

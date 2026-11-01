@@ -4,12 +4,14 @@ import psycopg
 import pytest
 from psycopg import errors
 
+from tests.helpers import declare_purpose
+
 GOVERNED = ["app.customer", "app.account", "app.txn", "app.loan_application"]
 
 
 def _count(conn, table: str, purpose: str = "LOAN_ASSESSMENT") -> int:
     with conn.transaction():
-        conn.execute("SELECT set_config('app.purpose', %s, true)", (purpose,))
+        declare_purpose(conn, purpose)
         return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
 

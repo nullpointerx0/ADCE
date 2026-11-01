@@ -59,6 +59,8 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 
 `make migrate` sets the passwords of `adce_app` and `adce_lifecycle` from `APP_PASSWORD` and `LIFECYCLE_PASSWORD` (see `.env.example`).
 
+**`set_config` is revoked from runtime roles.** The bootstrap revokes EXECUTE on `pg_catalog.set_config` from PUBLIC and grants it to `adce_owner` only, so a purpose can change only between statements (TESTING.md A5b). A data volume created before that makes migration 011 stop with `set_config is executable by a runtime role`; run `make reset`. Applications declare purposes with `SET LOCAL app.purpose = '<CODE>'`, which `adce.db.session` does for you.
+
 **pg_cron requirement.** The lifecycle jobs (M4) run under pg_cron as `adce_lifecycle`, which needs `USAGE` on schema `cron`. That schema belongs to the bootstrap superuser, so the bootstrap grants it to `adce_owner` `WITH GRANT OPTION` and migration 010 passes it on. A data volume created before that bootstrap change makes migration 010 stop with `adce_owner cannot grant USAGE on schema cron`; run `make reset`, then `make up`, `make migrate` and `make seed`.
 
 ## The claim this project makes

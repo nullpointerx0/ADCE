@@ -18,6 +18,8 @@ Demonstrate the check works the way checks 1, 3 and 6 were demonstrated: inside 
 
 **New check 11 (D6).** No module under `src/adce/` imports anything under `bench/`.
 
+**New check 13 (A5b, 2026-11-01).** No runtime role (`adce_app`, `adce_lifecycle`) holds `CREATE` on any schema, or `CREATE` or `TEMPORARY` on the database, and no function anywhere has `SET app.purpose` in its definition. A function with that clause would change the purpose for the duration of a call without `set_config`, reopening A5b. Shown not to be vacuous by granting `CREATE` on a schema, or `TEMPORARY` on the database, in a rolled-back transaction.
+
 **New check 12 (D1, amended 2026-11-01).** `adce_app` holds no `UPDATE` privilege on `artefact_id`, `lineage_id` or `collected_at` of any governed table, and no table-level `UPDATE` that would cover them.
 
 ## 2. New cases on existing groups
@@ -28,7 +30,7 @@ Demonstrate the check works the way checks 1, 3 and 6 were demonstrated: inside 
 | D9 | Lifecycle | `adce_lifecycle` deletes rows of an ACTIVE in-window artefact | Zero rows affected |
 | D10 | Lifecycle | `adce_lifecycle` attempts `INSERT` into a governed table | Permission denied |
 | D11a | Lifecycle | `adce_app` attempts `UPDATE` of `artefact_id`, `lineage_id` or `collected_at` | Permission denied, SQLSTATE 42501, raised with `WHERE false` so no policy is evaluated |
-| D11b | Lifecycle | A row passes `UPDATE`'s `USING`, then the session purpose is switched inside the `SET` expression so the new row is invisible at `WITH CHECK` | Rejected by `WITH CHECK`, SQLSTATE 42501; the same statement reaching no row succeeds. With the tags and `collected_at` frozen this is the only way `UPDATE`'s `WITH CHECK` can fire, since `USING` and `WITH CHECK` read consent state from one snapshot |
+| D11b | Lifecycle | A row passes `UPDATE`'s `USING`, then the session purpose is switched inside the `SET` expression so the new row is invisible at `WITH CHECK` | Rejected by `WITH CHECK`, SQLSTATE 42501, with `set_config` granted back to `adce_app` in a rolled-back transaction; the same statement reaching no row succeeds. **Unreachable for `adce_app` as deployed**, stated by a test rather than assumed: with the tags and `collected_at` frozen, `USING` and `WITH CHECK` reading consent state from one snapshot, and `set_config` revoked (A5b), nothing can make a row invisible between the two checks |
 | F8 | Artefacts | CM B issues an artefact superseding CM A's | 422, `CROSS_ISSUER_SUPERSESSION` |
 | F9 | Artefacts | Withdrawal signed by CM B targeting CM A's artefact | 422, `WITHDRAWAL_ISSUER_MISMATCH` |
 | F10 | Artefacts | Signature vectors V5, V6, V10 from SIGNING.md | Per that table. V5 verifies, V6 and V10 do not |
