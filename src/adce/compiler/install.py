@@ -20,6 +20,7 @@ ACCESS EXCLUSIVE on each governed table (ARCHITECTURE.md section 4).
 """
 
 import argparse
+import logging
 import sys
 
 import psycopg
@@ -27,6 +28,9 @@ from psycopg import sql
 
 from adce.compiler import semantics
 from adce.db import config
+
+# Named explicitly: run with -m, __name__ would be "__main__".
+log = logging.getLogger("adce.compiler.install")
 
 
 def governed_tables(conn: psycopg.Connection) -> list[str]:
@@ -70,6 +74,15 @@ def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) 
     # Verify everything before touching anything, so a refusal changes nothing.
     for table, policy in policies.items():
         verify(table, policy, allow_unverified_pre_m6=allow_unverified_pre_m6)
+    if allow_unverified_pre_m6:
+        # Every time, so the bypass can never be silently in effect, for
+        # example during a benchmark run (DECISIONS.md D8).
+        log.warning(
+            "installing %d UNVERIFIED policies (--pre-m6-unverified) on %s;"
+            " no faithfulness verification has run",
+            len(policies),
+            ", ".join(f"app.{t}" for t in policies),
+        )
 
     installed = []
     with conn.transaction():
@@ -98,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         help="install without verification; permitted before M6 only (DECISIONS.md D8)",
     )
     args = parser.parse_args(argv)
+    logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
     with psycopg.connect(args.dsn or config.owner_dsn()) as conn:
         try:
             installed = install(conn, allow_unverified_pre_m6=args.pre_m6_unverified)

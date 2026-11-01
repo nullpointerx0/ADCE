@@ -20,6 +20,7 @@ ALLOWED = {
     "src/adce/compiler/install.py",
     "Makefile",
     "tests/unit/test_install_guard.py",
+    "tests/integration/test_install_refusal.py",
 }
 SKIP_DIRS = {".git", ".venv", "new_docs", "docs", "__pycache__", ".pytest_cache", ".ruff_cache"}
 SKIP_FILES = {"README.md", "CLAUDE.md"}
