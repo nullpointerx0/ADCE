@@ -8,7 +8,9 @@ design returns no governed data (API.md section 5). Standard library only.
 Every panel query runs as adce_app through adce.db.session, with the same
 SQL and a different declared purpose. The one exception is the attack button
 that shows the table owner is filtered too, which connects as adce_owner and
-only reads. Nothing here writes consent state: withdrawal is
+only reads. The scenario buttons run the command-line scripts in a separate
+process, exactly as on the command line, including the superuser setup some
+of those scripts do; the page itself holds no such connection. Nothing here writes consent state: withdrawal is
 demo/ui/withdraw.py, run in a terminal. Nothing is cached; every refresh is a
 new connection and new queries.
 
@@ -16,9 +18,12 @@ All data is synthetic.
 """
 
 import json
+import subprocess
+import sys
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from psycopg import errors
@@ -29,6 +34,29 @@ from adce.seed.generate import FIXTURE_ACTIVE
 
 PORT = 8765
 PAGE = Path(__file__).with_name("index.html")
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).parent))
+import query
+
+# The buttons run the command-line scripts, unchanged, in a separate process:
+# the same commands `make demo` and `make demo-scenarios` run. Step 1 is left
+# out: it drops and recreates the database under the page.
+SCRIPTS = {f"step{n}": ["demo/demo.py", "--only", str(n)] for n in range(2, 10)}
+SCRIPTS.update({f"scenario-{k}": ["demo/scenarios.py", "--only", k] for k in "abcdef"})
+
+
+def run_script(name):
+    proc = subprocess.run([sys.executable, "-u", *SCRIPTS[name]], cwd=ROOT, check=False,
+                          capture_output=True, text=True, timeout=120)
+    return {"command": "python -u " + " ".join(SCRIPTS[name]),
+            "exit": proc.returncode, "output": proc.stdout + proc.stderr}
+
+
+def options():
+    return {"purposes": query.PURPOSES,
+            "principals": {k: f"{h} ({d})" for k, (h, d) in query.PRINCIPALS.items()},
+            "queries": {k: v[0] for k, v in query.QUERIES.items()},
+            "scripts": list(SCRIPTS)}
 
 PANEL_SQL = """SELECT txn_id, txn_time::date AS day, amount, merchant_category
 FROM app.txn
@@ -154,8 +182,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        url = urlsplit(self.path)
+        args = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
         try:
-            if self.path == "/":
+            if url.path == "/api/options":
+                self.send(200, json.dumps(options()), "application/json")
+            elif url.path == "/api/query":
+                if (args.get("purpose") not in query.PURPOSES
+                        or args.get("principal") not in query.PRINCIPALS
+                        or args.get("query") not in query.QUERIES):
+                    self.send(400, json.dumps({"error": "not one of the offered choices"}),
+                              "application/json")
+                    return
+                self.send(200, json.dumps(query.run(args["purpose"], args["principal"],
+                                                    args["query"])), "application/json")
+            elif url.path.startswith("/api/run/") and url.path[9:] in SCRIPTS:
+                self.send(200, json.dumps(run_script(url.path[9:])), "application/json")
+            elif self.path == "/":
                 self.send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             elif self.path == "/api/panels":
                 self.send(200, json.dumps(panels()), "application/json")
@@ -163,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, json.dumps(ATTACKS[self.path[12:]]()), "application/json")
             else:
                 self.send(404, "not found", "text/plain")
-        except (psycopg.Error, OSError) as exc:  # shown on the page, not hidden
+        except (psycopg.Error, OSError, subprocess.TimeoutExpired) as exc:  # shown on the page, not hidden
             self.send(500, json.dumps({"error": f"{type(exc).__name__}: {exc}"}),
                       "application/json")
 
@@ -171,8 +214,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # http.server sets SO_REUSEADDR, and on Windows that lets a second server
+    # bind a port another one already holds, so a stale instance can answer
+    # silently. Without it, starting twice fails with "address in use".
+    allow_reuse_address = False
+
+
 def main():
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
     print(f"Synthetic data. http://127.0.0.1:{PORT}  (Ctrl-C to stop)")
     try:
         server.serve_forever()

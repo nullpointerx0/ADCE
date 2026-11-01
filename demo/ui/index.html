@@ -39,6 +39,23 @@
   .attacks .bar button { background: #fff; color: var(--ink); border-color: var(--line); }
   .result { font-weight: 600; }
   .err { color: var(--none); }
+  .qbar { margin-bottom: 16px; }
+  label { font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+           background: #fff; color: var(--ink); }
+  .case { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700;
+          font-size: 13px; letter-spacing: .02em; margin-right: 8px; }
+  .case.COVERED { background: #dff3e8; color: var(--ok); }
+  .case.NOT_COVERED { background: #fde8e4; color: var(--none); }
+  .case.UNKNOWN_PURPOSE { background: #efe7fb; color: #5b3a99; }
+  .case.NO_PURPOSE { background: #eceff3; color: #3c4554; }
+  .case.NO_APPLICABLE_ARTEFACT { background: #fff1d6; color: #8a5a00; }
+  .why { margin: 8px 0; }
+  .warn { background: #fde8e4; color: var(--none); padding: 8px 10px; border-radius: 6px; font-weight: 700; }
+  .note { background: #eef3fb; border: 1px solid #cfdcf3; border-radius: 8px; padding: 10px 14px;
+          margin: 0 0 16px; font-size: 14px; }
+  #scripts button { font-size: 13px; padding: 6px 10px; }
+  #script-out pre { max-height: 520px; overflow: auto; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -54,6 +71,25 @@
     <button id="refresh">Refresh both</button>
     <span class="meta" id="when">not yet loaded</span>
   </div>
+
+  <section class="card qbar">
+    <h2>Ask it yourself</h2>
+    <p class="sub">Pick a purpose, a principal and a query. It runs as <code>adce_app</code> through
+      <code>adce.db.session</code> (blank purpose: a plain <code>adce_app</code> connection, since the
+      helper refuses to open a session without one). Writes are always rolled back.</p>
+    <div class="bar">
+      <label>Purpose <select id="q-purpose"></select></label>
+      <label>Principal <select id="q-principal"></select></label>
+      <label>Query <select id="q-query"></select></label>
+      <button id="q-run">Run</button>
+    </div>
+    <div id="q-out"></div>
+  </section>
+
+  <p class="note"><strong>Withdraw and reset are terminal commands</strong>, not buttons:
+    <code>make demo-withdraw</code> and <code>make seed</code>. Writing consent state needs the
+    table owner or the superuser until ingestion exists (M2), and this page holds neither.</p>
+
   <div class="grid" id="panels"></div>
 
   <section class="card attacks">
@@ -68,6 +104,16 @@
       <button data-attack="toggle">Purpose toggle (A5b)</button>
     </div>
     <div id="attack"></div>
+  </section>
+
+  <section class="card attacks">
+    <h2>Scripted steps and scenarios</h2>
+    <p class="sub">Each button runs the command-line script, unchanged, in a separate process, and
+      shows its output: the same code <code>make demo</code> and <code>make demo-scenarios</code> run,
+      including the superuser setup some of them do. Step 1 rebuilds the database, so it stays on
+      the command line.</p>
+    <div class="bar" id="scripts"></div>
+    <div id="script-out"></div>
   </section>
 </main>
 <script>
@@ -114,6 +160,73 @@ async function attack(name) {
   }
 }
 
+const CASES = {
+  COVERED: "covered",
+  NOT_COVERED: "not covered by this artefact",
+  UNKNOWN_PURPOSE: "unknown purpose",
+  NO_PURPOSE: "no purpose declared",
+  NO_APPLICABLE_ARTEFACT: "no applicable artefact",
+};
+
+function fill(select, entries) {
+  select.innerHTML = entries.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+}
+
+async function loadOptions() {
+  const o = await (await fetch("/api/options", {cache: "no-store"})).json();
+  fill($("#q-purpose"), o.purposes.map((p) => [p, p || "(blank: no purpose)"]));
+  fill($("#q-principal"), Object.entries(o.principals));
+  fill($("#q-query"), Object.entries(o.queries));
+  const names = (s) => s.startsWith("step") ? `Step ${s.slice(4)}` : `Scenario ${s.slice(9)}`;
+  $("#scripts").innerHTML = o.scripts.map((s) => `<button data-script="${esc(s)}">${esc(names(s))}</button>`).join("");
+  document.querySelectorAll("[data-script]").forEach((b) =>
+    b.addEventListener("click", () => runScript(b.dataset.script)));
+}
+
+async function runQuery() {
+  const params = new URLSearchParams({
+    purpose: $("#q-purpose").value, principal: $("#q-principal").value, query: $("#q-query").value});
+  $("#q-out").innerHTML = '<p class="meta">running...</p>';
+  try {
+    const d = await (await fetch(`/api/query?${params}`, {cache: "no-store"})).json();
+    if (d.error && d.case === undefined) throw new Error(d.error);
+    let result;
+    if (d.error) {
+      result = `<p class="result">${esc(d.error)}</p>`;
+    } else {
+      const head = d.columns.length ? `<tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` : "";
+      const body = d.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
+      result = `<div class="count ${d.count ? "ok" : "none"}">${d.count} ${d.write ? "rows affected" : "rows"}</div>` +
+               (d.rows.length ? `<table>${head}${body}</table>` : "") +
+               (d.count > 5 ? `<p class="meta">first 5 of ${d.count}</p>` : "") +
+               (d.write ? '<p class="meta">rolled back</p>' : "");
+    }
+    const warn = d.agrees ? "" :
+      '<p class="warn">The label and the database disagree. The database result is what counts.</p>';
+    $("#q-out").innerHTML = described(d) +
+      `<p class="why"><span class="case ${esc(d.case)}">${esc(CASES[d.case])}</span>${esc(d.why)}</p>` +
+      warn + result;
+  } catch (e) {
+    $("#q-out").innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  }
+}
+
+async function runScript(name) {
+  document.querySelectorAll("[data-script]").forEach((b) => { b.disabled = true; });
+  $("#script-out").innerHTML = '<p class="meta">running...</p>';
+  try {
+    const d = await (await fetch(`/api/run/${name}`, {cache: "no-store"})).json();
+    if (d.error) throw new Error(d.error);
+    $("#script-out").innerHTML = `<pre>$ ${esc(d.command)}   (exit ${d.exit})\n\n${esc(d.output)}</pre>`;
+  } catch (e) {
+    $("#script-out").innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  } finally {
+    document.querySelectorAll("[data-script]").forEach((b) => { b.disabled = false; });
+  }
+}
+
+$("#q-run").addEventListener("click", runQuery);
+loadOptions();
 $("#refresh").addEventListener("click", refresh);
 document.querySelectorAll("[data-attack]").forEach((b) =>
   b.addEventListener("click", () => attack(b.dataset.attack)));

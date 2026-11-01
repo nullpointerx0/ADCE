@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -93,3 +93,8 @@ demo-ui:
 # Manager; undo with `make seed`.
 demo-withdraw:
 	python demo/ui/withdraw.py
+
+# Six scenarios, each denial beside its positive control (additive; make demo
+# is unchanged). Needs the database make demo leaves.
+demo-scenarios:
+	python -u demo/scenarios.py
