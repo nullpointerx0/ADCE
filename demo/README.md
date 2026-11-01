@@ -1,0 +1,227 @@
+# ADCE demonstration: guide
+
+**This file is the guide**, for anyone who wants to run the demonstration without asking. The presenter's script, with timings and what to do when a step fails, is [RUNSHEET.md](RUNSHEET.md).
+
+All data in this demonstration is synthetic: generated people, accounts and transactions, no real ones.
+
+## 1. What this is, and what it is not
+
+ADCE makes PostgreSQL enforce consent. Each row of personal data is tagged with the consent artefact it was collected under, and every query declares a purpose. Row-level security policies then decide, row by row, whether that purpose is allowed to see that row. The application never checks consent itself.
+
+The branch `demo/presentation` is a presentation layer over one commit of `main`, tagged `demo-2026-11-02`. It never merges into `main`. It adds the `demo/` directory and some Makefile targets, and nothing else:
+
+```
+git diff --stat main -- src migrations tests      # prints nothing
+```
+
+So the system you are looking at is `main`, the code its test suite covers. `make demo-catalog` runs that diff live, so anyone can check it during a presentation.
+
+## 2. Prerequisites
+
+- **Docker** with Docker Compose.
+- **Python 3.11 or later.** CI and the API image use 3.12.
+- **GNU make**, and on Windows a bash shell (Git Bash works).
+- **Network access once**, to build the images. After that, the demonstration runs without network.
+
+**`make keys` must run before `make seed`.** No private key is committed to the repository. `make keys` generates a fresh key pair for each simulated Consent Manager into `seed/keys/`, which git ignores. Without them, `make seed` stops and tells you to run `make keys`.
+
+## 3. First run
+
+From a fresh clone:
+
+```
+git checkout demo/presentation
+cp .env.example .env
+python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
+make install
+make keys
+docker compose build        # needs network, once
+make demo                   # 30 s
+```
+
+Times measured on the development machine, with the images already built. With images built, starting the services takes about 8 s, migrating under 1 s, seeding under 1 s, and the full test suite about 19 s. Building the API image for the first time took about 29 s; that time depends on the network.
+
+`make demo` leaves the database migrated and seeded, which is what every other command below expects.
+
+## 4. The commands
+
+| Command | Changes the database? | Time |
+|---|---|---|
+| `make demo` | Rebuilds it from empty | 30 s |
+| `make demo-scenarios` | No; temporary rows are removed | under 1 s |
+| `make demo-controls` | Temporarily; restored before it ends | 28 s |
+| `make demo-catalog` | No | under 1 s |
+| `make demo-psql` | Only what you type | interactive |
+| `make demo-ui` | No | starts in about 1 s |
+| `make demo-withdraw` | Yes: withdraws one principal | under 1 s |
+| `make seed` | Yes: reloads the seed | under 1 s |
+
+### `make demo`
+
+Nine steps, run without pausing:
+
+1. Drop the database, start the services, migrate, seed, and run the whole test suite.
+2. Run the same SQL under two purposes.
+3. Read with no purpose declared.
+4. Read as the table owner, then as the superuser.
+5. Supersede an artefact with a narrower one.
+6. Insert into a lineage that does not cover the declared purpose.
+7. Erase data as the lifecycle role.
+8. Try to switch purpose inside one statement.
+9. Show the query plan.
+
+Each step prints the role it connected as, the purpose it declared, the exact SQL and the result.
+
+What correct output looks like:
+- step 1 ends with `414 passed`;
+- step 2 returns 29 rows under LOAN_ASSESSMENT and 0 under CROSS_SELL;
+- steps 3 and 4 return 0 rows for no purpose and for the table owner, and every row for the superuser, which is stated on screen as a known limitation;
+- step 5 shows `unchanged: True` for every row;
+- steps 6 and 8 show a refusal with `SQLSTATE 42501`, each next to a case that succeeds;
+- step 9 marks three index-only scans with `Heap Fetches: 0`.
+
+`python -u demo/demo.py --only N` runs one step, and `--from N` resumes from step N. A recorded run is in `recordings/run.txt`.
+
+### `make demo-scenarios`
+
+Six scenarios, each denial shown next to a case that succeeds:
+
+- **a.** A three-table join (customer, account, txn) under two purposes.
+- **b.** Insert, update and delete succeeding under a covering purpose, and the same update affecting nothing under another.
+- **c.** A principal whose consent covers every data category except loans: three tables visible, loan applications hidden.
+- **d.** Rows older than their data life hidden, beside a fresh row under the same consent, visible.
+- **e.** One principal withdraws, and another principal's rows are unaffected.
+- **f.** Signature verification on two tampered documents.
+
+It needs the database `make demo` leaves. Rows that the seed does not contain are created as it runs and deleted before it ends. Recorded in `recordings/scenarios.txt`.
+
+### `make demo-controls`
+
+The negative controls: evidence that the tests really test something. For each of seven protections, it:
+1. runs the protection's tests (they pass);
+2. removes the protection (they fail, and the failing test names print);
+3. restores it (they pass again).
+
+Code changes exist only inside the test process. Policy changes are reinstalled and then restored, and the last line confirms that every installed policy matches the one `main` renders. Correct output: seven `FAIL, as it must` lines, seven `PASS` lines after restoring, and `Installed policies equal main's rendering: yes`. If it is interrupted, run `python demo/demo_mutations.py restore`. Recorded in `recordings/controls.txt`.
+
+### `make demo-catalog`
+
+Read-only queries showing the database describing itself:
+- every policy, with its text for one table;
+- row-level security enabled and forced on all four governed tables;
+- the runtime roles, none of them superuser or able to bypass row-level security;
+- the column privileges that stop the application role from changing a row's consent tags or its collection time;
+- that no runtime role can call `set_config`;
+- the git state, including the empty diff against `main`.
+
+### `make demo-psql`
+
+Opens a psql prompt as the application role, `adce_app`, with LOAN_ASSESSMENT declared, after printing a few queries to try: a withdrawn lineage (0 rows), an active one (rows), and how to switch or clear the purpose. The only bypass is the superuser, and that is listed among the system's limitations.
+
+### `make demo-ui`
+
+Starts the web page on http://127.0.0.1:8765 (section 5). Stop it with Ctrl-C.
+
+### `make demo-withdraw`
+
+Withdraws consent for `fixture-active@testcm`. It stands in for the Consent Manager, because receiving a signed withdrawal is not built yet (section 7). The next query sees the change; nothing is restarted or invalidated. Undo it with `make seed`.
+
+### `make seed`
+
+Reloads the synthetic data, about 1 s. The same seed always produces the same data, and the printed `fingerprint` shows it.
+
+## 5. The UI
+
+Run `make demo-ui` and open **http://127.0.0.1:8765**. It is a separate process from the ADCE API, uses only Python's standard library, and is one HTML file that makes no external requests. Every query runs as `adce_app` through the project's own session helper. The one exception is the "Table owner" button, which connects as the owner, and only to read.
+
+On a 1440x900 screen the two application panels sit below the fold, so scroll down once.
+
+### What is on the page
+
+**The two applications.** The scenario from the PRD: a loan service declaring LOAN_ASSESSMENT and a marketing dashboard declaring CROSS_SELL, running the same SQL against the same database for the same principal. The loan service sees 29 rows and the marketing dashboard 0. After `make demo-withdraw` in a terminal and a click on **Refresh both**, both show 0.
+
+**Ask it yourself.** Pick a purpose, a principal and a query, then Run. The page shows the role, the declared purpose, the exact SQL, the row count and the first five rows. **Inserts, updates and deletes always roll back**, so nothing you run here changes the data.
+
+**Attack console.** One-click attempts: no purpose, an unknown purpose, the table owner, an insert under the wrong purpose, and switching purpose inside a statement. Each shows 0 rows or the refusal.
+
+**Scripted steps and scenarios.** One button per step 2 to 9 and scenario a to f. Each runs the same script as the command line and shows its output. Step 1 is not a button, because it rebuilds the database under the page.
+
+**Withdraw and reset** are terminal commands, not buttons, because changing consent state needs a more privileged role than this page holds.
+
+### The five labels
+
+Every result in "Ask it yourself" carries one label, explaining why the database returned what it did. The label is worked out separately, from consent records the application role is allowed to read. It explains; it does not decide. If it ever disagreed with the database, the page would say so in red.
+
+| Label | Meaning |
+|---|---|
+| `covered` | The principal's current consent includes this purpose and this table's data category. Rows past their data life are still hidden |
+| `not covered by this artefact` | The purpose is known, but this principal's consent does not include it, or does not include this table's data category |
+| `unknown purpose` | Not a purpose this organisation has registered. Declaring it is allowed; it simply matches nothing |
+| `no purpose declared` | The session stated no purpose, so nothing is visible |
+| `no applicable artefact` | The principal has no consent in force: withdrawn, or its time window has ended |
+
+When several reasons apply, the page shows only the first, checking in this order: no purpose declared, unknown purpose, no applicable artefact, not covered. For example, an unknown purpose against the withdrawn principal is labelled `unknown purpose`, although the withdrawal alone would also deny it.
+
+### The principals
+
+| Principal | What makes it interesting |
+|---|---|
+| `fixture-active@testcm` | Consent in force for LOAN_ASSESSMENT only, covering all four data categories. The baseline |
+| `fixture-withdrawn@testcm` | Consent withdrawn. The rows exist; no purpose can see them |
+| `fixture-no-loan-details@testcm` | Consent in force covering every data category except loan details: its loan application is hidden, the rest visible |
+| `fixture-expired@testcm` | Status still ACTIVE, but the consent window ended in 2025. Excluded by time alone; no clean-up job has run |
+| `fixture-past-data-life@testcm` | Consent in force with a 30-day data life, and every row older than that. Covered, yet 0 rows |
+
+### Combinations to try, with expected results
+
+| Purpose | Principal | Query | Label | Result |
+|---|---|---|---|---|
+| LOAN_ASSESSMENT | active | Join | covered | 1 row |
+| CROSS_SELL | active | Join | not covered by this artefact | 0 rows |
+| FRAUD_MONITORING | active | Read app.txn | not covered by this artefact | 0 rows |
+| NOT_A_PURPOSE | active | Read app.txn | unknown purpose | 0 rows |
+| (blank) | active | Read app.txn | no purpose declared | 0 rows |
+| LOAN_ASSESSMENT | withdrawn | Read app.txn | no applicable artefact | 0 rows |
+| LOAN_ASSESSMENT | expired | Read app.txn | no applicable artefact | 0 rows |
+| LOAN_ASSESSMENT | no-loan-details | Read app.loan_application | not covered by this artefact | 0 rows |
+| LOAN_ASSESSMENT | no-loan-details | Read app.txn | covered | 39 rows |
+| LOAN_ASSESSMENT | past-data-life | Read app.txn | covered | 0 rows |
+| LOAN_ASSESSMENT | active | INSERT a customer row | covered | 1 row, rolled back |
+| CROSS_SELL | active | INSERT a customer row | not covered by this artefact | refused, SQLSTATE 42501 |
+| LOAN_ASSESSMENT | active | UPDATE app.customer | covered | 1 row, rolled back |
+| LOAN_ASSESSMENT | active | DELETE from app.txn | covered | 29 rows, rolled back |
+| (blank) | active | INSERT a customer row | no purpose declared | refused, SQLSTATE 42501 |
+| LOAN_ASSESSMENT | no-loan-details | Join | covered | 2 rows |
+
+These hold on freshly seeded data. After `make demo-withdraw`, the rows for the active principal change; `make seed` restores them.
+
+## 6. Troubleshooting
+
+**Do not run `make up` without network.** It passes `--build`, and Docker asks the image registry about the base image even when every layer is already built, so it fails offline. `make demo` starts the services with `--no-build` and needs no network once the images exist. If the API image has gone missing, rebuild it with network using `docker compose build`.
+
+**"Address in use" from `make demo-ui`.** Another copy of the page server is already listening on port 8765. On Windows, Python's built-in web server used to let a second copy bind the same port, so a stale server could answer silently with old code. The page server now refuses to start instead. Find the old one before stopping it: on Windows, `Get-NetTCPConnection -LocalPort 8765 -State Listen` in PowerShell shows its process id.
+
+**The page does not load at `localhost`.** The server listens on IPv4 only. On some setups `localhost` resolves to the IPv6 address `::1` first, which this server does not answer. Use **http://127.0.0.1:8765**.
+
+**`make seed` says to run `make keys`.** No private key is in the repository; run `make keys` once per clone (section 2).
+
+**A negative control was interrupted.** Run `python demo/demo_mutations.py restore`, or `make demo` to rebuild everything.
+
+## 7. What this demonstration does not show
+
+These belong to later milestones of the project, and the demonstration stays inside what is built and tested today.
+
+- **No ingestion over HTTP.** Receiving signed consent documents from a Consent Manager is milestone M2. Signature verification is built and tested, so scenario f runs the verifier directly against the committed test vectors, and says so on screen. Where the demonstration needs consent to change, the superuser makes the change in its place, also stated on screen.
+- **No audit chain.** The hash-chained consent event log starts with a trigger that lands in M2, and is completed and verified in M5.
+- **No policy verification.** The compiler and the verifier that proves each installed policy faithful to its specification are milestone M6. Policies today are installed from a single specification module, explicitly marked unverified until then.
+- **No performance measurements.** Measurements come from the evaluation harness in milestone M7. Step 9 shows a query plan, not a timing.
+
+## 8. Where the design is documented
+
+The design lives on `main` in `docs/`:
+- `PRD.md` says what the system must do and for whom.
+- `ARCHITECTURE.md` describes the parts and how they fit together.
+- `DECISIONS.md` records each settled design decision with its reasoning.
+- `POLICY_COMPILER.md` defines the enforcement predicate, its conditions, and the limits of what it covers.
+
+Start with the PRD, then the architecture. Read DECISIONS when you want to know why something is the way it is.
