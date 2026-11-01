@@ -13,7 +13,7 @@ Not a milestone, a gate. Nothing in M2 should start until these are done, becaus
 - [x] FIXES.md item 3, lifecycle role
 - [x] FIXES.md item 4, signing per SIGNING.md. Format frozen 2026-11-01 (SIGNING.md section 6a)
 - [x] FIXES.md item 5, category condition
-- [ ] FIXES.md item 6, `clock_timestamp()`
+- [x] FIXES.md item 6, `clock_timestamp()`
 - [ ] FIXES.md item 7, audit hash trigger pulled into M2
 - [ ] FIXES.md item 13, remove and rotate the committed test key
 - [ ] FIXES.md item 15, confirm CI has run, then tick the last M1 box

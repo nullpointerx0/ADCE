@@ -100,3 +100,10 @@ def test_erasable_inherits_the_category_condition():
 def test_only_well_formed_category_codes_are_rendered(category):
     with pytest.raises(ValueError):
         authorises_read_sql("app.txn", category)
+
+
+def test_time_is_read_at_evaluation_not_at_transaction_start():
+    # DECISIONS.md D7, FIXES.md item 6. now() is the transaction's start time.
+    for rendered in (authorises_read_sql("app.txn", CAT), authorises_create_sql("app.txn", CAT)):
+        assert "clock_timestamp()" in rendered
+        assert "now()" not in rendered

@@ -33,8 +33,13 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
-# t: the instant every time-dependent condition is evaluated against.
-NOW = "now()"
+# t: the instant every time-dependent condition is evaluated against. The
+# time of evaluation, not now(), which is the time the transaction began and
+# would let a long transaction keep reading past an expiry (DECISIONS.md D7).
+# clock_timestamp() is volatile, so the planner cannot fold it to a constant.
+# This does not address D2: a REPEATABLE READ snapshot taken before a
+# withdrawal still shows the artefact as ACTIVE, whatever the clock says.
+NOW = "clock_timestamp()"
 
 # p: the declared session purpose. NULL when never set and '' after a
 # transaction-local setting has ended; neither equals any purpose code

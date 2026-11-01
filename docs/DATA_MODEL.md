@@ -282,10 +282,13 @@ USING (
     JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id
     WHERE a.lineage_id = app.txn.lineage_id
       AND a.status = 'ACTIVE'
-      AND now() >= a.consent_start
-      AND now() <  a.consent_expiry
-      AND app.txn.collected_at + make_interval(days => a.data_life_days) > now()
+      AND clock_timestamp() >= a.consent_start      -- DECISIONS.md D7
+      AND clock_timestamp() <  a.consent_expiry
       AND ap.purpose_code = current_setting('app.purpose', true)
+      AND app.txn.collected_at + make_interval(days => a.data_life_days) > clock_timestamp()
+      AND EXISTS (SELECT 1 FROM consent.artefact_category ac     -- condition 6, D2
+                  WHERE ac.artefact_id = a.artefact_id
+                    AND ac.category_code = 'BANK_TRANSACTIONS')
   )
 );
 ```

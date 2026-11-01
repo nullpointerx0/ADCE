@@ -233,6 +233,8 @@ Expiry is a wall-clock property of the artefact, not a property of the reader's 
 
 `semantics.py` defines `t := clock_timestamp()` in one place. In the SMT encoding `t` stays universally quantified, so the choice does not change the proof, only what the installed SQL reads.
 
+**Implemented 2026-11-01 (FIXES.md item 6).** Test D3 opens one `adce_app` transaction, reads a lineage, waits past its artefact's expiry, and reads again: zero rows. With `now()` the second read still returned every row. `EXPLAIN (ANALYZE)` of a full `app.txn` read under a purpose, before and after the change, on the same freshly vacuumed data: the same plan, node for node, including the index-only scan on `consent_artefact_one_active_per_lineage` with zero heap fetches and the same loop counts, with `clock_timestamp()` appearing unfolded in that node's filter. No timing is claimed here; measurements come from `make bench`.
+
 ### State this plainly in the report, under D7
 
 Switching to `clock_timestamp()` does **not** fix D2. D2 is MVCC snapshot isolation: a REPEATABLE READ transaction whose snapshot predates the withdrawal keeps seeing the withdrawn rows regardless of which clock the predicate reads, because the predicate's lookup of `consent_artefact` is itself served from that old snapshot. The two problems look similar and are unrelated. D2 is what feature F1 addresses, and it is the single most honest limitation in the baseline.
