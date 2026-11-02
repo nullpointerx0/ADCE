@@ -452,7 +452,7 @@ sequenceDiagram
     App->>PG: COMMIT clears app.purpose
 ```
 
-The policy is added to the query by PostgreSQL itself, for every query against the table: direct reads, joins, subqueries, and views run with the caller's rights. The application never sees the dropped rows, never learns their number, and gets no error. The design's reasons are in ARCHITECTURE section 3.3.
+The policy is added to the query by PostgreSQL itself, for every query against the table: direct reads, joins and subqueries. Through a view it depends on the view: a plain PostgreSQL view applies the policies as the view's *owner*, while a `security_invoker` view applies them as the caller. Access through views is not yet tested (attack B2, [section 12](#12-testing)). The application never sees the dropped rows, never learns their number, and gets no error. The design's reasons are in ARCHITECTURE section 3.3.
 
 ### Forced row-level security
 
@@ -1124,7 +1124,7 @@ flowchart LR
         E["eac5540 ... d4876e6<br/>demo/ and Makefile only"] --> F["copy of this document"]
     end
     C --> E
-    E -. "git diff --stat main -- src migrations tests<br/>is empty" .-> D
+    E -. "source diff against main is empty" .-> D
 ```
 
 What the demonstration shows:
