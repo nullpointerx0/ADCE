@@ -224,7 +224,7 @@ Move the cache comparison out of `src/adce/` into `bench/sim/cache_sim.py`, oper
 
 **Change:** the seed generator signs each artefact with the appropriate Consent Manager key and posts it through the real ingestion path. Determinism is preserved by deriving both the data and the key material from the recorded seed.
 
-**Verify:** the fingerprint assertion still holds (205 principals, 206 artefacts, 9,401 transactions, or whatever the numbers become after the second Consent Manager enters), and every artefact has a MongoDB document and a verification result.
+**Verify:** the fingerprint assertion still holds (205 principals, 206 artefacts, 9,401 transactions, or whatever the numbers become after the second Consent Manager enters; on 2026-11-20 `make seed` gives 206 principals, 207 artefacts and 9,396 transactions), and every artefact has a MongoDB document and a verification result.
 
 ---
 

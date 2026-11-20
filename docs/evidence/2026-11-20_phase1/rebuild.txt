@@ -1,0 +1,56 @@
+$ git rev-parse HEAD (plus uncommitted Phase 1 group 3 changes)
+5caecb31e68e29b525371d2fede5e6de218b444c
+$ make reset
+ Volume dbms_proj_pgdata Removed 
+ Network dbms_proj_default Removed 
+$ docker compose up -d --no-build --wait
+ Container dbms_proj-api-1 Healthy 
+ Container dbms_proj-mongo-1 Healthy 
+ Container dbms_proj-postgres-1 Healthy 
+$ make migrate
+applied 001_roles_and_schemas.sql
+applied 002_consent_tables.sql
+applied 003_lifecycle_audit_policy_records.sql
+applied 004_governed_tables.sql
+applied 005_row_level_security.sql
+applied 006_grants.sql
+applied 007_lineage_key.sql
+applied 008_lineage_fk_no_action.sql
+applied 009_freeze_row_tags.sql
+applied 010_lifecycle_role.sql
+applied 011_purpose_set_by_statement_only.sql
+applied 012_narrow_lifecycle_consent_access.sql
+applied 013_signing_registry.sql
+applied 014_data_life_days_cap.sql
+applied 015_bounded_predicate_inputs.sql
+applied 016_table_category.sql
+applied 017_bounded_artefact_sets.sql
+applied 018_collected_at_by_default_only.sql
+applied 019_lifecycle_without_table_category.sql
+applied 020_content_digest_comment.sql
+applied 021_audit_log_not_writable_by_app.sql
+WARNING adce.compiler.install: installing 24 UNVERIFIED policies (--pre-m6-unverified) on app.account, app.customer, app.loan_application, app.txn; no faithfulness verification has run
+installed policies on app.account
+installed policies on app.customer
+installed policies on app.loan_application
+installed policies on app.txn
+$ make seed
+{
+  "seed": 20261005,
+  "principals": 200,
+  "anchor": "2026-10-05T00:00:00+00:00",
+  "fingerprint": "ea5c136aec73f5e3f81775457cc874f9dc85bb3344dfc2c9dafb6c6c0e0af2d4",
+  "rows": {
+    "consent.consent_manager": 2,
+    "consent.data_fiduciary": 1,
+    "consent.purpose": 3,
+    "consent.data_principal": 206,
+    "consent.consent_artefact": 207,
+    "consent.artefact_purpose": 399,
+    "consent.artefact_category": 728,
+    "app.customer": 206,
+    "app.account": 407,
+    "app.txn": 9396,
+    "app.loan_application": 58
+  }
+}

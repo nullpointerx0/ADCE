@@ -6,21 +6,28 @@ A DBMS Experiential Learning project. Consent to process personal data is enforc
 
 ## What this repository is right now
 
-A specification pack with milestone M1 (foundation) implemented: Docker services, migrations, the role split, forced RLS with hand-written reference policies on the governed tables, the purpose-scoped session helper, the seed generator, and the schema invariant checks. Ingestion, the compiler, the verifier, lifecycle and the audit chain are not built yet; see `docs/ROADMAP.md`.
+Built and tested on `main`: Docker services, 21 forward-only migrations, the role split, forced row-level security on the four governed tables with 24 policies rendered from one definition (`src/adce/compiler/semantics.py`) and installed by `src/adce/compiler/install.py`, the purpose-scoped session helper, signature verification per `docs/SIGNING.md` with 47 committed test vectors, the deterministic seed generator, and the adversarial and invariant test suites.
+
+Designed and not built yet: HTTP ingestion and the MongoDB evidence store's use (M2), the faithfulness verifier (M6), the lifecycle jobs and erasure (M4), the audit hash chain (M5), the measurement harness (M7) and the five v2 features. Policies are installed through the documented pre-M6 bypass until the verifier exists. `docs/OVERVIEW.md` is the single reference, and its section 13 says exactly what is built.
 
 ## Read in this order
 
 | File | What it answers |
 |---|---|
+| `docs/OVERVIEW.md` | The whole project in one place: what it is, how enforcement works, what is built and what is not, limitations |
 | `CLAUDE.md` | Working agreement for the agent: stack, conventions, invariants that must never be broken |
 | `docs/PRD.md` | What the system does, who it is for, scope, non-goals, success criteria |
-| `docs/ARCHITECTURE.md` | Components, how they fit, request flows, failure modes |
+| `docs/ARCHITECTURE.md` | Components, how they fit, request flows, failure modes, and which components are built |
 | `docs/DATA_MODEL.md` | Full PostgreSQL DDL, MongoDB collections, indexing rationale |
+| `docs/DECISIONS.md` | The settled design decisions D1 to D8 and the gate decisions of 2026-11-20 |
+| `docs/SIGNING.md` | The signed document format, canonicalisation, verification order and test vectors |
 | `docs/API.md` | REST endpoints, request and response shapes, error codes |
-| `docs/POLICY_COMPILER.md` | How artefacts become RLS policies, and how faithfulness is proven |
-| `docs/TESTING.md` | Adversarial correctness suite, what counts as a failure |
-| `docs/EVALUATION.md` | Experiments, what is measured, how results are reported |
-| `docs/ROADMAP.md` | Milestones, ordered tasks, definition of done per milestone |
+| `docs/POLICY_COMPILER.md` | How artefacts become RLS policies, and how faithfulness is to be proven |
+| `docs/TESTING.md`, `docs/TESTING_V2.md` | Adversarial correctness suite, invariant checks, what counts as a failure |
+| `docs/EVALUATION.md`, `docs/EVALUATION_V2.md` | Experiments, what is measured, how results are reported |
+| `docs/FIXES.md` | The ordered corrections applied to the first version |
+| `docs/FEATURES_V2.md` | The five v2 features, designed and not built |
+| `docs/ROADMAP.md`, `docs/ROADMAP_V2.md` | Milestones and their status |
 
 ## Quick start
 

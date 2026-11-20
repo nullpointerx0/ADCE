@@ -6,7 +6,7 @@ This document is written for a reader who has never seen the project. It assumes
 
 **How this document was produced, and how far to trust it.**
 
-- It was written on 2026-11-01 from the repository at commit `ff9e6af` on `main`: the code, the 19 migrations, the installed policies and the test suite.
+- It was written on 2026-11-01 from the repository at commit `ff9e6af` on `main`: the code, the migrations, the installed policies and the test suite. It was updated on 2026-11-20 after the Phase 1 documentation sweep; figures marked as measured on that date come from `docs/evidence/2026-11-20_phase1/`.
 - Where the design documents and the code disagree, it follows the code and says so. [Section 13](#13-what-is-built-and-what-is-not) lists the disagreements found.
 - Every number in it was produced by running something against that commit on that date, and the command is named next to the number.
 - Anything that is designed but not built is labelled **not built**.
@@ -236,7 +236,7 @@ PostgreSQL runs with `log_statement=none`. This matters for a planned feature th
 
 ## 5. The data model
 
-The schema is created by 19 forward-only migrations in `migrations/` (`make migrate` printed 19 `applied` lines on an empty database). The tables split into two sides:
+The schema is created by 21 forward-only migrations in `migrations/` (`make migrate` printed 21 `applied` lines on an empty database on 2026-11-20). The tables split into two sides:
 
 - the **consent side** (schema `consent`, 14 tables), which records what people agreed to;
 - the **governed side** (schema `app`, 4 tables), which holds a reference lending application's personal data.
@@ -391,7 +391,7 @@ They are linked by `source_doc_id` and `content_digest`, so a projection can be 
 | `app.txn` | 9,396 |
 | `app.loan_application` | 58 |
 
-The seed also reports a fingerprint, a sha256 over every generated value: `3861293d…dbe2399`.
+The seed also reports a fingerprint, a sha256 over every generated value: `ea5c136a…e0af2d4` on 2026-11-20. It changed from `3861293d…dbe2399` when the seed began computing `content_digest` from the signing input; the rows themselves are unchanged.
 
 The data consists of 200 generated principals, plus six **fixture principals** at fixed handles, each in one interesting state:
 
@@ -592,7 +592,7 @@ The database has four roles that matter. Three more are specified for features t
 |---|---|---|---|---|---|
 | `postgres` | yes | yes | yes, always | Bootstrap the container, load the seed, act as the superuser in tests | Be used by applications. It is unfiltered, which is why nothing in the design depends on it |
 | `adce_owner` | yes | no | no | Own both schemas and the database, run migrations, install policies. The only role holding `set_config` (needed to restore a `pg_dump`) and `UPDATE`/`DELETE` on the audit table | Read any governed row: it is filtered by forced RLS and no policy names it, so it sees zero rows. Never used by an application |
-| `adce_app` | yes | no | no | Connect, `SELECT` all consent tables, read and write governed rows through its four policies, `INSERT` into `consent_event` | Own anything; create functions, schemas or temporary objects; call `set_config`; turn RLS off; create or drop policies; change consent state; update or delete audit rows; write the frozen columns below |
+| `adce_app` | yes | no | no | Connect, `SELECT` all consent tables, read and write governed rows through its four policies | Own anything; create functions, schemas or temporary objects; call `set_config`; turn RLS off; create or drop policies; change consent state; write, update or delete audit rows (`INSERT` revoked by migration 021); write the frozen columns below |
 | `adce_lifecycle` | yes | no | no | `DELETE` governed rows its erasable policy admits, reading only each row's key, `lineage_id` and `collected_at`; read the consent columns its predicate needs; use the pg_cron schema | Read any personal-data column; read `data_principal` or `table_category`; `INSERT` or `UPDATE` governed rows; see any row a purpose can still read |
 | `adce_fence` | **no**, feature F1 | | | Designed to cancel or terminate sessions whose snapshot predates a withdrawal | |
 | `adce_auditor` | **no**, feature F5 | | | Designed to read as of a past instant, read-only | |
@@ -934,13 +934,13 @@ Each entry gives the attack, the fix and the test that now catches it. The first
 
 ### What the suite contains
 
-`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. The warning is a deprecation notice from the `httpx`/Starlette test client.
+`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 1, on 2026-11-20, it printed `422 passed, 1 warning` (174 unit, 185 adversarial, 63 integration). The warning is a deprecation notice from the `httpx`/Starlette test client.
 
-| Suite | Tests passed | What it covers |
+| Suite | Tests passed (2026-11-20) | What it covers |
 |---|---|---|
-| `tests/unit/` | 169 | Session-helper validation; the semantics renderer; the installer's refusal without verification; the migration runner; seed determinism and coverage; key generation; JCS against RFC 8785's vectors; the 47 signing vectors |
-| `tests/adversarial/` | 183 | Attacks on purpose handling, access paths, roles, lifecycle and write paths; predicate input ranges; set caps; that policy text exists only in `semantics.py` and matches what is installed; invariant checks against the live catalog |
-| `tests/integration/` | 62 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
+| `tests/unit/` | 174 | Session-helper validation; the semantics renderer; the installer's refusal without verification; the migration runner; seed determinism and coverage; key generation; JCS against RFC 8785's vectors; the 47 signing vectors |
+| `tests/adversarial/` | 185 | Attacks on purpose handling, access paths, roles, lifecycle and write paths; predicate input ranges; set caps; that policy text exists only in `semantics.py` and matches what is installed; invariant checks against the live catalog |
+| `tests/integration/` | 63 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
 
 These are counts of test cases after parametrisation, from the `-v` output.
 
@@ -978,7 +978,7 @@ These run against the live schema in `tests/adversarial/test_invariants.py`. The
 | 4 | Runtime roles own nothing and are not superusers. 4b: the owner is not a superuser | yes |
 | 5 | No `SECURITY DEFINER` function reads a governed table | yes |
 | 6 | Every policy-referenced column is indexed | yes |
-| 7 | `consent_event` is append-only for every role but the owner. 7b: its owner is `adce_owner` | yes |
+| 7 | `consent_event` is append-only for every role but the owner. 7b: its owner is `adce_owner`. 7c (2026-11-20): `adce_app` cannot insert into it either | yes |
 | 8 | Every forced-RLS table in `app` has a category | yes, with a test showing it fails |
 | 9, 10 | Constraint sealing (feature F2) | no: feature not built |
 | 11 | Nothing in `src/adce/` imports from `bench/` | no: `bench/` does not exist |
@@ -1075,29 +1075,29 @@ Green is done, amber is partly done, red is not started.
 
 These are the places, found while writing this document, where a document says something the repository does not do. In each case the code is the authority.
 
-| # | Document and place | Says | Code or catalog shows |
-|---|---|---|---|
-| 1 | `README.md`, "What this repository is right now" | "forced RLS with hand-written reference policies" | Policies are rendered from `semantics.py` and installed by `install.py`. The hand-written ones from migration 005 are dropped at install (decision D8) |
-| 2 | `README.md`, reading order | Nine documents | Omits DECISIONS, FIXES, SIGNING and the four `_V2` documents |
-| 3 | `README.md`, roles table, and ARCHITECTURE section 6 | Four roles. ARCHITECTURE describes `adce_app` as holding `INSERT` on governed tables | Correct roles, but `adce_app`'s `INSERT` is column-scoped since migration 018 |
-| 4 | `docs/FIXES.md` item 14 | Purpose is set with `set_config(..., true)` rather than `SET LOCAL`; lists five roles including `adce_fence` and `adce_auditor` | The code uses `SET LOCAL` with `sql.Literal`, and `set_config` is revoked from runtime roles. `adce_fence` and `adce_auditor` do not exist |
-| 5 | `docs/DATA_MODEL.md` section 7 | "Every governed table carries four policies", followed by a table of six | Six per table, 24 in total |
-| 6 | `docs/DATA_MODEL.md` section 7, last bullets, and `docs/TESTING.md` section 3 check 2 | Check 2 is "at least one policy" | The implemented check 2 is "every granted operation has a policy" (the TESTING_V2 replacement) |
-| 7 | `docs/TESTING.md` section 3 | Seven invariant checks | Checks 1 to 8, 12 and 13 implemented. 9, 10 and 11 are specified in TESTING_V2 and not implemented |
-| 8 | `docs/TESTING.md` section 4 | Fixtures are built through the real ingestion path | The seed loads directly as the superuser. Every seeded `source_doc_id` is `seed:<id>` and MongoDB is empty, so CLAUDE.md invariants 5 and 9 do not yet hold for seeded data (FIXES item 12, pending) |
-| 9 | `docs/DATA_MODEL.md` section 1 | `content_digest` is the sha256 of the signing input | Migration 002's comment says "sha256 of canonical raw document". The seed hashes a sorted `json.dumps` of a different, simplified document shape, so seeded digests are neither |
-| 10 | `docs/PRD.md` FR3.3 | Lists the conditions for a visible row without the category condition | Condition 6 is installed on every policy (decision D2) |
-| 11 | `docs/PRD.md` FR4.5 and section 7 | FR4.5 still says the retained record "does not identify the principal". Section 7 lacks the retained-evidence statement | Decision D5 and FIXES item 10 say FR4.5 was to be reworded and section 7 extended. Neither edit was made |
-| 12 | `docs/EVALUATION.md` E2 | A cache arm "in the enforcement path" | Decision D6 chose an external simulator. The rewording (FIXES item 9) was not made. Decision D6 also cites "FIXES.md item 11" for it, but the cache item is number 9 |
-| 13 | `docs/FIXES.md` item 12 and `docs/EVALUATION_V2.md` section 5 | 205 principals, 206 artefacts, 9,401 transactions; "evaluated the policy 9,401 times" | `make seed` on `main` gives 206, 207 and 9,396 |
-| 14 | `CLAUDE.md`, stack, layout and commands | `z3-solver` in the stack; directories `verifier/`, `lifecycle/`, `audit/`, `bench/`; `make bench` and `make verify` as commands | None of these exists. `make bench` calls `bench.run` and `make verify` calls `adce.verifier.mutate`, neither of which exists, so both targets fail |
-| 15 | `docs/API.md` | Endpoints for artefacts, policies, audit and lifecycle; an adapter directory `src/adce/ingest/adapters/` | Only `GET /v1/health` exists, and there is no adapters directory |
-| 16 | `docs/ARCHITECTURE.md` sections 1, 3.1 and 5 | Diagram shows the verifier, pg_cron jobs and the hash chain. Ingestion "enqueues a compile task". A `MISSING_PURPOSE` metric | None built. No `compile_task` table exists. `cron.job` is empty |
-| 17 | `docs/POLICY_COMPILER.md` sections 3 and 5 | The IR and SMT variables are keyed on `artefact_id`, with no category function | Enforcement is keyed on `lineage_id` and includes the category condition. The IR and SMT sections were not updated for decisions D2 and D4 (and neither is built) |
-| 18 | `docs/DATA_MODEL.md` section 8 and ARCHITECTURE section 1 | `consent_event` is hash-chained by an insert trigger | No trigger exists. `adce_app` holds `INSERT` on it, so today an application could write audit rows with arbitrary hash values |
-| 19 | `docs/ROADMAP.md` M3 | All boxes unchecked | Much of M3 landed, recorded in ROADMAP_V2 instead |
-| 20 | `src/adce/seed/generate.py` docstring | "Governed tables have forced RLS with SELECT-only policies, so no ordinary role can insert into them" | `adce_app` has insert, update and delete policies since FIXES item 2 |
-| 21 | `docker-compose.yml` | Sets `SOLVER_TIMEOUT_SECONDS` for the API | Nothing reads it |
+| # | Document and place | Says | Code or catalog shows | Status |
+|---|---|---|---|---|
+| 1 | `README.md`, "What this repository is right now" | "forced RLS with hand-written reference policies" | Policies are rendered from `semantics.py` and installed by `install.py`. The hand-written ones from migration 005 are dropped at install (decision D8) | Fixed in Phase 1 |
+| 2 | `README.md`, reading order | Nine documents | Omits DECISIONS, FIXES, SIGNING and the four `_V2` documents | Fixed in Phase 1 |
+| 3 | `README.md`, roles table, and ARCHITECTURE section 6 | Four roles. ARCHITECTURE describes `adce_app` as holding `INSERT` on governed tables | Correct roles, but `adce_app`'s `INSERT` is column-scoped since migration 018 | Fixed in Phase 1 |
+| 4 | `docs/FIXES.md` item 14 | Purpose is set with `set_config(..., true)` rather than `SET LOCAL`; lists five roles including `adce_fence` and `adce_auditor` | The code uses `SET LOCAL` with `sql.Literal`, and `set_config` is revoked from runtime roles. `adce_fence` and `adce_auditor` do not exist | Fixed in Phase 1 |
+| 5 | `docs/DATA_MODEL.md` section 7 | "Every governed table carries four policies", followed by a table of six | Six per table, 24 in total | Fixed in Phase 1 |
+| 6 | `docs/DATA_MODEL.md` section 7, last bullets, and `docs/TESTING.md` section 3 check 2 | Check 2 is "at least one policy" | The implemented check 2 is "every granted operation has a policy" (the TESTING_V2 replacement) | Fixed in Phase 1 |
+| 7 | `docs/TESTING.md` section 3 | Seven invariant checks | Checks 1 to 8, 12 and 13 implemented. 9, 10 and 11 are specified in TESTING_V2 and not implemented | Fixed in Phase 1 |
+| 8 | `docs/TESTING.md` section 4 | Fixtures are built through the real ingestion path | The seed loads directly as the superuser. Every seeded `source_doc_id` is `seed:<id>` and MongoDB is empty, so CLAUDE.md invariants 5 and 9 do not yet hold for seeded data (FIXES item 12, pending) | Documented in Phase 1; the code change is FIXES item 12, Phase 3 |
+| 9 | `docs/DATA_MODEL.md` section 1 | `content_digest` is the sha256 of the signing input | Migration 002's comment says "sha256 of canonical raw document". The seed hashes a sorted `json.dumps` of a different, simplified document shape, so seeded digests are neither | Fixed in Phase 1 (seed changed, migration 020) |
+| 10 | `docs/PRD.md` FR3.3 | Lists the conditions for a visible row without the category condition | Condition 6 is installed on every policy (decision D2) | Fixed in Phase 1 |
+| 11 | `docs/PRD.md` FR4.5 and section 7 | FR4.5 still says the retained record "does not identify the principal". Section 7 lacks the retained-evidence statement | Decision D5 and FIXES item 10 say FR4.5 was to be reworded and section 7 extended. Neither edit was made | Fixed in Phase 1 |
+| 12 | `docs/EVALUATION.md` E2 | A cache arm "in the enforcement path" | Decision D6 chose an external simulator. The rewording (FIXES item 9) was not made. Decision D6 also cites "FIXES.md item 11" for it, but the cache item is number 9 | Fixed in Phase 1 |
+| 13 | `docs/FIXES.md` item 12 and `docs/EVALUATION_V2.md` section 5 | 205 principals, 206 artefacts, 9,401 transactions; "evaluated the policy 9,401 times" | `make seed` on `main` gives 206, 207 and 9,396 | Fixed in Phase 1 |
+| 14 | `CLAUDE.md`, stack, layout and commands | `z3-solver` in the stack; directories `verifier/`, `lifecycle/`, `audit/`, `bench/`; `make bench` and `make verify` as commands | None of these exists. `make bench` calls `bench.run` and `make verify` calls `adce.verifier.mutate`, neither of which exists, so both targets fail | Fixed in Phase 1 |
+| 15 | `docs/API.md` | Endpoints for artefacts, policies, audit and lifecycle; an adapter directory `src/adce/ingest/adapters/` | Only `GET /v1/health` exists, and there is no adapters directory | Fixed in Phase 1 (status stated; endpoints themselves are Phase 3) |
+| 16 | `docs/ARCHITECTURE.md` sections 1, 3.1 and 5 | Diagram shows the verifier, pg_cron jobs and the hash chain. Ingestion "enqueues a compile task". A `MISSING_PURPOSE` metric | None built. No `compile_task` table exists. `cron.job` is empty | Fixed in Phase 1 (status column in ARCHITECTURE section 2) |
+| 17 | `docs/POLICY_COMPILER.md` sections 3 and 5 | The IR and SMT variables are keyed on `artefact_id`, with no category function | Enforcement is keyed on `lineage_id` and includes the category condition. The IR and SMT sections were not updated for decisions D2 and D4 (and neither is built) | Fixed in Phase 1 |
+| 18 | `docs/DATA_MODEL.md` section 8 and ARCHITECTURE section 1 | `consent_event` is hash-chained by an insert trigger | No trigger exists. `adce_app` holds `INSERT` on it, so today an application could write audit rows with arbitrary hash values | Fixed in Phase 1 (INSERT revoked by migration 021; trigger is Tier 2) |
+| 19 | `docs/ROADMAP.md` M3 | All boxes unchecked | Much of M3 landed, recorded in ROADMAP_V2 instead | Fixed in Phase 1 |
+| 20 | `src/adce/seed/generate.py` docstring | "Governed tables have forced RLS with SELECT-only policies, so no ordinary role can insert into them" | `adce_app` has insert, update and delete policies since FIXES item 2 | Fixed in Phase 1 |
+| 21 | `docker-compose.yml` | Sets `SOLVER_TIMEOUT_SECONDS` for the API | Nothing reads it | Remaining: the verifier reads it in Phase 2 |
 
 ---
 
@@ -1152,7 +1152,7 @@ python -m venv .venv && . .venv/bin/activate   # Windows Git Bash: . .venv/Scrip
 make install     # pip install -e ".[dev]"
 make keys        # random Consent Manager key pairs into seed/keys/ (git-ignored)
 make up          # docker compose up -d --build --wait
-make migrate     # 19 migrations as adce_owner, then the policy installer
+make migrate     # 21 migrations as adce_owner, then the policy installer
 make seed        # synthetic data, seed 20261005, loaded as the superuser
 make test        # unit, adversarial and integration suites
 ```
@@ -1160,8 +1160,8 @@ make test        # unit, adversarial and integration suites
 What you should see:
 
 - `make migrate` prints one `applied NNN_...sql` line per migration on an empty database. It then prints a `WARNING` that it installed 24 unverified policies under `--pre-m6-unverified`, and an `installed policies on app.<table>` line for each of the four tables. The warning is expected until the verifier exists.
-- `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `3861293d04ce339a3246352e578aab9b51689c2f67bd325179da28dd4dbe2399`.
-- `make test` ends with `414 passed`.
+- `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `ea5c136aec73f5e3f81775457cc874f9dc85bb3344dfc2c9dafb6c6c0e0af2d4`.
+- `make test` ends with `422 passed`.
 - `curl localhost:8000/v1/health` returns `"status":"ok"` with `"unverifiedPolicies":24`.
 
 **Wall-clock durations observed while writing this.** These were taken on 2026-11-01 on one Windows 11 machine with Docker Desktop and all images already built, so they are not clean-clone or cold-cache figures. They are for orientation only, not performance measurements; the project's rule is that measurements come from `make bench`, which does not exist yet.
@@ -1225,7 +1225,7 @@ A related edge case: a role may preset a purpose for its own future sessions wit
 
 **10. Consent metadata is not governed.** The consent tables have no RLS, and `adce_app` can read all of them, including every principal's handle.
 
-**11. The audit log is not tamper-evident yet.** There is no hash trigger, and `adce_app` can insert rows with arbitrary hash values. When built, a hash chain detects edits but cannot detect truncation of its tail. That is why the design exports the head hash for external anchoring.
+**11. The audit log is not tamper-evident yet.** There is no hash trigger, so the owner and the lifecycle role, which may insert events, could insert rows with arbitrary hash values. `adce_app` can no longer insert at all (migration 021). When built, a hash chain detects edits but cannot detect truncation of its tail. That is why the design exports the head hash for external anchoring.
 
 **12. Seeded data bypasses ingestion.** Artefacts in the seeded database have no signed evidence in MongoDB and no verified signature.
 

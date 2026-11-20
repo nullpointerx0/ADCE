@@ -440,3 +440,30 @@ def test_lifecycle_has_no_access_to_principals(owner_conn):
             "SELECT has_any_column_privilege('adce_lifecycle', 'consent.data_principal', %s)",
             (privilege,),
         ).fetchone()[0], privilege
+
+
+def test_7c_adce_app_cannot_write_the_audit_log(owner_conn):
+    # Audit events are written by projection and withdrawal (as the owner) and
+    # by the lifecycle worker; an application has no reason to add one, and
+    # with no hash trigger yet it could add rows with any hash it likes.
+    assert not owner_conn.execute(
+        "SELECT has_table_privilege('adce_app', 'consent.consent_event', 'INSERT')"
+    ).fetchone()[0]
+    assert owner_conn.execute(
+        """
+        SELECT a.attname FROM pg_attribute a
+        WHERE a.attrelid = 'consent.consent_event'::regclass AND a.attnum > 0
+          AND has_column_privilege('adce_app', a.attrelid, a.attnum, 'INSERT')
+        """
+    ).fetchall() == []
+
+
+def test_7c_adce_app_insert_into_the_audit_log_is_refused(app_conn):
+    import psycopg
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        app_conn.execute(
+            "INSERT INTO consent.consent_event (artefact_id, event_type, actor, prev_hash, hash)"
+            " SELECT artefact_id, 'GRANTED', 'attacker', repeat('0', 64), repeat('f', 64)"
+            " FROM consent.consent_artefact LIMIT 1"
+        )

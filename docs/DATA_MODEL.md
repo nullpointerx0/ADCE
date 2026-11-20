@@ -355,7 +355,8 @@ GRANT UPDATE (txn_id, account_id, amount, txn_time, merchant_category) ON app.tx
 -- collected_at, which always takes its default. Likewise per table.
 GRANT INSERT (txn_id, account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
   ON app.txn TO adce_app;
-GRANT INSERT ON consent.consent_event TO adce_app;   -- insert only, never update or delete
+-- consent.consent_event: no grant to adce_app. Migration 006 granted INSERT;
+-- migration 021 revoked it, since nothing in an application writes audit events
 
 -- adce_lifecycle (migration 010): targets and deletes, cannot read row contents
 GRANT DELETE ON app.customer, app.account, app.txn, app.loan_application TO adce_lifecycle;
@@ -373,4 +374,4 @@ GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;
 GRANT USAGE ON SCHEMA cron TO adce_lifecycle;
 ```
 
-The application can append audit entries but can never modify them. Nothing except the migration owner may update or delete `consent_event`.
+The application can neither append audit entries nor modify them (migration 021, invariant check 7c). Events are written by projection and withdrawal, as the owner, and by the lifecycle worker, which holds `INSERT` only. Nothing except the migration owner may update or delete `consent_event`.

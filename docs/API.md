@@ -4,6 +4,8 @@ FastAPI service. JSON over HTTP. No authentication in the reference implementati
 
 Base path: `/v1`
 
+**Status, 2026-11-20: only `GET /v1/health` is built.** Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
+
 ## 1. Artefact format (reference)
 
 Modelled on the Account Aggregator consent artefact. The shape is read by the adapter in `src/adce/ingest/adapters/`, so the official Consent Manager format can be added as a second adapter without touching anything else.

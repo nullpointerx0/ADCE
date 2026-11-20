@@ -1,8 +1,10 @@
 """String members carry no control characters (SIGNING.md section 6a item 10).
 
 Python's ``$`` matches before a trailing newline, and jsonschema searches
-patterns, so every anchored pattern in the schemas admits a value ending in
-"\\n". The control-character rule is what refuses it. Each document here is
+patterns, so a pattern written ``^...$`` would admit a value ending in "\\n".
+The schemas therefore end every pattern in ``$(?!\\n)``, which means the same
+under ECMA-262 and Python, and the control-character rule refuses the newline
+independently. Each document here is
 validly signed with a throwaway key, so the refusal is the schema's at step 3
 and not the signature's at step 6.
 """
@@ -69,3 +71,54 @@ def test_a_control_character_anywhere_is_schema_invalid(changes):
 def test_printable_non_ascii_is_accepted(text):
     # The rule is C0, DEL and C1 only; it is not an ASCII rule.
     verify(artefact(purposes=[{"code": "LOAN_ASSESSMENT", "text": text}]), REGISTRY)
+
+
+def _patterns(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "pattern":
+                yield value
+            else:
+                yield from _patterns(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _patterns(item)
+
+
+SAMPLES = {  # one value each pattern must accept
+    "uuid": "8f1c2b64-3d5e-4a7f-9b1c-6e2d8a4f0b37",
+    "timestamp": "2026-10-05T00:00:00Z",
+    "code": "LOAN_ASSESSMENT",
+    "signature": "AbC_-9",
+}
+
+
+@pytest.mark.parametrize("schema", ["consent_artefact.json", "consent_withdrawal.json"])
+def test_every_schema_pattern_refuses_a_trailing_newline_by_itself(schema):
+    import re
+    from importlib import resources
+
+    document = json.loads(resources.files("adce.ingest").joinpath("schemas", schema).read_text())
+    patterns = set(_patterns(document))
+    assert patterns
+    for pattern in patterns:
+        accepted = [v for v in SAMPLES.values() if re.search(pattern, v)]
+        assert accepted, f"no sample matches {pattern!r}"
+        for value in accepted:
+            assert re.search(pattern, value + "\n") is None, (pattern, value)
+
+
+def test_schema_validation_alone_refuses_a_code_ending_in_newline():
+    # The schema validator by itself, without the control-character rule.
+    from pathlib import Path
+
+    from adce.ingest.signing import _validator
+
+    path = Path(__file__).resolve().parents[1] / "vectors" / "signing" / "vectors.json"
+    with open(path, encoding="utf-8") as f:
+        vectors = json.load(f)["vectors"]
+    document = json.loads(next(v["raw"] for v in vectors if v["id"] == "V1"))
+    assert not list(_validator("CONSENT_ARTEFACT").iter_errors(document))
+    document["categories"] = [document["categories"][0] + "\n"]
+    errors = list(_validator("CONSENT_ARTEFACT").iter_errors(document))
+    assert any("does not match" in e.message for e in errors)
