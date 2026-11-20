@@ -4,6 +4,8 @@ Fourteen weeks. Each milestone has a definition of done that is checkable, not a
 
 Build in this order. The dependency that matters: enforcement must work and be proven unbypassable before anything is measured, because performance numbers for a leaky system are meaningless.
 
+**Status, 2026-11-20.** Ticked boxes are built and tested on `main`; each tick names its evidence. Unticked boxes are designed, not built. From M2 onward the plan is superseded by `ROADMAP_V2.md`, which records the same status.
+
 ---
 
 ## M0: Verification of the gap (week 1, before any code)
@@ -26,7 +28,9 @@ Not optional. An earlier version of this project claimed a gap that turned out t
 - [x] `adce_owner` and `adce_app` roles with the privilege split in `docs/DATA_MODEL.md` section 9.
 - [x] Session helper that refuses to open a connection without a declared purpose.
 - [x] Seed generator producing principals, artefacts and governed rows from a fixed seed.
-- [ ] Invariant checks from `docs/TESTING.md` section 3 running in CI. (Checks pass locally; `.github/workflows/ci.yml` written but not yet run on a CI host.)
+- [x] Invariant checks from `docs/TESTING.md` section 3 running in CI. Observed with `gh run list`: workflow `ci` passed on every push from 2026-11-01, latest on `main` at `7a0caa7` (run 41369962387, `414 passed`).
+
+M1 also delivered work planned for M3: forced RLS on every governed table, the first policies, their supporting indexes, attacks A1 to A3, A6 and C1 to C6, pg_cron, pgcrypto and `/v1/health` (commit `2bfded2`).
 
 **Done when:** `docker compose up && make migrate && make seed && make test` succeeds on a clean machine, and the invariant checks pass.
 
@@ -34,8 +38,8 @@ Not optional. An earlier version of this project claimed a gap that turned out t
 
 ## M2: Ingestion and evidence (weeks 3 to 5)
 
-- [ ] Artefact schema validation and the adapter interface.
-- [ ] Signature verification over canonical signed fields.
+- [ ] Artefact schema validation and the adapter interface. (Schema validation is built inside `src/adce/ingest/signing.py`; the adapter interface is not.)
+- [x] Signature verification over canonical signed fields. Built as a library per `SIGNING.md`: `src/adce/ingest/signing.py`, 47 committed vectors (V1 to V46 and V6b), `tests/unit/test_signing_vectors.py` (commits `3bdaf9a` to `c154c35`). No HTTP endpoint calls it yet.
 - [ ] MongoDB evidence write, raw string preserved byte for byte.
 - [ ] Projection into PostgreSQL in one transaction with purposes, categories and the `GRANTED` event.
 - [ ] Idempotent replay, conflict detection by content digest, supersession.
@@ -51,12 +55,12 @@ Not optional. An earlier version of this project claimed a gap that turned out t
 
 This is the point where the system either works or does not.
 
-- [ ] Hand-written reference policy for one governed table, to establish the predicate shape before the compiler generates it.
-- [ ] Forced RLS on all governed tables with policies granted to `adce_app`.
-- [ ] Policy-supporting indexes.
-- [ ] Groups A, B and C of the adversarial suite passing.
-- [ ] The pooled-connection leak test (A4) passing, which usually requires fixing session handling.
-- [ ] Documented behaviour for superuser (C2) and for the plain versus `security_invoker` view difference (B2).
+- [x] Hand-written reference policy for one governed table, to establish the predicate shape before the compiler generates it. Migration 005; since replaced by policies rendered from `semantics.py` (DECISIONS.md D8).
+- [x] Forced RLS on all governed tables with policies granted to `adce_app`. Invariant check 1 and check 2, `tests/adversarial/test_invariants.py`.
+- [x] Policy-supporting indexes. Invariant check 6.
+- [ ] Groups A, B and C of the adversarial suite passing. Group C passes (C1 to C6). Group A passes except A5, which is not written. Group B has only B10; B1 to B9 are not written, apart from B5's assertion as invariant check 5.
+- [x] The pooled-connection leak test (A4) passing, which usually requires fixing session handling. `test_purpose_does_not_leak_to_next_pooled_request`.
+- [ ] Documented behaviour for superuser (C2) and for the plain versus `security_invoker` view difference (B2). C2 is documented and tested (`test_c2_superuser_is_not_filtered_documented_limitation`); B2 is not tested.
 
 **Done when:** every attack in groups A, B and C is blocked or documented as an accepted limitation with a reason.
 
@@ -65,6 +69,8 @@ This is the point where the system either works or does not.
 ---
 
 ## M4: Lifecycle (weeks 7 to 9)
+
+Built ahead of M4: the `adce_lifecycle` role and its erasable `SELECT` and `DELETE` policies, tested by attack D9 (commit `584de31`). Nothing yet runs them.
 
 - [ ] Withdrawal endpoint: status change, audit event and erasure task in one transaction.
 - [ ] Erasure job over queued tasks, idempotent and resumable.

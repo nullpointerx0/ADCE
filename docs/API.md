@@ -14,6 +14,8 @@ Modelled on the Account Aggregator consent artefact. The shape is read by the ad
 
 ### POST /v1/artefacts
 
+**Status: designed, not built (M2).**
+
 Ingest a new or amended artefact.
 
 **Body:** the artefact document above.
@@ -32,6 +34,8 @@ Nothing is written to PostgreSQL unless the signature verifies and the raw docum
 
 ### POST /v1/artefacts/{artefactId}/withdraw
 
+**Status: designed, not built (M4).** The only endpoint built is `GET /v1/health`.
+
 **Body:** signed withdrawal document.
 
 **Responses**
@@ -41,7 +45,7 @@ Nothing is written to PostgreSQL unless the signature verifies and the raw docum
 | 202 | Withdrawal applied, erasure queued. Body: `{artefactId, status: "WITHDRAWN", excludedAt, erasureTaskId, dueAt}` |
 | 404 | Unknown artefact |
 | 409 | Artefact is not `ACTIVE` |
-| 422 | Signature invalid or withdrawal does not match the target artefact |
+| 422 | Signature invalid, `WITHDRAWAL_ISSUER_MISMATCH`, or the signed `targetArtefactId` differs from the path's `artefactId` (`SCHEMA_INVALID`; gate decision G2-1, DECISIONS.md) |
 
 `excludedAt` is the commit timestamp, and is the value the evaluation harness uses as the start of withdrawal-to-exclusion latency.
 

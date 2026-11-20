@@ -218,7 +218,7 @@ The comparison is worth keeping and the invariant is worth more. B is also the c
 
 1. `bench/sim/cache_sim.py` reads `bench/results/<timestamp>/events.jsonl` and emits stale-read counts and durations per TTL value. Nothing under `src/adce/` imports it, and CI asserts that.
 2. Every plot and table from it carries the word "simulated" in the caption and the axis label, not only in a footnote.
-3. EVALUATION E2 is reworded to describe a simulated arm. FIXES.md item 11.
+3. EVALUATION E2 is reworded to describe a simulated arm. FIXES.md item 9. *(Corrected 2026-11-20: this said item 11, which is the invariant check 2 item.)* Done 2026-11-20.
 
 ---
 
@@ -285,3 +285,49 @@ Also added during item 1 and not asked for by FIXES: a governed row's `(artefact
 ### Related: assumptions without a solver
 
 `semantics.ASSUMPTIONS` records the at-most-one-ACTIVE-per-lineage invariant with the index that enforces it, and a test checks the index exists. Correct for now, since no SMT encoder exists yet. At M6 this acquires the symmetry POLICY_COMPILER section 3 already applies to conjuncts: **an entry in `ASSUMPTIONS` with no SMT encoder is a build failure**, exactly as a conjunct kind with only one renderer is.
+
+---
+
+## Gate decisions, 2026-11-20
+
+Recorded at the start of the completion plan (gates G1, G3 and the first G2 list). Each is binding on later documents and code in the same way as D1 to D8.
+
+### G1. Schedule and scope
+
+- Hard deadline 2026-12-04. Feature freeze 2026-12-01: after it, only fixes, documentation, demo work and the final tag.
+- Work runs in three tiers, in order, none skipped. Tier 1: documentation brought in line with the code, M6 verifier, M2 ingestion with M4 lifecycle, the E2 and E3 harness, the demo. Tier 2: the rest of M3, M5 with the compile queue, the remaining experiments. Tier 3: features F1, F2, F5, F3, F4, in that order.
+- Tier 3 is pre-authorised to be cut for time at the freeze: a feature not fully tested and merged by then is reported as designed, not built. Cutting any Tier 1 or Tier 2 item needs an explicit decision.
+- Tags: `v1-baseline` (main at `7a0caa7`, the reference for comparisons), then `v1.0-must`, `v1.0-doable`, `v1.0-all` at the end of each tier.
+
+### G2-1. Withdrawal endpoint
+
+`POST /v1/artefacts/{artefactId}/withdraw`, as API.md section 2 specifies. The signed body's `targetArtefactId` must equal the path's `artefactId`; a mismatch is `SCHEMA_INVALID`, 422, with no new error code, and is a group F attack test.
+
+### G2-2. Mutations deferred to Tier 3
+
+M1 to M10, M16, M17 and artefact mutations A1 to A6 are implemented with the verifier (M6). M11 to M15 test features F1, F4 and F5, so they cannot exist before those features: they appear in the mutation table as "deferred to Tier 3", never omitted, and each is implemented when its feature lands. Reports state "17 compiler mutations plus 6 artefact mutations, of which N implemented", with N given.
+
+### G2-3. Where the erasure pepper lives
+
+The erasure worker is a Python process connecting as `adce_lifecycle`. It issues `SET LOCAL adce.pepper` from its own environment inside the erasure transaction, as D5 specifies, and everything that touches the pepper (handle pseudonymisation, erasure-record digests) runs there. The expiry and data-life sweeps run as pg_cron jobs only if a pg_cron job is shown to run as `adce_lifecycle` with its narrow privileges; otherwise they run from the same worker on a timer. D5 is amended with whichever is verified.
+
+### G2-4. Erasure order over an unclosed foreign-key graph
+
+The figures for uncovered parents with covered children are re-measured against the current seed with a saved query, and only measured figures are recorded. The erasure-order test builds its own unclosed graph (an uncovered parent with covered children) as a test fixture rather than depending on the seed.
+
+### G2-5. Experiment numbering
+
+EVALUATION.md's numbering is used. Tier 1 builds E2 (the withdrawal path) and E3 (read-path overhead), and E1 (the correctness matrix) if it can be generated cheaply from the test results; otherwise E1 moves to Tier 2 with E4 and E5.
+
+### G2-6. Negative controls
+
+The demonstration's negative controls are seven: category, clock, quoting, prefix, jcs, lifecycle and lineage. The `set_config` toggle is a scripted demonstration step, not a control.
+
+### G2-7. The demonstration branch
+
+`demo/presentation` is merged into `main` as its own commit, with CI green, so that `main` is the single final artefact. The rule that made the branch safe stays: demonstration code lives only under `demo/` and never edits `src/`, `migrations/` or `tests/`. The branch and the tag `demo-2026-11-02` are kept unchanged.
+
+### G3. Tooling
+
+Installed locally, in project scope and excluded from git: the `frontend-design` skill (`anthropics/skills`, Apache-2.0), copied with `gh` rather than a third-party installer; and the `web-design-guidelines` skill (`vercel-labs/agent-skills`), with its rules pinned to `vercel-labs/web-interface-guidelines` commit `434b7f91364665f2f733b310ec54809bf8f37937` instead of fetched live on every run. `codebase-memory-mcp` was not installed.
+

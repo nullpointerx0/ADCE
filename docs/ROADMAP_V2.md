@@ -4,6 +4,8 @@ Replaces ROADMAP.md from M2 onward. M1 is complete. The revision reflects three 
 
 Weeks are indicative. The ordering is not.
 
+**Status and schedule, 2026-11-20.** Items marked `[x]` are built and tested on `main`. Everything else in this file is designed, not built. Work now runs in three tiers against a hard deadline of 2026-12-04 (DECISIONS.md, gate decisions of 2026-11-20): Tier 1 is the honesty sweep, M6, M2 with M4, the E2 and E3 harness and the demo; Tier 2 is the rest of M3, M5 and the remaining experiments; Tier 3 is the five features F1 to F5. Feature freeze is 2026-12-01; any Tier 3 feature not fully tested and merged by then stays designed, not built.
+
 ## Before M2: the decision gate (now)
 
 Not a milestone, a gate. Nothing in M2 should start until these are done, because each one changes code that M2 writes.
@@ -16,7 +18,7 @@ Not a milestone, a gate. Nothing in M2 should start until these are done, becaus
 - [x] FIXES.md item 6, `clock_timestamp()`
 - [ ] FIXES.md item 7, audit hash trigger pulled into M2
 - [x] FIXES.md item 13, remove and rotate the committed test key
-- [ ] FIXES.md item 15, confirm CI has run, then tick the last M1 box
+- [x] FIXES.md item 15, confirm CI has run, then tick the last M1 box. Observed with `gh run list`: workflow `ci` passed on every push since 2026-11-01, latest on `main` at `7a0caa7` (run 41369962387)
 
 FIXES.md item 12 (rebuild the seed through ingestion) is deliberately **not** on this list: it needs the M2 ingestion path, which does not exist yet, so it lands with M2 ("Seed rebuilt through real ingestion" below). What the gate needs from signing is that the format is settled, and it is; it freezes when item 12 signs the first fixture.
 
@@ -85,7 +87,9 @@ Runs in parallel with M5. This is the milestone that must not be compressed.
 
 **Done when:** generated policies replace the hand-written ones with no change in adversarial results, and `/v1/health` reports `unverifiedPolicies: 0`.
 
-## M6b. Features (weeks 10 to 13, interleaved)
+## M6b. Features (Tier 3: planned, not built)
+
+None of F1 to F5 has code, tables, roles or tests as of 2026-11-20. Under the tiered schedule they come after Tier 1 and Tier 2, and any feature not fully tested and merged by the 2026-12-01 freeze is reported as designed, not built. The Tier 3 build order is F1, F2, F5, F3, F4; it supersedes the numbered order below, whose contents still apply.
 
 Ordered by what each one blocks. F1 and F5 touch `semantics.py`, so they land while M6 is active rather than after it.
 

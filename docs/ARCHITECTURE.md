@@ -37,18 +37,22 @@
                    Applications, reports, dashboards
 ```
 
+The map shows the whole design. Section 2 says which parts are built.
+
 ## 2. Why each component exists
 
-| Component | Responsibility | Why not elsewhere |
-|---|---|---|
-| Ingestion service | Receive, verify, store, project | Signature verification needs crypto libraries and should fail before any database write |
-| MongoDB | Immutable raw artefacts | The signature verifies only over the unaltered document, and its shape varies by issuer and will change when the official standard lands |
-| Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable |
-| Policy compiler | Artefact to RLS predicate | Hand-written policies drift from the artefacts they are supposed to represent |
-| Verifier | Prove the predicate matches the artefact | Generation without proof is unverified code generation |
-| RLS policies | Filter every query | The only enforcement point no access path can bypass |
-| Lifecycle jobs | Erasure and expiry | Must run without an external request, since expiry has no requester |
-| Audit log | Tamper-evident history | Needed to demonstrate what happened after the fact |
+Status as of 2026-11-20. "Built" means code on `main` with passing tests; "designed" means specified here and not built.
+
+| Component | Responsibility | Why not elsewhere | Status |
+|---|---|---|---|
+| Ingestion service | Receive, verify, store, project | Signature verification needs crypto libraries and should fail before any database write | Verification built as a library (`src/adce/ingest/signing.py`); HTTP endpoint, evidence write and projection designed (M2) |
+| MongoDB | Immutable raw artefacts | The signature verifies only over the unaltered document, and its shape varies by issuer and will change when the official standard lands | Service runs; nothing writes to it yet (M2) |
+| Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable | Built |
+| Policy compiler | Artefact to RLS predicate | Hand-written policies drift from the artefacts they are supposed to represent | Built in part: `semantics.py` renders the policies and `install.py` installs them; no IR yet (M6) |
+| Verifier | Prove the predicate matches the artefact | Generation without proof is unverified code generation | Designed (M6); policies are installed through the documented pre-M6 bypass |
+| RLS policies | Filter every query | The only enforcement point no access path can bypass | Built: 24 forced policies on 4 governed tables |
+| Lifecycle jobs | Erasure and expiry | Must run without an external request, since expiry has no requester | The deletion policies are built and tested (attack D9); the jobs are designed (M4) |
+| Audit log | Tamper-evident history | Needed to demonstrate what happened after the fact | Table built; hash chain designed (FIXES item 7, M5) |
 
 ## 3. Request flows
 
@@ -119,7 +123,7 @@ Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than 
 | MongoDB unavailable | 503, no PostgreSQL write; evidence must exist before enforcement |
 | Crash between evidence and projection | Reconciliation job finds raw documents with no artefact row and reprojects them |
 | Verification fails | Policy not installed, artefact remains ingested but marked unenforceable, alert raised. Fail closed: with no installed policy, governed rows are not visible |
-| Session purpose unset | Zero rows, no error. Logged as a `MISSING_PURPOSE` metric |
+| Session purpose unset | Zero rows, no error (built and tested). The `MISSING_PURPOSE` metric is designed, not built |
 | Erasure job fails mid-run | Tasks are idempotent and retried; partial erasure is safe because rows already deleted are skipped |
 | Audit chain verification fails | Verification reports the first bad entry and stops; the system keeps running, since the log is evidence, not a control |
 
@@ -127,10 +131,13 @@ Identical to 3.4 from step 3 onward, triggered by the scheduled job rather than 
 
 Docker Compose with three services: `postgres` (with `pgcrypto` and `pg_cron`), `mongo`, and `api`. One shared network, named volumes for both databases. Service versions pinned exactly, because measurements must be reproducible.
 
-PostgreSQL roles (the bootstrap superuser is `postgres`, never `adce_owner`):
-- `adce_owner`: created by the container bootstrap, not a superuser; owns schema, runs migrations, is never used by the application
-- `adce_app`, migration `001`: `SELECT`, `INSERT`, `DELETE` and column-scoped `UPDATE` on governed tables, `SELECT` on consent tables, no ownership, not superuser
-- `adce_lifecycle`, migrations `010` and `012`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; in schema `consent`, `SELECT` only on the erasable predicate's inputs and the erasure queue, and no access to `data_principal`; runs the pg_cron lifecycle jobs; no ownership, not superuser
+PostgreSQL roles that exist (checked against `pg_roles` on 2026-11-20):
+- `postgres`: the image's bootstrap superuser. Used by the container bootstrap, the seed loader and the superuser cases in the adversarial suite. Never used by the application. A superuser ignores forced RLS, which is why no ADCE role is one (attack C2)
+- `adce_owner`: created by the container bootstrap, not a superuser; owns the schemas, runs migrations and the policy installer, is filtered by forced RLS like any other role, is never used by the application
+- `adce_app`, migration `001`: `SELECT` and `DELETE` on governed tables, column-scoped `INSERT` (every column except `collected_at`, migration `018`) and column-scoped `UPDATE` (every column except `artefact_id`, `lineage_id` and `collected_at`, migration `009`), `SELECT` on consent tables, no ownership, not superuser
+- `adce_lifecycle`, migrations `010`, `012` and `019`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; in schema `consent`, `SELECT` only on the erasable predicate's inputs and the erasure queue, and no access to `data_principal` or `table_category`; will run the lifecycle jobs (M4, not built); no ownership, not superuser
+
+Roles designed and not built: `adce_fence` (feature F1), `adce_auditor` (feature F5) and `adce_constraint` (feature F2), all in `FEATURES_V2.md`.
 
 ## 7. What is deliberately not in the architecture
 

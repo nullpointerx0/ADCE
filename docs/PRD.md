@@ -64,7 +64,7 @@ A PostgreSQL-based system that:
 ### FR3 Enforcement
 - FR3.1 Every governed table has forced row-level security.
 - FR3.2 A session declares its purpose per transaction.
-- FR3.3 A query returns a row only if an artefact covers it, is `ACTIVE`, is within its validity window, covers the declared purpose, and the row is within its permitted data life.
+- FR3.3 A query returns a row only if an artefact covers it, is `ACTIVE`, is within its validity window, covers the declared purpose, covers the data category of the row's table, and the row is within its permitted data life. (The category condition was added by DECISIONS.md D2; the six conditions are written once in `src/adce/compiler/semantics.py`.)
 - FR3.4 An unset, empty or unknown purpose yields zero rows.
 - FR3.5 Enforcement applies through views, functions, joins and subqueries, not only direct table access.
 
@@ -73,7 +73,7 @@ A PostgreSQL-based system that:
 - FR4.2 Exclusion from query results is effective at commit, with no cache invalidation step.
 - FR4.3 A scheduled job performs physical erasure of governed rows for withdrawn and expired artefacts.
 - FR4.4 Data life expiry is detected and processed without an external request.
-- FR4.5 After erasure, a minimal processing record is retained that does not identify the principal.
+- FR4.5 Erasure deletes the principal's governed rows and replaces `data_principal.cm_handle` with a peppered HMAC. The record retained afterwards contains no plaintext identifier, and no linkage to the principal that is reversible without the deployment pepper: erasure records identify what was erased by a peppered digest over identifiers only, never over row contents. Consent evidence (the artefact row, its audit events and the raw signed document) is retained; see section 7. (Reworded 2026-11-20 per DECISIONS.md D5 and FIXES.md item 10. The earlier wording, "does not identify the principal", was not true of the design, since the evidence still names the principal.)
 - FR4.6 Erasure is recorded as an `ERASED` event.
 
 ### FR5 Audit
@@ -103,6 +103,7 @@ A PostgreSQL-based system that:
 - Real personal data of any kind. Synthetic only.
 - Legal determination of compliance.
 - Erasure from backups and replicas. State this limitation explicitly in the report rather than implying coverage.
+- Erasure of consent evidence. After erasure the consent artefact row, its audit events and the raw signed document in MongoDB are retained, and the raw document names the principal. This is deliberate (DECISIONS.md D5): erasing personal data and keeping a record of what was consented to pull in opposite directions, and the consent artefact is that record. The project states the tension rather than claiming to resolve it, and makes no legal determination about it.
 
 ## 8. Success criteria
 

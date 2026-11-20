@@ -1,6 +1,8 @@
 # Evaluation
 
-Four experiments. E2 is the one that is not in the prior work, so it gets the most care.
+Five experiments. E2 is the one that is not in the prior work, so it gets the most care.
+
+**Status, 2026-11-20: all five are planned, not built.** There is no harness yet (`bench/` does not exist). Tier 1 builds E2 and E3, and E1 if it can be generated cheaply from the test results; E4 and E5 follow in Tier 2. Each section below carries its own status line, updated as experiments land.
 
 **Rules for every experiment**
 - Fixed seed, recorded. Exact versions of PostgreSQL, MongoDB and Python recorded with every result.
@@ -11,6 +13,8 @@ Four experiments. E2 is the one that is not in the prior work, so it gets the mo
 
 ## E1: Correctness under adversarial access
 
+**Status: planned.**
+
 **Question:** can enforcement be bypassed?
 
 **Method:** run the full attack catalogue in `docs/TESTING.md` across three roles (`adce_app`, `adce_owner`, superuser) and five artefact states (active, withdrawn, expired, past data life, superseded).
@@ -20,6 +24,8 @@ Four experiments. E2 is the one that is not in the prior work, so it gets the mo
 **Why it comes first:** performance results for a system that leaks are worthless.
 
 ## E2: The withdrawal path (the contribution)
+
+**Status: planned.**
 
 **Question:** how long after a withdrawal arrives do queries stop returning the data, and how long until it is physically erased, under load?
 
@@ -45,9 +51,11 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 **Reported as:** latency distributions per load level and isolation level, plus the tail analysis explaining every case where L1 exceeded one query interval.
 
-**Comparison arm:** a caching enforcement approach, modelled on Sieve's policy caching, to show how caching trades read performance for a longer exclusion window. If a full implementation is out of scope, simulate it with a configurable cache TTL in the enforcement path and label it clearly as a simulation.
+**Comparison arm (simulated):** what a caching enforcement approach, modelled on Sieve's policy caching, would have returned. It is an external trace simulator (`bench/sim/cache_sim.py`, DECISIONS.md D6), never a cache in the enforcement path: the harness records the event trace, and the simulator replays it under a configurable TTL and reports stale reads and their duration. Nothing under `src/adce/` imports it. Every figure and table from it carries the word "simulated" in its caption and axis label. (Reworded 2026-11-20 per FIXES.md item 9; the earlier wording put the simulated cache in the enforcement path, which D6 rejected.)
 
 ## E3: Query overhead
+
+**Status: planned.**
 
 **Question:** what does enforcement cost on the read path, and where does the cost come from?
 
@@ -67,6 +75,8 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 ## E4: Storage overhead
 
+**Status: planned.**
+
 **Question:** what do consent tagging and consent state cost in space?
 
 **Measured:** bytes for the `artefact_id` column and its index per governed table, bytes for the consent schema, bytes for the audit log per thousand events, and MongoDB evidence size per artefact.
@@ -74,6 +84,8 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 **Comparison:** against the space-efficient purpose metadata approaches in the literature (Purpose Filter, DBSec 2025), as a discussion point. Do not claim a head-to-head benchmark unless you actually implement theirs.
 
 ## E5: Verifier effectiveness
+
+**Status: planned.**
 
 **Question:** does the verification catch faults, and what does it cost?
 
