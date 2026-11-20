@@ -85,7 +85,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 ## E5: Verifier effectiveness
 
-**Status: planned.**
+**Status: partly done (2026-11-20).** The mutation table with expected outcome, observed outcome, detection and solver time per mutation exists (`docs/evidence/2026-11-20_phase2/2026-11-20_mutations.md`, from `python -m adce.verifier.mutate --report`): 18 implemented, 18 detected, 0 `UNKNOWN` at the 30 second timeout. Repetitions, and verification time as a function of predicate complexity, are planned for Tier 2.
 
 **Question:** does the verification catch faults, and what does it cost?
 

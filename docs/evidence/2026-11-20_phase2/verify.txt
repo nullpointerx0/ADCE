@@ -1,0 +1,33 @@
+$ git rev-parse HEAD (plus the uncommitted Phase 2 working tree)
+17f68832d07387400718d455fbc49c68f9b4c5f8
+$ python -m adce.verifier.verify
+app.account           adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.account           adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+z3 5.3.3; 28 clauses; 159 ms
+exit=0

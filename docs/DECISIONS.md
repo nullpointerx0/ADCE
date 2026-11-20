@@ -331,3 +331,16 @@ The demonstration's negative controls are seven: category, clock, quoting, prefi
 
 Installed locally, in project scope and excluded from git: the `frontend-design` skill (`anthropics/skills`, Apache-2.0), copied with `gh` rather than a third-party installer; and the `web-design-guidelines` skill (`vercel-labs/agent-skills`), with its rules pinned to `vercel-labs/web-interface-guidelines` commit `434b7f91364665f2f733b310ec54809bf8f37937` instead of fetched live on every run. `codebase-memory-mcp` was not installed.
 
+### G2-8. What "faithful" means (2026-11-20, start of Phase 2)
+
+P, the policy side of the proof, is the policy as PostgreSQL stores it: read back from `pg_policy` with `pg_get_expr`, parsed and encoded in SMT. A, the specification side, is POLICY_COMPILER section 2 written directly in SMT in `src/adce/verifier/spec.py`, which does not import `semantics.py`. `semantics.py` stays the single source of what is installed. Chosen over proving `semantics.py`'s own objects against a second rendering of themselves, which would be circular: a mutation inside `CONJUNCTS` would change both sides and never be seen. The round trip (POLICY_COMPILER section 8 step 4) is therefore part of the proof.
+
+### D8 conditions, status 2026-11-20
+
+1. **Met.** `install.py` installs, reads back and proves every policy in one transaction and commits only if all are FAITHFUL; the `--pre-m6-unverified` bypass is removed from the code, the Makefile and the tests, and `tests/unit/test_install_guard.py` fails if it reappears.
+2. **Met.** `/v1/health` reports `verifiedPolicies`, `unverifiedPolicies` and `failedVerifications` from `consent.policy_version` and `consent.verification_result`, and counts a policy as verified only while its live text equals the proven text. It read 24, 0 and 0 after `make migrate` on 2026-11-20.
+3. Unchanged: the single-source allowlist still holds only migration 005. The mutation harness takes its fragments from `semantics.py` rather than writing predicate text.
+4. Unchanged: installation is not an online operation, and now holds its locks for the length of the proof as well (about 0.2 seconds of solver time for all 24 policies on 2026-11-20).
+
+The solver is pinned to `z3-solver==5.3.3.0`, released 2026-10-29, rather than the newest release (5.4.1.0, released 2026-11-11), so that the pinned version had been public for more than two weeks; the version is recorded with every verification result.
+

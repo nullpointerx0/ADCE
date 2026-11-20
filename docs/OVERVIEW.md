@@ -93,13 +93,13 @@ PRD section 3 lists six capabilities.
 5. Record every consent event in a tamper-evident log.
 6. Measure the lifecycle: withdrawal to exclusion, withdrawal to erasure, and the query cost of enforcement.
 
-Of these, **only item 3 is built**, plus the signature-verification library from item 1. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
+Of these, item 3 is built, with the verification half of item 2 (Phase 2, 2026-11-20) and the signature-verification library from item 1. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
 
-### The two claimed contributions: neither is built
+### The two claimed contributions: the first is built, the second is not
 
 The project claims two things that the prior work it cites does not do (PRD section 2, `README.md`).
 
-> **Contribution 1, not built: policies generated from signed artefacts, with machine-checked faithfulness.** An SMT solver (Z3) would prove that the installed policy admits exactly the rows the artefact permits. An SMT solver is a program that decides whether a logical formula can be satisfied. The proof would cover two properties, reading and creating rows, and a mutation suite would show that the prover catches deliberately broken policies.
+> **Contribution 1, built 2026-11-20: generated policies with machine-checked faithfulness.** An SMT solver, Z3, proves that every installed policy admits exactly the rows the specification permits. An SMT solver is a program that decides whether a logical formula can be satisfied. The proof covers reading and creating rows separately, plus the erasure role's policies, and is made on the policy text PostgreSQL stores, read back after installation. A mutation suite shows that the prover catches deliberately broken policies: all 18 implemented mutations are detected, and 5 more wait for unbuilt features. The policies are generic, one per table and command, rather than one per artefact, so the proof holds for every artefact the schema allows.
 >
 > **Contribution 2, not built: measurement of the withdrawal path.** How long from a withdrawal arriving until queries stop returning the data, and until the data is physically erased, under load. Prior work measures the cost of reading through consent checks; this would measure the cost and delay of revoking them.
 
@@ -109,17 +109,17 @@ What exists today, and what does not:
 |---|---|
 | `src/adce/compiler/semantics.py` | **Built.** The single written definition of what an artefact authorises |
 | `src/adce/compiler/install.py` | **Built.** Renders that definition into SQL and installs it as RLS policies |
-| Z3 | **Not built.** Not a dependency in `pyproject.toml` |
-| Intermediate representation of the policy | **Not built** |
-| Verifier, mutation suite, benchmark harness | **Not built.** No `bench/` directory exists |
+| `src/adce/verifier/` | **Built (Phase 2).** Parses the stored policy text, encodes it in SMT, proves it against `spec.py`, decodes counterexamples, runs the mutation suite |
+| Z3 | **Built in.** `z3-solver==5.3.3.0`, pinned in `pyproject.toml` |
+| Benchmark harness | **Not built.** No `bench/` directory exists yet (Phase 4) |
 
-`make migrate` installs the policies with an explicit bypass flag, `--pre-m6-unverified`. The installer logs that bypass every time it is used:
+`make migrate` installs the policies, reads them back from `pg_policy`, proves them, and commits only if all are FAITHFUL. On 2026-11-20 it printed:
 
 ```
-WARNING adce.compiler.install: installing 24 UNVERIFIED policies (--pre-m6-unverified) ...
+verified 24 policies FAITHFUL with z3 5.3.3 (167 ms of solver time)
 ```
 
-The health endpoint reports the same thing. `curl localhost:8000/v1/health` on the seeded stack returned `"unverifiedPolicies": 24`.
+`curl localhost:8000/v1/health` then returned `"verifiedPolicies":24,"unverifiedPolicies":0,"failedVerifications":0` (`docs/evidence/2026-11-20_phase2/`).
 
 **"Compiler" is aspirational wording in another respect too.** Nothing reads an individual artefact and produces a policy for it. The installed policy is one generic predicate per table, parameterised by artefact state read at query time. The design chooses this deliberately (`docs/POLICY_COMPILER.md` section 4), because per-artefact policies would mean DDL on every arrival and thousands of predicates per query. "Compiling an artefact into a policy" in PRD section 3 should therefore be read as "deriving the one generic policy from one definition of artefact semantics".
 
@@ -176,7 +176,7 @@ flowchart LR
         AUD["Audit hash chain<br/>(M2/M5, not built)"]
     end
     INST["Policy installer<br/>semantics.py + install.py<br/>(built)"]
-    VER["Compiler IR and Z3 verifier<br/>(M6, not built)"]
+    VER["Z3 verifier<br/>reads pg_policy, proves vs spec<br/>(built)"]
     APPS["Applications, reports,<br/>dashboards, psql"]
 
     CM -- "signed JSON" --> API
@@ -191,7 +191,7 @@ flowchart LR
     APPS -- "SQL as adce_app,<br/>SET LOCAL app.purpose" --> GOV
 
     classDef notbuilt stroke-dasharray: 5 5
-    class API,LIFE,AUD,VER notbuilt
+    class API,LIFE,AUD notbuilt
 ```
 
 Read the diagram from the right. Applications connect **directly** to PostgreSQL, not through any ADCE service. This is the central architectural choice. `docs/ARCHITECTURE.md` section 7 rejects both a middleware proxy and an application-side consent library: a proxy can be bypassed by connecting directly, and a library would mask enforcement bugs.
@@ -216,8 +216,8 @@ Today the consent schema is filled by the seed loader, directly in SQL, as the s
 | Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable | Built, 14 tables |
 | Governed schema | The personal data, tagged | The tag on the row is what the policy matches | Built, 4 tables |
 | `semantics.py` | The one definition of what an artefact authorises | If the compiler and verifier were written separately they could share a misunderstanding | Built |
-| `install.py` | Render and install policies | Policies change only on deployment, not per artefact | Built, with the pre-M6 bypass |
-| Verifier (Z3) | Prove each policy matches the semantics | Generation without proof is unverified code generation | Not built |
+| `install.py` | Render, install and prove policies | Policies change only on deployment, not per artefact | Built; refuses any set that does not prove FAITHFUL |
+| Verifier (Z3) | Prove each policy matches the semantics | Generation without proof is unverified code generation | Built (Phase 2) |
 | RLS policies | Filter every query | The only enforcement point no access path can avoid | Built, 24 policies |
 | Lifecycle jobs | Expiry sweep and erasure | Expiry has no requester, so it must run on a schedule | Not built. The deletion *policy* exists; nothing invokes it (`SELECT count(*) FROM cron.job` returned 0) |
 | Audit chain | Tamper-evident history | To show afterwards what happened | Not built. `consent.consent_event` exists, has no trigger, and holds 0 rows |
@@ -832,8 +832,8 @@ The format **has not frozen yet**. SIGNING.md section 6a says it freezes when th
 - **Chosen.** Render from `semantics.py` and install with `install.py` after migrations.
 - **Rejected.** Duplicating policies per migration, and committing generated migrations.
 - **Four conditions:**
-  - from M6, refuse unverified policies; until then a single bypass flag;
-  - keep `/v1/health` reporting policies as unverified;
+  - from M6, refuse unverified policies (met 2026-11-20: the bypass flag is gone);
+  - keep `/v1/health` reporting unverified policies (met: it reports verified, unverified and failed counts);
   - a single-source test whose allowlist holds only migration 005;
   - document that installation takes `ACCESS EXCLUSIVE` locks and is not an online operation.
 - **Also records** the one sanctioned edit to an applied migration (007). It was edited so that databases holding rows could migrate, and it is tested on a populated database by `test_migration_007_backfill.py`.
@@ -934,13 +934,13 @@ Each entry gives the attack, the fix and the test that now catches it. The first
 
 ### What the suite contains
 
-`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 1, on 2026-11-20, it printed `422 passed, 1 warning` (174 unit, 185 adversarial, 63 integration). The warning is a deprecation notice from the `httpx`/Starlette test client.
+`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 2, on 2026-11-20, it printed `473 passed, 1 warning` (198 unit, 185 adversarial, 90 integration; `docs/evidence/2026-11-20_phase2/test_summary.txt`). The warning is a deprecation notice from the `httpx`/Starlette test client.
 
 | Suite | Tests passed (2026-11-20) | What it covers |
 |---|---|---|
-| `tests/unit/` | 174 | Session-helper validation; the semantics renderer; the installer's refusal without verification; the migration runner; seed determinism and coverage; key generation; JCS against RFC 8785's vectors; the 47 signing vectors |
+| `tests/unit/` | 198 | Session-helper validation; the semantics renderer; the installer's refusal without verification; the migration runner; seed determinism and coverage; key generation; JCS against RFC 8785's vectors; the 47 signing vectors |
 | `tests/adversarial/` | 185 | Attacks on purpose handling, access paths, roles, lifecycle and write paths; predicate input ranges; set caps; that policy text exists only in `semantics.py` and matches what is installed; invariant checks against the live catalog |
-| `tests/integration/` | 63 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
+| `tests/integration/` | 90 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
 
 These are counts of test cases after parametrisation, from the `-v` output.
 
@@ -1013,7 +1013,7 @@ Every negative vector names a base vector that verifies and differs from it in o
 
 **Does not establish:**
 
-- **That the predicate is faithful in the formal sense.** No verifier exists, so nothing proves it. The tests compare against what the authors expected, and expectations can share a misunderstanding with the code.
+- **That the specification itself is right.** Since Phase 2 the installed predicates are proven faithful to `spec.py`, POLICY_COMPILER section 2 written in SMT. If that statement of the semantics is wrong, the proof shows only that the policies are equally wrong.
 - **That untested paths do not leak.** Group B is mostly unimplemented, and an adversarial suite is evidence of effort, not proof of absence.
 - **Anything about ingestion, erasure, the audit chain or the measurements.** None of them exist.
 - **That PostgreSQL's RLS implementation is correct.** That is outside the model.
@@ -1039,7 +1039,7 @@ flowchart LR
     classDef partial fill:#fff3cd,stroke:#b8860b,color:#5d4300
     classDef todo fill:#f8d7da,stroke:#b71c1c,color:#7f0000
     class M1,G done
-    class M3,M6 partial
+    class M3 partial
     class M0,M2,M4,M5,M6b,M7,M8 todo
 ```
 
@@ -1054,7 +1054,7 @@ Green is done, amber is partly done, red is not started.
 | M3 enforcement completion | **Partly done** | Category condition, write policies, lifecycle policies, A4, A5b, group C, B10, checks 2, 8, 12, 13, index-only artefact lookup (decision D7's `EXPLAIN` note) | A5, most of group B, a pool reset hook |
 | M4 lifecycle | **Not started**, apart from the deletion policy | `adce_lifecycle` and its tested policies, `erasure_task` and `processing_log` tables | Withdrawal endpoint, erasure job, expiry sweep, pg_cron jobs, handle pseudonymisation, attacks D1, D2, D5, D6 |
 | M5 audit chain | **Not started** | `consent_event` table and its append-only grants | Hash trigger, verification, head export, group E, archive |
-| M6 compiler and verifier | **Partly done** | `semantics.py` as the single source; rendered and installed policies; proof assumptions declared and backed by schema objects; installer refusal without verification | Policy IR, `to_smt()`, Z3 (not in `pyproject.toml`), both faithfulness checks, counterexamples, round-trip re-parse, mutation suite, `/v1/policies` endpoints |
+| M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
 | M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
 | M7 evaluation | **Not started** | Specifications in `docs/EVALUATION.md` and `EVALUATION_V2.md` | `bench/`, every experiment, every measurement |
 | M8 write-up | **Not started** | | |
@@ -1097,7 +1097,7 @@ These are the places, found while writing this document, where a document says s
 | 18 | `docs/DATA_MODEL.md` section 8 and ARCHITECTURE section 1 | `consent_event` is hash-chained by an insert trigger | No trigger exists. `adce_app` holds `INSERT` on it, so today an application could write audit rows with arbitrary hash values | Fixed in Phase 1 (INSERT revoked by migration 021; trigger is Tier 2) |
 | 19 | `docs/ROADMAP.md` M3 | All boxes unchecked | Much of M3 landed, recorded in ROADMAP_V2 instead | Fixed in Phase 1 |
 | 20 | `src/adce/seed/generate.py` docstring | "Governed tables have forced RLS with SELECT-only policies, so no ordinary role can insert into them" | `adce_app` has insert, update and delete policies since FIXES item 2 | Fixed in Phase 1 |
-| 21 | `docker-compose.yml` | Sets `SOLVER_TIMEOUT_SECONDS` for the API | Nothing reads it | Remaining: the verifier reads it in Phase 2 |
+| 21 | `docker-compose.yml` | Sets `SOLVER_TIMEOUT_SECONDS` for the API | Nothing reads it | Fixed in Phase 2: the verifier reads it as its solver timeout |
 
 ---
 
@@ -1159,10 +1159,10 @@ make test        # unit, adversarial and integration suites
 
 What you should see:
 
-- `make migrate` prints one `applied NNN_...sql` line per migration on an empty database. It then prints a `WARNING` that it installed 24 unverified policies under `--pre-m6-unverified`, and an `installed policies on app.<table>` line for each of the four tables. The warning is expected until the verifier exists.
+- `make migrate` prints one `applied NNN_...sql` line per migration on an empty database, then an `installed policies on app.<table>` line for each of the four tables and `verified 24 policies FAITHFUL with z3 5.3.3`. If any policy did not prove faithful it would print `install refused:` with the clause and verdict, and leave the policies already in force.
 - `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `ea5c136aec73f5e3f81775457cc874f9dc85bb3344dfc2c9dafb6c6c0e0af2d4`.
-- `make test` ends with `422 passed`.
-- `curl localhost:8000/v1/health` returns `"status":"ok"` with `"unverifiedPolicies":24`.
+- `make test` ends with `473 passed`.
+- `curl localhost:8000/v1/health` returns `"status":"ok"` with `"verifiedPolicies":24,"unverifiedPolicies":0,"failedVerifications":0`.
 
 **Wall-clock durations observed while writing this.** These were taken on 2026-11-01 on one Windows 11 machine with Docker Desktop and all images already built, so they are not clean-clone or cold-cache figures. They are for orientation only, not performance measurements; the project's rule is that measurements come from `make bench`, which does not exist yet.
 
@@ -1212,7 +1212,10 @@ Feature F2, not built, would close the channels that can be closed. For constrai
 
 **7. The literature check has not been done.** The positioning against prior work in [section 3](#3-prior-work) is the project's own summary, not yet verified by the planned M0 search.
 
-**8. Nothing is formally verified yet.** The policies are tested, not proven. When the verifier exists, its proof will cover the predicate against the stated semantics only. It will not cover:
+**8. The proof covers the predicate against the stated semantics, and nothing else.** Since Phase 2 every installed policy is proven faithful to `spec.py` before it is committed. The proof does not cover:
+
+- whether `spec.py` is the right reading of what an artefact authorises;
+- the modelling choices of POLICY_COMPILER section 9 (integer seconds, one instant per evaluation, the supported SQL subset);
 
 - PostgreSQL's implementation of RLS;
 - side channels;

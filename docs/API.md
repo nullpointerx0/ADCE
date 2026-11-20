@@ -4,7 +4,7 @@ FastAPI service. JSON over HTTP. No authentication in the reference implementati
 
 Base path: `/v1`
 
-**Status, 2026-11-20: only `GET /v1/health` is built.** Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
+**Status, 2026-11-20: only `GET /v1/health` is built.** Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
 
 ## 1. Artefact format (reference)
 
@@ -116,7 +116,9 @@ Trigger the erasure and expiry sweep immediately instead of waiting for the sche
 
 ### GET /v1/health
 
-`{status, postgres: "up", mongo: "up", pendingErasureTasks: n, unverifiedPolicies: n}`
+`{status, postgres: "up", mongo: "up", pendingErasureTasks: n, verifiedPolicies: n, unverifiedPolicies: n, failedVerifications: n}`
+
+**Built.** A policy is verified when an installed `policy_version` row with a FAITHFUL result holds exactly the text PostgreSQL now enforces; `failedVerifications` counts the policies refused in the most recent installation attempt.
 
 ## 3. The query path is not an API
 

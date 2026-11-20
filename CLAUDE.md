@@ -7,11 +7,12 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 - PostgreSQL 16 or later. Row-level security is the enforcement mechanism, not an optional extra.
 - MongoDB 7 for raw artefact documents only.
 - Python 3.11 or later. psycopg 3 for PostgreSQL, pymongo for MongoDB, FastAPI for HTTP, pytest for tests, cryptography, jsonschema and rfc8785 (pinned) for signing.
+- z3-solver (pinned) for policy verification.
 - Docker Compose for local services. No cloud dependencies.
 
 ## Repository layout
 
-What exists today. Later phases add `verifier/`, `lifecycle/`, `audit/` and `bench/`, and update this list when they do.
+What exists today. Later phases add `lifecycle/`, `audit/` and `bench/`, and update this list when they do.
 
 ```
 adce/
@@ -21,6 +22,7 @@ adce/
   src/adce/
     ingest/              signature verification, JSON Schemas, replay classification
     compiler/            semantics.py (the one predicate definition) and the policy installer
+    verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
     api/                 FastAPI app (health endpoint only so far)
     db/                  connection settings, migration runner, session purpose management
     seed/                synthetic data generation and Consent Manager key generation
@@ -66,9 +68,10 @@ make reset       docker compose down -v (drops both database volumes)
 make migrate     apply migrations in order, then install the policies
 make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration
+make verify      prove the installed policies, run the mutation tests, write docs/evidence/
 ```
 
-`make bench` and `make verify` are declared in the Makefile but do not work yet: the modules they call (`bench.run`, the audit endpoint and `adce.verifier`) are not built.
+`make bench` is declared in the Makefile but does not work yet: `bench.run` is not built. `make verify` does not yet check the audit chain, which arrives with M5.
 
 ## What not to do
 

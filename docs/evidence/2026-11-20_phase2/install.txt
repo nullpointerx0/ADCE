@@ -1,0 +1,7 @@
+$ make migrate
+no pending migrations
+installed policies on app.account
+installed policies on app.customer
+installed policies on app.loan_application
+installed policies on app.txn
+verified 24 policies FAITHFUL with z3 5.3.3 (167 ms of solver time)

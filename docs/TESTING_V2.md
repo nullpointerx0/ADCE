@@ -76,6 +76,8 @@ Added to POLICY_COMPILER section 7's tables.
 | A5 | Artefact with a `lineage_id` that is not its own and has no `supersedes` | Rejected at ingestion | D4 |
 | A6 | Two ACTIVE artefacts in one lineage, inserted directly | Rejected by the partial unique index | D4 |
 
+**Status, 2026-11-20:** M1 to M10, M16, M17 and A1 to A6 are implemented and all detected (`tests/integration/test_verifier.py`, `python -m adce.verifier.mutate`); M11 to M15 are deferred to Tier 3 with features F1, F4 and F5 (gate decision G2-2). A5 and A6 are exercised against the database's own trigger and index.
+
 M15 is the most important new mutation. It tests that the time-travel guardrail is part of the proven predicate rather than a check in application code, which is the difference between a feature and a vulnerability.
 
 ## 6. What a passing suite does and does not establish

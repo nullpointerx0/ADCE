@@ -75,6 +75,8 @@ Smaller, since the trigger moved to M2.
 
 ## M6. Compiler and verifier (weeks 9 to 12) — the main contribution
 
+**Status, 2026-11-20: built, except the `/v1/policies` endpoints and the F1, F4 and F5 parts (M11 to M15), which wait for those features.** Generated policies are proven at installation; `/v1/health` reports `unverifiedPolicies: 0`. Evidence: `docs/evidence/2026-11-20_phase2/`.
+
 Runs in parallel with M5. This is the milestone that must not be compressed.
 
 - `semantics.py`, the single written definition, now carrying the lineage condition, the category conjunct, `clock_timestamp()`, and the F1 staleness bound

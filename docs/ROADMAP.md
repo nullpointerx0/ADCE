@@ -98,14 +98,14 @@ Built ahead of M4: the `adce_lifecycle` role and its erasable `SELECT` and `DELE
 
 The contribution. Protect this time.
 
-- [ ] `semantics.py` as the single source for authorisation semantics.
-- [ ] IR with `to_sql()` and `to_smt()` per conjunct kind.
-- [ ] Z3 encoding with artefact schema invariants as assumptions.
-- [ ] Both directions checked: over-permissive and under-permissive, reported separately.
-- [ ] Counterexample decoding including `reproSql`.
-- [ ] Round-trip check: re-parse rendered SQL and confirm it matches the verified IR before installing.
-- [ ] Mutation harness with all compiler and artefact mutations from `docs/POLICY_COMPILER.md` section 7.
-- [ ] `POST /v1/policies/compile`, `GET /v1/policies/{id}/verification`.
+- [x] `semantics.py` as the single source for authorisation semantics. (Phase 2, 2026-11-20; evidence `docs/evidence/2026-11-20_phase2/`.)
+- [x] IR with `to_sql()` and `to_smt()` per conjunct kind. As built, the SMT side is rendered from the policy text PostgreSQL stores, parsed back into a tree (POLICY_COMPILER section 3).
+- [x] Z3 encoding with artefact schema invariants as assumptions. Every `semantics.ASSUMPTIONS` entry has an encoder, and a proof is refused when an enforcing constraint is missing.
+- [x] Both directions checked: over-permissive and under-permissive, reported separately.
+- [x] Counterexample decoding including `reproSql` (`test_counterexample_reproduces_against_the_seed`).
+- [x] Round-trip check: re-parse rendered SQL and confirm it matches the verified IR before installing. Built as the proof itself: P is parsed from `pg_policy`.
+- [x] Mutation harness with all compiler and artefact mutations from `docs/POLICY_COMPILER.md` section 7. All 18 implemented ones detected; M11 to M15 deferred to Tier 3 with their features.
+- [ ] `POST /v1/policies/compile`, `GET /v1/policies/{id}/verification`. Not built: verification runs at installation and from `make verify`.
 
 **Done when:** the generated policy replaces the hand-written one with no change in adversarial outcomes, and every mutation in the table is either detected or reported as missed.
 

@@ -4,6 +4,12 @@ This is the project's main contribution. Generating policies is engineering. Pro
 
 ## 1. What faithfulness means
 
+**Status, 2026-11-20: built (M6).** `src/adce/verifier/` proves every installed policy on every governed table, and `make migrate` installs nothing that does not prove FAITHFUL. Evidence: `docs/evidence/2026-11-20_phase2/`.
+
+**What P and A are** (gate decision G2, 2026-11-20, recorded in DECISIONS.md). P is the policy **as PostgreSQL stores it**: read back from `pg_policy` with `pg_get_expr`, parsed (`verifier/sqlexpr.py`) and given its SQL meaning in SMT (`verifier/encode.py`), including three-valued logic for the purpose setting, which can be NULL. A is the specification of section 2, written directly in SMT in `verifier/spec.py`, which deliberately does not import `semantics.py`: the policies are rendered from that module, and a proof comparing the module with itself would be circular. Because P comes from the stored text, the round trip of section 8 step 4 is part of the proof rather than a separate check, and a mutation anywhere in the rendering path, `CONJUNCTS` included, changes P and not A.
+
+The comparison is on the **effective** predicate per role, command and clause: PostgreSQL admits a row when any permissive policy that applies to the role and command admits it and every restrictive one does, so an extra policy, or one granted to `PUBLIC`, is part of what is proven.
+
 Faithfulness is two properties, checked separately, because reading a row and creating one are authorised by different predicates (section 2):
 
 - **Read.** Let `A_read` be the set of rows an artefact authorises a session to see, update or delete, given the session's declared purpose and the current time, and `P_read` the set admitted by the installed `SELECT` policy and the `USING` and `WITH CHECK` clauses of `UPDATE` and `DELETE`. Faithful when `P_read = A_read`.
@@ -71,7 +77,7 @@ So each installed policy is determined by three things: the governed table (whic
 
 For the lifecycle role's two policies the quantifier is `NOT EXISTS` and the conditions are `ERASE_CONDITIONS`.
 
-**What M6 adds (designed, not built).** Each `Condition` gets exactly two renderers, `to_sql()` (today's `conjunct_sql`) and `to_smt()`. A condition with only one renderer is a build failure, and so is an entry in `semantics.ASSUMPTIONS` without an SMT encoder (section 5).
+**What M6 built (2026-11-20).** The tree with two renderers is the policy expression itself: `semantics.py` renders it to SQL (`conjunct_sql`, `authorised_sql`), PostgreSQL stores it, `verifier/sqlexpr.py` parses the stored text back into a tree, and `verifier/encode.py` renders that tree to SMT. So the SMT side is rendered from what the database holds, not from the module's own objects. An entry in `semantics.ASSUMPTIONS` without an SMT encoder is a build failure (`test_an_assumption_without_an_encoder_fails_the_build`).
 
 ## 4. Generic policy versus per-artefact specialisation
 
@@ -87,7 +93,7 @@ So the practical claim is: the installed generic policy is faithful for every ar
 
 ## 5. SMT encoding
 
-*(Rewritten 2026-11-20 against `semantics.py`. Designed, not built: the encoder arrives with M6.)*
+*(Rewritten 2026-11-20 against `semantics.py`, and built the same day in `src/adce/verifier/`: `encode.py` for P, `spec.py` for A, `assumptions.py` for the table below.)*
 
 **Sorts and variables.** Times are integers (epoch seconds), so every time is finite by construction. Identifiers and codes are uninterpreted values compared only for equality.
 
@@ -175,6 +181,8 @@ Set a solver timeout (default 30 seconds, configurable). Timeout gives `UNKNOWN`
 
 ## 7. Mutation testing, which is how you prove the verifier works
 
+**Result, 2026-11-20.** 17 compiler mutations plus 6 artefact mutations, of which 18 are implemented (M1 to M10, M16, M17 and A1 to A6) and 5 deferred to Tier 3 (M11 to M15, which need features F1, F4 and F5). All 18 implemented mutations are detected with the expected verdict. The table, with each counterexample, is `docs/evidence/2026-11-20_phase2/2026-11-20_mutations.md`, produced by `python -m adce.verifier.mutate --report`; the same mutations run as tests in `tests/integration/test_verifier.py`. Running the harness found one gap in the verifier itself: PostgreSQL prints a top-level column unqualified (`amount > 0`), which the first parser refused, so M6 came back `UNKNOWN` instead of `UNDER_PERMISSIVE`. The parser now resolves an unqualified column to the one table in scope that has it and refuses an ambiguous one.
+
 A verifier that always answers `FAITHFUL` would pass every test on correct input. So the verifier is validated by deliberately breaking things and confirming it objects.
 
 **Compiler mutations** (inject into the compiler, run verification, expect a specific outcome):
@@ -207,16 +215,26 @@ Report the result as a table: mutation, expected outcome, detected, solver time.
 
 ## 8. From verified IR to installed policy
 
-1. Compile artefact state into IR.
-2. Verify the IR.
-3. Render IR to SQL.
-4. **Re-parse the rendered SQL and check it matches the IR** before installing. This closes the gap between the proven object and the installed object, and without it the proof is about the IR and not about what the database actually runs.
-5. Install inside a transaction. Record the `policy_version` row with `installed = true`.
-6. Write `COMPILED` and `VERIFIED` audit events.
+*(As built, 2026-11-20. `src/adce/compiler/install.py`, run by `make migrate`.)*
 
-Step 4 is the one most likely to be skipped under time pressure. Do not skip it; it is the difference between a real verification result and a decorative one.
+1. Render every policy of every governed table from `semantics.py`.
+2. In one transaction, drop the existing policies on schema `app` and create the rendered ones.
+3. **Read every policy back from `pg_policy` and prove it** against the specification, in the same transaction (section 1). This is the re-parse step: what is proven is the text the database stores, not the text that was sent.
+4. If every clause is `FAITHFUL`, mark earlier `consent.policy_version` rows not installed, write one `policy_version` row per policy (the stored text, its parsed tree, a hash, the solver version and each clause's verdict) and one `verification_result` row, and commit.
+5. Otherwise roll back, so the policies already in force stay, and record the refused attempt (`installed = false`, with the outcome and counterexample) in a separate transaction.
+
+`/v1/health` counts a policy as verified only while the text PostgreSQL enforces equals the text that was proven, so a policy edited after installation drops back to unverified (`tests/integration/test_verifier.py`).
+
+Not built: the `COMPILED` and `VERIFIED` audit events, which arrive with the audit chain (M5, Tier 2).
 
 ## 9. Known limits, state them in the report
+
+Modelling choices of the verifier, each a limit of what the proof says:
+
+- Times are integer seconds. Every `clock_timestamp()` call in one evaluation is the same instant `t`, although PostgreSQL's calls differ by microseconds. `now()` and `transaction_timestamp()` are a separate instant no later than `t`, so a policy reading them is not the specified policy (`test_now_is_not_the_evaluation_instant`).
+- The encoder covers the SQL a policy needs: comparisons, `AND`, `OR`, `NOT`, `IS [NOT] NULL`, arithmetic, `EXISTS` over the three consent tables with joins, `clock_timestamp`, `current_setting(..., true)`, `make_interval` and casts. Anything else is reported as `UNKNOWN` and refused, never guessed.
+- The proof covers each role's effective predicate per command and clause. It does not model PostgreSQL's rule that `UPDATE` and `DELETE` also apply `SELECT` policies when they read a column; the `SELECT` policy is proven separately, so the combination is covered by its parts, but the combination itself is not encoded.
+- The caps on purposes (32) and categories (16) per artefact are declared assumptions whose encoder adds no formula: the predicates only ask whether a set contains one code, so the proof holds for sets of any size, which is the stronger result. `verifier/assumptions.py` states this beside each such encoder.
 
 - The proof covers the policy predicate, not PostgreSQL's implementation of row-level security. A bug in the engine is outside the model.
 - The proof assumes the session purpose is set truthfully by the session. The threat model is forgetful or buggy applications, not an application deliberately declaring a false purpose. Say this explicitly.
