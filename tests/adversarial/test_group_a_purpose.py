@@ -154,13 +154,24 @@ def test_a5b_toggle_with_set_config_granted_would_still_check_each_row(super_con
     # What the fix closes, shown directly: with set_config granted back, the
     # toggle reaches both lineages in one statement. Kept so that the reason
     # for the revoke stays demonstrated rather than remembered.
+    #
+    # Whether one run reaches both depends on whether the planner checks the
+    # policy before or after the toggle, and on which lineage the scan meets
+    # first (the lineage ids are random). If the policy runs first and the scan
+    # meets the lineage the starting purpose cannot read, every one of its rows
+    # is refused without toggling, and only the other lineage is reached. For
+    # either scan order and either evaluation order, one of the two starting
+    # purposes reaches both, so the statement runs once from each.
     loan, cross = two_lineages
-    with as_app_with_set_config(super_conn) as conn:
-        declare_purpose(conn, "LOAN_ASSESSMENT")
-        reached = {r[0] for r in conn.execute(
-            f"SELECT lineage_id FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE}",
-            (loan["lineage_id"], cross["lineage_id"])).fetchall()}
-    assert reached == {loan["lineage_id"], cross["lineage_id"]}
+    both = {loan["lineage_id"], cross["lineage_id"]}
+    runs = []
+    for start in ("LOAN_ASSESSMENT", "CROSS_SELL"):
+        with as_app_with_set_config(super_conn) as conn:
+            declare_purpose(conn, start)
+            runs.append({r[0] for r in conn.execute(
+                f"SELECT lineage_id FROM app.txn WHERE lineage_id IN (%s, %s) AND {TOGGLE}",
+                (loan["lineage_id"], cross["lineage_id"])).fetchall()})
+    assert both in runs, f"no run reached both lineages: {runs}"
 
 
 @pytest.mark.attack("A5b")
