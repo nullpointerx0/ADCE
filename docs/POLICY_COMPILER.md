@@ -45,27 +45,33 @@ This list is the specification. Both the compiler and the verifier are written a
 
 ## 3. The intermediate representation
 
-The compiler does not emit SQL directly. It emits a small IR, which is then rendered to SQL and separately encoded to SMT. One source, two targets, so the thing proven is the thing installed.
+*(Rewritten 2026-11-20 against `src/adce/compiler/semantics.py`. The earlier text keyed the row on `artefact_id` and had no category condition; both changed with DECISIONS.md D4 and D2.)*
+
+The compiler does not emit SQL directly. It holds the predicate as a small IR, renders it to SQL for installation, and encodes it to SMT for the proof. One source, two targets, so the thing proven is the thing installed.
+
+**What exists today.** `semantics.py` already holds the IR's content, though not yet as a separate tree object:
+
+- `Condition`, an enum of the seven conditions of section 2.
+- `CONJUNCTS`, the ordered list of `Conjunct(condition, commands)`. Each conjunct names the policy commands it applies to; all four (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) by default, `INSERT` only for condition 7.
+- `conditions_for(command)` selects the conjuncts for one command: `READ_CONDITIONS` (1 to 6) for `SELECT`, `UPDATE` and `DELETE`, `CREATE_CONDITIONS` (1 to 7) for `INSERT`, and `ERASE_CONDITIONS` (`READ_CONDITIONS` without condition 4) for the lifecycle role.
+- `conjunct_sql(condition, row, category)` renders one condition; `authorised_sql` wraps the selected conditions in one `EXISTS` over `consent.consent_artefact a`, joined to `consent.artefact_purpose ap` only when condition 4 is present. `erasable_sql` is `NOT` of that `EXISTS` over `ERASE_CONDITIONS`.
+
+So each installed policy is determined by three things: the governed table (which names the row, `app.<table>`), its data category from `consent.table_category` (a compile-time literal in condition 6), and the policy's command. Written as IR:
 
 ```json
 {
   "table": "app.txn",
-  "lineage_ref": "app.txn.lineage_id",
-  "collected_at_ref": "app.txn.collected_at",
-  "conjuncts": [
-    {"kind": "status_active"},
-    {"kind": "within_window"},
-    {"kind": "purpose_in_set", "source": "session"},
-    {"kind": "within_data_life"},
-    {"kind": "evidence_is_active", "commands": ["INSERT"]}
-  ],
-  "static_guard": {"category": "BANK_TRANSACTIONS"}
+  "category": "BANK_TRANSACTIONS",
+  "command": "INSERT",
+  "quantifier": "EXISTS",
+  "conditions": ["LINEAGE", "STATUS_ACTIVE", "WITHIN_WINDOW", "PURPOSE_IN_SET",
+                 "WITHIN_DATA_LIFE", "CATEGORY_COVERED", "EVIDENCE_IS_ACTIVE"]
 }
 ```
 
-Each conjunct carries `commands`, the policy commands it applies to, defaulting to all four (`SELECT`, `INSERT`, `UPDATE`, `DELETE`). The predicate for a command is the conjunction of the conjuncts whose `commands` include it, so the read and create predicates are rendered from one list.
+For the lifecycle role's two policies the quantifier is `NOT EXISTS` and the conditions are `ERASE_CONDITIONS`.
 
-Each conjunct kind has exactly two renderers: `to_sql()` and `to_smt()`. Adding a conjunct kind without both is a build failure.
+**What M6 adds (designed, not built).** Each `Condition` gets exactly two renderers, `to_sql()` (today's `conjunct_sql`) and `to_smt()`. A condition with only one renderer is a build failure, and so is an entry in `semantics.ASSUMPTIONS` without an SMT encoder (section 5).
 
 ## 4. Generic policy versus per-artefact specialisation
 
@@ -81,44 +87,65 @@ So the practical claim is: the installed generic policy is faithful for every ar
 
 ## 5. SMT encoding
 
-Variables, all uninterpreted except where noted:
+*(Rewritten 2026-11-20 against `semantics.py`. Designed, not built: the encoder arrives with M6.)*
 
-| Variable | Sort | Meaning |
+**Sorts and variables.** Times are integers (epoch seconds), so every time is finite by construction. Identifiers and codes are uninterpreted values compared only for equality.
+
+| Symbol | Sort | Meaning |
 |---|---|---|
-| `r_artefact`, `a_artefact` | Int (hashed id) | the row's artefact and the candidate artefact |
-| `a_status` | Int enum | artefact status |
-| `t`, `a_start`, `a_expiry`, `r_collected` | Int (epoch seconds) | times |
-| `a_life_days` | Int, constrained positive | data life |
-| `p_declared` | Int (hashed purpose code) | the session purpose |
-| `covers(a, p)` | Bool function | purpose membership |
+| `t` | Int | the evaluation instant, `clock_timestamp()` (D7); universally quantified |
+| `p` | Code, or absent | the declared purpose, `current_setting('app.purpose', true)`; absent models both NULL and the empty string, and equals no code |
+| `r.lineage`, `r.artefact` | Id | the row's enforcement tag and evidence tag |
+| `r.collected` | Int | `collected_at` |
+| `cat` | Code | the table's category, a literal fixed per policy |
+| `A` | uninterpreted sort | artefacts |
+| `id(a)`, `lineage(a)` | A to Id | `artefact_id`, `lineage_id` |
+| `status(a)` | A to Status | enum: ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED |
+| `start(a)`, `expiry(a)` | A to Int | `consent_start`, `consent_expiry` |
+| `life(a)` | A to Int | `data_life_days` |
+| `covers_purpose(a, c)` | A, Code to Bool | `c` is in the artefact's `artefact_purpose` set |
+| `covers_cat(a, c)` | A, Code to Bool | `c` is in the artefact's `artefact_category` set |
 
-Artefact schema invariants added as assumptions, matching the CHECK constraints in the schema, because the proof only needs to hold for states the database can actually contain:
+**The predicates.** With `day = 86400`:
 
 ```
-a_expiry > a_start
-a_life_days > 0
-a_life_days <= 36500
-r_collected < 10000-01-01T00:00:00Z     (every time finite: integers are, by construction)
-a_status in {ACTIVE, WITHDRAWN, EXPIRED, SUPERSEDED}
-at most one ACTIVE artefact per lineage_id
-at most 32 purposes and 16 categories per artefact   (migration 017)
-purpose and category codes match [A-Z_]{1,64}        (migration 017)
+read(r, p, t)   = EXISTS a: lineage(a) = r.lineage
+                         AND status(a) = ACTIVE
+                         AND start(a) <= t AND t < expiry(a)
+                         AND p is present AND covers_purpose(a, p)
+                         AND r.collected + life(a) * day > t
+                         AND covers_cat(a, cat)
+create(r, p, t) = EXISTS a: (the read conjuncts) AND id(a) = r.artefact
+erasable(r, t)  = NOT EXISTS a: (the read conjuncts without the purpose conjunct)
 ```
 
-The last assumption matches the partial unique index `consent_artefact_one_active_per_lineage`. Without it the solver can construct two ACTIVE artefacts in one lineage and report a spurious `OVER_PERMISSIVE` counterexample. `semantics.ASSUMPTIONS` lists each assumption with the schema object that enforces it, and a test checks that each object exists.
+**Assumptions.** Every entry in `semantics.ASSUMPTIONS` is a property the database guarantees through a named constraint or index, and a test (`test_every_proof_assumption_is_enforced_by_the_schema`) checks that each named object exists. The encoder adds each one to the solver:
 
-From M6, an entry in `semantics.ASSUMPTIONS` with no SMT encoder is a build failure, by the same rule as a conjunct kind with only one renderer (section 3). Until M6 there is no encoder, so the assumptions are declared and backed by the schema but not yet encoded.
+| `ASSUMPTIONS` entry | Enforced by | SMT form |
+|---|---|---|
+| expiry after start | `consent_artefact_check` | `expiry(a) > start(a)` for all `a` |
+| data life positive | `consent_artefact_data_life_days_check` | `life(a) > 0` |
+| data life at most 36500 | `consent_artefact_data_life_days_max` | `life(a) <= 36500` |
+| window finite | `consent_artefact_window_finite` | integers are finite; bounds as below |
+| `collected_at` finite, before 10000-01-01 | `<table>_collected_at_range` | `r.collected < 253402300800` |
+| at most 32 purposes, 16 categories | `artefact_purpose_at_most_32`, `artefact_category_at_most_16` | finite-set bound on `covers_purpose`, `covers_cat` |
+| codes match `[A-Z_]{1,64}` | `purpose_code_format`, `data_category_code_format` | codes drawn from a finite alphabet; absent `p` matches no code |
+| at most one ACTIVE artefact per lineage | `consent_artefact_one_active_per_lineage` | `status(a1) = status(a2) = ACTIVE AND lineage(a1) = lineage(a2)` implies `a1 = a2` |
 
-Two queries per policy:
+Without the last assumption the solver can build two ACTIVE artefacts in one lineage and report a spurious `OVER_PERMISSIVE` counterexample the database cannot contain.
+
+From M6, an entry in `semantics.ASSUMPTIONS` with no SMT encoder is a build failure, by the same rule as a condition with only one renderer (section 3). String-length caps on handles, purpose text and signatures are deliberately not assumptions; the reason is recorded beside `ASSUMPTIONS` in `semantics.py`.
+
+**Two queries per property, read and create.**
 
 ```
 # over-permissive check
-assert policy_formula AND NOT artefact_formula
-# unsat means the policy never admits a row the artefact forbids
+assert policy_formula AND NOT authoritative_formula
+# unsat means the policy never admits a row the semantics forbid
 
 # under-permissive check
-assert artefact_formula AND NOT policy_formula
-# unsat means the policy never blocks a row the artefact permits
+assert authoritative_formula AND NOT policy_formula
+# unsat means the policy never blocks a row the semantics permit
 ```
 
 Both `unsat` gives `FAITHFUL`. Either `sat` yields a model, which is decoded into a readable counterexample and stored in `consent.verification_result.counterexample`.

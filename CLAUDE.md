@@ -6,30 +6,30 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 
 - PostgreSQL 16 or later. Row-level security is the enforcement mechanism, not an optional extra.
 - MongoDB 7 for raw artefact documents only.
-- Python 3.11 or later. psycopg 3 for PostgreSQL, pymongo for MongoDB, FastAPI for HTTP, pytest for tests.
-- z3-solver for policy verification.
+- Python 3.11 or later. psycopg 3 for PostgreSQL, pymongo for MongoDB, FastAPI for HTTP, pytest for tests, cryptography, jsonschema and rfc8785 (pinned) for signing.
 - Docker Compose for local services. No cloud dependencies.
 
 ## Repository layout
 
+What exists today. Later phases add `verifier/`, `lifecycle/`, `audit/` and `bench/`, and update this list when they do.
+
 ```
 adce/
-  docs/                  specifications, already written
+  docs/                  specifications and decisions
   migrations/            numbered SQL files, forward only
+  docker/postgres/       PostgreSQL image (pg_cron) and the bootstrap script
   src/adce/
-    ingest/              artefact receipt, signature verification, projection
-    compiler/            artefact to policy compilation
-    verifier/            Z3 faithfulness checking
-    lifecycle/           withdrawal, expiry, erasure
-    audit/               hash chain writing and verification
-    api/                 FastAPI app
-    db/                  connection handling, session purpose management
+    ingest/              signature verification, JSON Schemas, replay classification
+    compiler/            semantics.py (the one predicate definition) and the policy installer
+    api/                 FastAPI app (health endpoint only so far)
+    db/                  connection settings, migration runner, session purpose management
+    seed/                synthetic data generation and Consent Manager key generation
   tests/
     unit/
     adversarial/         bypass attempts, see docs/TESTING.md
     integration/
-  bench/                 workload generator and measurement harness
-  seed/                  synthetic data generation
+    vectors/             RFC 8785 vectors and the committed signing vectors
+  seed/                  README; keys/ is generated locally by make keys and never committed
 ```
 
 ## Invariants that must never be broken
@@ -59,13 +59,16 @@ These are correctness requirements, not style preferences. If a change would vio
 ## Commands
 
 ```
-make up          docker compose up -d
-make migrate     apply migrations in order
+make install     pip install -e ".[dev]"
+make keys        generate this clone's Consent Manager key pairs into seed/keys/
+make up          docker compose up -d --build --wait
+make reset       docker compose down -v (drops both database volumes)
+make migrate     apply migrations in order, then install the policies
 make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration
-make bench       run the evaluation workloads in docs/EVALUATION.md
-make verify      run audit chain verification and policy faithfulness checks
 ```
+
+`make bench` and `make verify` are declared in the Makefile but do not work yet: the modules they call (`bench.run`, the audit endpoint and `adce.verifier`) are not built.
 
 ## What not to do
 

@@ -96,7 +96,7 @@ E3 and E4 are expected to "pass" the verifier. They are in the suite because dem
 These run against the live schema, not against code:
 
 1. Every table in schema `app` has row-level security **enabled and forced**.
-2. Every table in schema `app` has at least one policy granted to `adce_app`.
+2. Every operation granted on a table in schema `app` to a non-owner role has a policy covering it. *(Replaced 2026-11-01 by the stronger form in TESTING_V2.md section 1; it was "at least one policy granted to `adce_app`", which passed on a schema with only a `SELECT` policy.)*
 3. Every table in schema `app` has an `artefact_id` column with a foreign key and an index.
 4. `adce_app` owns no objects and is not a superuser.
 5. No `SECURITY DEFINER` function reads a governed table.
@@ -105,11 +105,13 @@ These run against the live schema, not against code:
 
 Check 1 and check 2 catch the most likely real-world mistake in this project: adding a governed table and forgetting its policy.
 
+TESTING_V2.md section 1 adds checks 8 to 13. As of 2026-11-20, checks 1 to 8, 12 and 13 are implemented in `tests/adversarial/test_invariants.py`; checks 9 and 10 belong to feature F2 and check 11 to the cache simulator, and are not implemented.
+
 ## 4. Fixtures
 
 - Deterministic seed for all generated data, recorded in test output.
 - A standard fixture set: one principal with one active artefact, one with a withdrawn artefact, one with an expired artefact, one with data past its data life, one superseded pair.
-- Fixtures are built through the real ingestion path, not by direct inserts, so tests exercise signature verification and projection too.
+- Fixtures are built through the real ingestion path, not by direct inserts, so tests exercise signature verification and projection too. *(Status 2026-11-20: not yet. The seed loads directly as the superuser, so seeded artefacts have `source_doc_id = 'seed:<id>'` and no evidence in MongoDB; FIXES.md item 12 lands with M2. Each seeded artefact is already built as a document in the signed format, with its `content_digest` computed as ingestion will compute it.)*
 
 ## 5. What a failing test report looks like
 

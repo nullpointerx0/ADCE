@@ -5,12 +5,15 @@ seed, then loads them. The same seed always produces byte-identical data:
 ids come from the seeded RNG and every timestamp is fixed relative to
 ``ANCHOR``, never to the wall clock.
 
-Loading runs as the bootstrap superuser. Governed tables have forced RLS
-with SELECT-only policies, so no ordinary role can insert into them; that
-is the intended fail-closed state, and the seed loader is the one bootstrap
-tool allowed past it. Seeded artefacts do not go through ingestion, so they
-carry ``source_doc_id = 'seed:<artefact_id>'`` rather than claiming a
-MongoDB evidence document that does not exist.
+Loading runs as the bootstrap superuser. Governed rows carry collection
+times in the past, and no ordinary role may supply ``collected_at``
+(migration 018), so the seed loader is the one bootstrap tool allowed past
+the policies. Seeded artefacts do not go through ingestion yet (FIXES.md
+item 12), so they carry ``source_doc_id = 'seed:<artefact_id>'`` rather than
+claiming a MongoDB evidence document that does not exist. Each artefact is
+still built as a document in the signed format (docs/SIGNING.md section 1),
+and its ``content_digest`` is the sha256 of that document's signing input,
+the same definition ingestion uses.
 
 All data is synthetic. Names and phone numbers are generated placeholders.
 """
@@ -28,6 +31,7 @@ from decimal import Decimal
 import psycopg
 
 from adce.db import config
+from adce.ingest.signing import signing_input
 from adce.seed.keys import CONSENT_MANAGERS, KeysMissing, read_public_keys
 
 ANCHOR = datetime(2026, 10, 5, tzinfo=UTC)
@@ -37,12 +41,18 @@ DEFAULT_PRINCIPALS = 200
 # Consent Manager's key validity window once ingestion signs them (SIGNING.md
 # section 4). Checked by tests/unit/test_seed.py rather than chosen by eye.
 KEY_VALID_FROM = datetime(2023, 1, 1, tzinfo=UTC)
+# SIGNING.md section 2: second precision, UTC, suffix Z.
+TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+PURPOSE_TEXT = {}  # filled below from PURPOSES
 
 PURPOSES = [
     ("LOAN_ASSESSMENT", "Assess a loan application", 365),
     ("CROSS_SELL", "Offer other products", 90),
     ("FRAUD_MONITORING", "Detect fraudulent transactions", 730),
 ]
+PURPOSE_TEXT.update({code: text for code, text, _ in PURPOSES})
+
 # Created by migration 016 with each governed table's category; the seed
 # only refers to them.
 CATEGORIES = ["CONTACT_DETAILS", "ACCOUNT_DETAILS", "BANK_TRANSACTIONS", "LOAN_DETAILS"]
@@ -96,6 +106,9 @@ class Dataset:
     account: list[dict] = field(default_factory=list)
     txn: list[dict] = field(default_factory=list)
     loan_application: list[dict] = field(default_factory=list)
+    # The unsigned document behind each artefact, keyed by artefact id: what
+    # ingestion will sign and post once FIXES.md item 12 lands. Not a table.
+    documents: dict = field(default_factory=dict)
 
     def tables(self) -> list[tuple[str, list[dict]]]:
         """Tables in foreign-key order, schema-qualified."""
@@ -136,6 +149,7 @@ class _Builder:
         self.lineage_of: dict[uuid.UUID, uuid.UUID] = {}
         self.categories_of: dict[uuid.UUID, set[str]] = {}
         self.next_id = {"customer": 1, "account": 1, "txn": 1, "loan_application": 1}
+        self.handle_of: dict[uuid.UUID, str] = {}
 
     def new_id(self) -> uuid.UUID:
         return uuid.UUID(int=self.rng.getrandbits(128), version=4)
@@ -183,6 +197,7 @@ class _Builder:
 
     def principal(self, handle: str) -> uuid.UUID:
         principal_id = self.new_id()
+        self.handle_of[principal_id] = handle
         self.ds.data_principal.append({
             "principal_id": principal_id,
             "cm_handle": handle,
@@ -215,17 +230,25 @@ class _Builder:
         # An expired artefact keeps status ACTIVE: no sweep has run yet, and the
         # policy must exclude it by time alone (TESTING.md D3).
         status = status or ("WITHDRAWN" if state == "withdrawn" else "ACTIVE")
+        handle = self.handle_of[principal_id]
+        # The artefact as its Consent Manager would sign it (SIGNING.md section 1).
+        # Absent means absent: no "supersedes" member on a root artefact.
         document = {
+            "docType": "CONSENT_ARTEFACT",
             "artefactId": str(artefact_id),
-            "principalId": str(principal_id),
-            "purposes": purposes,
+            "version": 1,
+            "consentManager": {"cmId": str(self.cm_id), "handle": handle},
+            "principal": {"handle": handle},
+            "fiduciary": {"fiduciaryId": str(self.fiduciary_id)},
+            "purposes": [{"code": code, "text": PURPOSE_TEXT[code]} for code in purposes],
             "categories": categories,
-            "consentStart": start.isoformat(),
-            "consentExpiry": expiry.isoformat(),
+            "consentStart": start.strftime(TIMESTAMP_FORMAT),
+            "consentExpiry": expiry.strftime(TIMESTAMP_FORMAT),
             "dataLifeDays": life,
-            "supersedes": str(supersedes) if supersedes else None,
         }
-        canonical = json.dumps(document, sort_keys=True, separators=(",", ":"))
+        if supersedes:
+            document["supersedes"] = str(supersedes)
+        self.ds.documents[artefact_id] = document
         row = {
             "artefact_id": artefact_id,
             "principal_id": principal_id,
@@ -239,7 +262,8 @@ class _Builder:
             # DECISIONS.md D4: a root is its own lineage, a successor inherits.
             "lineage_id": self.lineage_of[supersedes] if supersedes else artefact_id,
             "source_doc_id": f"seed:{artefact_id}",
-            "content_digest": hashlib.sha256(canonical.encode()).hexdigest(),
+            # SIGNING.md section 6a item 5: sha256 of the signing input.
+            "content_digest": hashlib.sha256(signing_input(document)).hexdigest(),
             "ingested_at": start,
         }
         self.lineage_of[artefact_id] = row["lineage_id"]

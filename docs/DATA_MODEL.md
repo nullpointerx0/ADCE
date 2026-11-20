@@ -72,7 +72,9 @@ CREATE TABLE consent.consent_artefact (
   supersedes_id    uuid REFERENCES consent.consent_artefact,
   lineage_id       uuid NOT NULL,          -- root artefact of the supersession chain
   source_doc_id    text NOT NULL,          -- MongoDB _id, traceability
-  content_digest   char(64) NOT NULL,      -- sha256 of the signing input (SIGNING.md 6a)
+  content_digest   char(64) NOT NULL,      -- sha256 of the signing input (SIGNING.md 6a item 5);
+                                           -- migration 002's inline comment said otherwise and is
+                                           -- superseded by the column comment set in migration 020
   ingested_at      timestamptz NOT NULL DEFAULT now(),
   CHECK (consent_expiry > consent_start),
   -- migrations 014 and 015: data_life_days <= 36500; both window ends finite
@@ -300,7 +302,7 @@ USING (
 
 Policies are never written by hand or in a migration (DECISIONS.md D8). `make migrate` applies the SQL migrations, then runs `adce.compiler.install`, which drops every policy on schema `app` and installs the ones rendered from `semantics.py` in one transaction. Tests fail if predicate text appears elsewhere in `src/` or `migrations/`, or if an installed policy differs from the rendering.
 
-Every governed table carries four policies, all for `adce_app`:
+Every governed table carries six policies: four for `adce_app` and two for `adce_lifecycle`, 24 in all on the four governed tables:
 
 | Policy | Command | Clause | Predicate |
 |---|---|---|---|
@@ -320,7 +322,7 @@ Four details that must not be changed casually:
 - `FORCE ROW LEVEL SECURITY`, or the table owner bypasses the policy.
 - `current_setting('app.purpose', true)` returns NULL when unset, and `= NULL` matches nothing, so an undeclared purpose yields zero rows.
 - The policy is granted `TO adce_app`, which owns nothing.
-- Repeat the same pattern for every governed table. A new governed table without a policy is a silent data leak, so `make test` includes a check that every table in `app` has forced RLS and at least one policy.
+- Repeat the same pattern for every governed table. A new governed table without a policy is a silent data leak, so `make test` includes checks that every table in `app` has forced RLS (invariant check 1) and that every operation granted on it to a non-owner role has a policy (check 2, in the stronger form TESTING_V2.md section 1 specifies).
 
 ## 8. Audit chain mechanics
 

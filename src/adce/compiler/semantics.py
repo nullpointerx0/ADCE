@@ -163,6 +163,14 @@ class Assumption:
     per_governed_table: bool = False
 
 
+# The document schema also caps string lengths (handles 256 characters,
+# purpose text 1024, signature 683; SIGNING.md section 6a item 10). Those caps
+# are deliberately not assumptions: no predicate reads a handle, purpose text
+# or signature, and purpose text is not even stored in PostgreSQL, so no
+# schema constraint could back such an assumption, and an assumption no
+# constraint enforces would let the proof rely on a state the database can
+# leave. The strings the predicate does read, purpose and category codes, are
+# bounded by pattern below.
 ASSUMPTIONS: tuple[Assumption, ...] = (
     Assumption("a.consent_expiry > a.consent_start", "consent_artefact_check"),
     Assumption("a.data_life_days > 0", "consent_artefact_data_life_days_check"),

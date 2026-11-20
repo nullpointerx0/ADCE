@@ -140,3 +140,30 @@ def test_the_fingerprint_does_not_depend_on_the_keys():
     other = {stem: f"other {stem}" for _, _, stem in CONSENT_MANAGERS}
     assert (build_dataset(7, 5).fingerprint()
             == _build_dataset(7, 5, public_keys=other).fingerprint())
+
+
+def test_every_artefact_has_a_document_in_the_signed_format():
+    # SIGNING.md section 1: what ingestion will sign once FIXES.md item 12
+    # lands. A placeholder signature stands in, since only steps 1 to 3 run.
+    import json
+
+    from adce.ingest.signing import _parse, _validate_schema
+
+    ds = build_dataset(DEFAULT_SEED, DEFAULT_PRINCIPALS)
+    assert set(ds.documents) == {row["artefact_id"] for row in ds.consent_artefact}
+    for document in ds.documents.values():
+        signed = {**document, "signature": {"value": "AA"}}
+        assert _validate_schema(_parse(json.dumps(signed))) == "CONSENT_ARTEFACT"
+
+
+def test_content_digest_is_the_sha256_of_the_signing_input():
+    # SIGNING.md section 6a item 5, the one definition DATA_MODEL.md and the
+    # column comment (migration 020) now share.
+    import hashlib
+
+    from adce.ingest.signing import signing_input
+
+    ds = build_dataset(DEFAULT_SEED, DEFAULT_PRINCIPALS)
+    for row in ds.consent_artefact:
+        expected = hashlib.sha256(signing_input(ds.documents[row["artefact_id"]])).hexdigest()
+        assert row["content_digest"] == expected
