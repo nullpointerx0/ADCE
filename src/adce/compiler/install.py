@@ -1,34 +1,40 @@
-"""Install the enforcement policies rendered from ``semantics``.
+"""Install the enforcement policies rendered from ``semantics``, and prove them.
 
 Runs as the schema owner after the SQL migrations (``make migrate`` does
 both). Policy text lives only in ``semantics.py``: migrations create tables
 and turn on forced RLS, and this module owns every policy on schema ``app``.
-In one transaction it drops whatever policies exist there, including the
-hand-written ones from migration 005, and creates the rendered ones, so no
-other session ever sees a governed table without its policy.
 
-Every policy must be verified before it is installed (DECISIONS.md D8,
-POLICY_COMPILER.md section 8). Verification arrives with M6; until then
-``verify`` always refuses, so installing is a hard failure unless the caller
-passes the one bypass, ``allow_unverified_pre_m6`` (``--pre-m6-unverified``
-on the command line). Only ``make migrate`` and the guard's own tests may
-use it, tests/unit/test_install_guard.py enforces that, and both uses are
-removed when M6 lands.
+In one transaction it drops whatever policies exist on schema ``app``,
+creates the rendered ones, reads them back from ``pg_policy`` as PostgreSQL
+stores them, and proves them faithful to the specification with
+``adce.verifier`` (DECISIONS.md D8, POLICY_COMPILER.md section 8). It commits
+only if every clause on every governed table is ``FAITHFUL``; otherwise it
+rolls back, so the policies already in force stay, and records the refused
+attempt. Either way each policy gets a ``consent.policy_version`` row and a
+``consent.verification_result`` row, which ``/v1/health`` counts.
+
+Proving the text read back from ``pg_policy``, not the text sent, is the
+round trip: what is proven is what the database enforces.
 
 Installation is not an online operation: DROP POLICY and CREATE POLICY take
-ACCESS EXCLUSIVE on each governed table (ARCHITECTURE.md section 4).
+ACCESS EXCLUSIVE on each governed table, held until the proof finishes
+(ARCHITECTURE.md section 4).
 """
 
 import argparse
+import hashlib
 import logging
 import sys
 from dataclasses import dataclass
 
 import psycopg
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from adce.compiler import semantics
 from adce.db import config
+from adce.verifier import sqlexpr
+from adce.verifier import verify as verifier
 
 # Named explicitly: run with -m, __name__ would be "__main__".
 log = logging.getLogger("adce.compiler.install")
@@ -126,76 +132,117 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
     ]
 
 
-class UnverifiedPolicy(RuntimeError):
-    """Raised instead of installing a policy that has not been verified."""
+class Refused(RuntimeError):
+    """Raised when a rendered policy set does not verify; nothing is installed."""
+
+    def __init__(self, message: str, reports):
+        super().__init__(message)
+        self.reports = reports
 
 
-def verify(table: str, policy: sql.Composed, *, allow_unverified_pre_m6: bool) -> None:
-    """Refuse ``policy`` unless it is proven faithful. Unimplemented until M6."""
-    if allow_unverified_pre_m6:
-        return
-    raise UnverifiedPolicy(
-        f"refusing to install the policy on app.{table}: verification is not implemented"
-        " until M6, and an unverified policy is never installed (DECISIONS.md D8)."
-        " Before M6 only, make migrate passes --pre-m6-unverified."
-    )
+def _policy_rows(conn, reports, installed: bool):
+    """One policy_version and one verification_result row per policy."""
+    for report in reports:
+        for name, policy in report.policies.items():
+            outcome, clauses = report.policy_outcome(name)
+            worst = max(clauses, key=lambda c: verifier.SEVERITY[c.outcome]) if clauses else None
+            stored = "\n".join(f"{k}: {v}" for k, v in (("USING", policy.using),
+                                                         ("WITH CHECK", policy.check)) if v)
+            ir = {
+                "using": policy.using,
+                "with_check": policy.check,
+                "using_tree": sqlexpr.to_json(sqlexpr.parse(policy.using)) if policy.using else None,
+                "with_check_tree": sqlexpr.to_json(sqlexpr.parse(policy.check)) if policy.check else None,
+                "text_sha256": hashlib.sha256(stored.encode()).hexdigest(),
+                "solver": verifier.solver_version(),
+                "timeout_ms": verifier.DEFAULT_TIMEOUT_MS,
+                "clauses": [{"role": c.role, "command": c.command, "clause": c.clause,
+                             "property": c.prop, "outcome": c.outcome, "over": c.over,
+                             "under": c.under, "solver_ms": c.solver_ms, "reason": c.reason}
+                            for c in clauses],
+            }
+            policy_id = conn.execute(
+                "INSERT INTO consent.policy_version (table_name, policy_name, predicate_sql,"
+                " policy_ir, installed) VALUES (%s, %s, %s, %s, %s) RETURNING policy_id",
+                (f"app.{report.table}", name, stored, Jsonb(ir), installed),
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO consent.verification_result (policy_id, outcome, counterexample,"
+                " solver_ms) VALUES (%s, %s, %s, %s)",
+                (policy_id, outcome,
+                 Jsonb(worst.counterexample) if worst and worst.counterexample else None,
+                 sum(c.solver_ms for c in clauses)),
+            )
 
 
-def install(conn: psycopg.Connection, *, allow_unverified_pre_m6: bool = False) -> list[str]:
+def install(conn: psycopg.Connection, *, timeout_ms: int | None = None, render=None,
+            rlimit: int | None = None) -> list[str]:
+    """Install, prove and record. ``render`` replaces ``policy_specs`` for
+    tests and the mutation harness; installation itself never takes a
+    shortcut."""
+    render = render or policy_specs
+    timeout_ms = timeout_ms or verifier.DEFAULT_TIMEOUT_MS
     tables = governed_tables(conn)
     categories = table_categories(conn, tables)
-    policies = {table: policy_specs(table, categories[table]) for table in tables}
-    # Verify everything before touching anything, so a refusal changes nothing.
-    for table, specs in policies.items():
-        for spec in specs:
-            verify(table, spec.ddl(), allow_unverified_pre_m6=allow_unverified_pre_m6)
-    if allow_unverified_pre_m6:
-        # Every time, so the bypass can never be silently in effect, for
-        # example during a benchmark run (DECISIONS.md D8).
-        log.warning(
-            "installing %d UNVERIFIED policies (--pre-m6-unverified) on %s;"
-            " no faithfulness verification has run",
-            sum(len(specs) for specs in policies.values()),
-            ", ".join(f"app.{t}" for t in policies),
-        )
+    policies = {table: render(table, categories[table]) for table in tables}
 
     installed = []
-    with conn.transaction():
-        for table, specs in policies.items():
-            existing = conn.execute(
-                "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass",
-                (f"app.{table}",),
-            ).fetchall()
-            for (name,) in existing:
-                conn.execute(
-                    sql.SQL("DROP POLICY {} ON {}").format(
-                        sql.Identifier(name), sql.Identifier("app", table)
+    try:
+        with conn.transaction():
+            for table, specs in policies.items():
+                existing = conn.execute(
+                    "SELECT polname FROM pg_policy WHERE polrelid = %s::regclass",
+                    (f"app.{table}",),
+                ).fetchall()
+                for (name,) in existing:
+                    conn.execute(
+                        sql.SQL("DROP POLICY {} ON {}").format(
+                            sql.Identifier(name), sql.Identifier("app", table)
+                        )
                     )
-                )
-            for spec in specs:
-                conn.execute(spec.ddl())
-            installed.append(f"app.{table}")
+                for spec in specs:
+                    conn.execute(spec.ddl())
+                installed.append(f"app.{table}")
+            reports = verifier.verify_all(conn, timeout_ms, rlimit)
+            if not verifier.all_faithful(reports):
+                raise Refused(_refusal_message(reports), reports)
+            conn.execute("UPDATE consent.policy_version SET installed = false WHERE installed")
+            _policy_rows(conn, reports, installed=True)
+    except Refused as refused:
+        # The transaction above rolled back; the refused attempt is recorded
+        # on its own so that /v1/health can count it.
+        with conn.transaction():
+            _policy_rows(conn, refused.reports, installed=False)
+        raise
     return installed
+
+
+def _refusal_message(reports) -> str:
+    bad = [f"app.{r.table} {c.role} {c.command} {c.clause}: {c.outcome}"
+           + (f" ({c.reason})" if c.reason else "")
+           for r in reports for c in r.clauses if c.outcome != verifier.FAITHFUL]
+    return "refusing to install: " + "; ".join(bad)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dsn", default=None, help="owner DSN (default: PG_OWNER_DSN)")
-    parser.add_argument(
-        "--pre-m6-unverified",
-        action="store_true",
-        help="install without verification; permitted before M6 only (DECISIONS.md D8)",
-    )
     args = parser.parse_args(argv)
     logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
     with psycopg.connect(args.dsn or config.owner_dsn()) as conn:
         try:
-            installed = install(conn, allow_unverified_pre_m6=args.pre_m6_unverified)
-        except (UnverifiedPolicy, MissingCategory) as exc:
+            installed = install(conn)
+        except (Refused, MissingCategory, verifier.assumptions.AssumptionNotEnforced) as exc:
             print(f"install refused: {exc}", file=sys.stderr)
             return 1
+        rows = conn.execute(
+            "SELECT count(*), sum(r.solver_ms) FROM consent.policy_version p"
+            " JOIN consent.verification_result r USING (policy_id)"
+            " WHERE p.installed AND r.outcome = 'FAITHFUL'").fetchone()
         for table in installed:
             print(f"installed policies on {table}")
+        print(f"verified {rows[0]} policies FAITHFUL with {verifier.solver_version()}"
+              f" ({rows[1]} ms of solver time)")
     return 0
 
 

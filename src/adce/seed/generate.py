@@ -416,6 +416,18 @@ TRUNCATE app.txn, app.loan_application, app.account, app.customer,
 RESTART IDENTITY
 """
 
+# Restored after the TRUNCATE, in this order (verification_result references
+# policy_version), with each table's identity column.
+KEPT = {
+    "consent.policy_version": "policy_id",
+    "consent.verification_result": "verification_id",
+}
+
+KEPT_ROWS = {
+    "consent.policy_version": "generated_from IS NULL",
+    "consent.verification_result": "policy_id IN (SELECT policy_id FROM kept_policy_version)",
+}
+
 IDENTITY_COLUMNS = {
     "app.customer": "customer_id",
     "app.account": "account_id",
@@ -428,7 +440,21 @@ def load(ds: Dataset, dsn: str) -> dict[str, int]:
     """Replace all consent and governed data with ``ds`` in one transaction."""
     counts = {}
     with psycopg.connect(dsn) as conn, conn.transaction():
+        # The policy installation records are not seed data: they say which
+        # installed policy text was proven (POLICY_COMPILER.md section 8). The
+        # TRUNCATE must include them, because policy_version references
+        # consent_artefact, so they are set aside and restored. Only records of
+        # generic policies, which reference no artefact, exist to restore.
+        for table, keep in KEPT_ROWS.items():
+            conn.execute(f"CREATE TEMP TABLE kept_{table.split('.')[1]} ON COMMIT DROP AS"
+                         f" SELECT * FROM {table} WHERE {keep}")
         conn.execute(TRUNCATE)
+        for table, column in KEPT.items():
+            conn.execute(f"INSERT INTO {table} OVERRIDING SYSTEM VALUE"
+                         f" SELECT * FROM kept_{table.split('.')[1]}")
+            conn.execute(
+                f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'),"
+                f" (SELECT coalesce(max({column}), 0) + 1 FROM {table}), false)")
         for table, rows in ds.tables():
             if not rows:
                 counts[table] = 0

@@ -16,6 +16,8 @@ dependencies = [
   "jsonschema>=4.26,<5",
   # Exact: the canonicalisation is part of every stored signature (SIGNING.md).
   "rfc8785==0.1.4",
+  # Exact: the solver version is recorded with every verification result.
+  "z3-solver==5.3.3.0",
 ]
 
 [project.optional-dependencies]
