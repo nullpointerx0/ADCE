@@ -94,7 +94,7 @@ def _chain_status() -> dict:
 def live_state() -> dict:
     with psycopg.connect(config.superuser_dsn()) as conn:
         conn.read_only = True
-        rows = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in GOVERNED}  # noqa: S608 (fixed list)
+        rows = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in GOVERNED}
         states = dict(conn.execute(STATE_SQL).fetchall())
         events = conn.execute("SELECT count(*) FROM consent.consent_event").fetchone()[0]
         principals = conn.execute("SELECT count(*) FROM consent.data_principal").fetchone()[0]
@@ -121,8 +121,8 @@ def _cell(v):
 def _page(conn, table: str, page: int) -> dict:
     columns = TABLES[table]
     # table and columns come from TABLES, never from the request; the page number is a bind parameter
-    select = f"SELECT {', '.join(columns)} FROM {table} ORDER BY 1 LIMIT %s OFFSET %s"  # noqa: S608
-    total = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
+    select = f"SELECT {', '.join(columns)} FROM {table} ORDER BY 1 LIMIT %s OFFSET %s"
+    total = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
     rows = conn.execute(select, (PAGE_SIZE, page * PAGE_SIZE)).fetchall()
     return {"total": total, "rows": [[_cell(v) for v in r] for r in rows]}
 

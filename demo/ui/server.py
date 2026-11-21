@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
-                raise ValueError("the body is not a JSON object")
+                raise TypeError("the body is not a JSON object")
             if url.path == "/api/sql":
                 self.send(200, json.dumps(dbtools.run_sql(body.get("sql", ""), body.get("purpose", ""),
                                                           body.get("apply") is True)), "application/json")
