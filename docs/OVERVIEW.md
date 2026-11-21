@@ -1233,6 +1233,8 @@ A related edge case: a role may preset a purpose for its own future sessions wit
 
 **18. The cache comparison is simulated.** EVALUATION.md's comparison with a caching enforcement approach is a model applied to the measured read rate, not a measured system, and is labelled SIMULATED wherever it appears (decision D6).
 
+**19. Scaling.** The policy runs one consent lookup for every row a query reads, so the cost of a query that reads many rows grows with the rows read: 13.70x on the small seed and 43.36x on the large seed for an aggregate over every transaction (item 12). Ways to reduce that cost are future work; none is built or measured.
+
 ---
 
 ## 17. Glossary

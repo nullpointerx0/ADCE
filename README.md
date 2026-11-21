@@ -95,6 +95,7 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what the results mean:
 
 - A superuser bypasses row-level security; the application never connects as one.
+- **Scaling.** The policy runs one consent lookup for every row a query reads, so the cost of a query that reads many rows grows with the rows read: 13.70x on the small seed and 43.36x on the large seed for an aggregate over every transaction. Ways to reduce that cost are future work; none is built or measured.
 - A transaction opened before a withdrawal keeps seeing the rows until it ends, even after erasure.
 - Aggregates over a whole governed table cost 13.70x the unenforced query on the default seed (9,443 transactions) and 43.36x on the large seed (274,017); a three-table join 4.22x and 20.03x; a one-row lookup 1.00x and 1.12x. The cause: every row read pays one consent lookup, so the cost grows with the data.
 - The erasure role does not vacuum dead tuples, deliberately, and that time is not measured. Backups, replicas and the write-ahead log are not erased.

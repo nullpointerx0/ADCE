@@ -7,78 +7,147 @@
 <title>ADCE, Live in the Database</title>
 <style>
   :root {
-    --ground: #f1f4f2; --surface: #fbfcfb; --ink: #18221f; --muted: #4f5d57; --rule: #c6d0ca;
+    --ground: #f1f4f2; --surface: #ffffff; --ink: #18221f; --muted: #4a5853; --rule: #c6d0ca;
     --visible: #2d6a4f; --visible-bg: #dcebe2; --stale: #8a5200; --stale-bg: #fbe9c8;
-    --refused: #7b2d6b; --refused-bg: #f2e0ee; --action: #25479a; --code: #e6ebe8;
+    --refused: #7b2d6b; --refused-bg: #f2e0ee; --action: #25479a; --action-dark: #1c3a80;
+    --try-edge: #6d8bc6; --try-tint: #eaf0fb; --code: #e6ebe8;
     /* No web fonts: the page makes no external requests. Atkinson is used where installed. */
     --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
     --mono: "Atkinson Hyperlegible Mono", ui-monospace, Consolas, monospace;
+    --bar: 0px;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 12px); }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 var(--sans); }
-  a { color: var(--action); }
+  a { color: var(--action); text-underline-offset: 2px; }
+  a:hover { color: var(--action-dark); }
   :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
   code, pre, .num { font-family: var(--mono); }
-  code { font-size: .92em; background: var(--code); padding: 0 .25em; border-radius: 3px; }
+  code { font-size: .92em; background: var(--code); padding: 0 .25em; border-radius: 3px; overflow-wrap: anywhere; }
+  .ic { width: 20px; height: 20px; flex: none; }
 
   .synthetic { background: var(--ink); color: var(--ground); padding: 8px 20px; font-size: 15px; }
-  .shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
-  nav { position: sticky; top: 0; align-self: start; padding: 28px 20px; height: 100vh; overflow-y: auto; }
-  nav p { margin: 0 0 18px; font-weight: 800; font-size: 20px; line-height: 1.2; }
-  nav ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
-  nav li { counter-increment: s; margin: 0 0 4px; }
-  nav a { display: flex; gap: 10px; padding: 6px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 15px; }
-  nav a::before { content: counter(s); font-family: var(--mono); color: var(--muted); min-width: 1.2em; }
-  nav a:hover { background: var(--code); }
-  main { padding: 28px 28px 80px; min-width: 0; }
+  .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1340px; margin: 0 auto; }
 
-  h1, h2, h3 { text-wrap: balance; }
-  .skip { position: absolute; left: -9999px; top: 8px; background: var(--surface); padding: 8px 12px; z-index: 10; }
+  /* Navigation: grouped, icon and label, current section marked. */
+  #nav { position: sticky; top: 0; align-self: start; padding: 24px 16px 40px; height: 100vh; overflow-y: auto; }
+  #nav .brand { margin: 0 0 14px 8px; font-weight: 800; font-size: 21px; line-height: 1.2; }
+  #nav .group { margin: 0 0 14px; }
+  #nav .gname { margin: 0 0 4px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  #nav ul { list-style: none; margin: 0; padding: 0; }
+  #nav a { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--ink);
+           text-decoration: none; font-size: 15px; border-left: 3px solid transparent; }
+  #nav a .ic { color: var(--muted); }
+  #nav a:hover { background: var(--code); }
+  #nav a[aria-current="true"] { background: var(--surface); border-left-color: var(--action); font-weight: 700; }
+  #nav a[aria-current="true"] .ic { color: var(--action); }
+
+  main { padding: 28px 30px 80px; min-width: 0; }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  .skip { position: absolute; left: -9999px; top: 8px; background: var(--surface); padding: 8px 12px; z-index: 30; }
   .skip:focus { left: 8px; }
   h1 { font-size: 40px; line-height: 1.1; font-weight: 800; margin: 0 0 12px; max-width: 22ch; letter-spacing: -.01em; }
-  .lede { font-size: 19px; color: var(--muted); max-width: 64ch; margin: 0 0 8px; }
-  section { padding: 34px 0 30px 22px; border-left: 3px solid var(--rule); margin: 0 0 18px; scroll-margin-top: 12px; }
-  section.lead { border-left-color: var(--stale); }
-  h2 { font-size: 27px; line-height: 1.2; margin: 0 0 8px; font-weight: 800; }
-  h3 { font-size: 18px; margin: 18px 0 6px; }
+  .sec-head h3 { font-size: 24px; line-height: 1.2; margin: 0; font-weight: 800; display: flex; gap: 10px; align-items: center; }
+  h4 { font-size: 18px; margin: 18px 0 6px; }
+  .h2ic { width: 26px; height: 26px; color: var(--muted); }
+
+  /* The top block. */
+  .intro { margin: 0 0 26px; scroll-margin-top: calc(var(--bar) + 12px); }
+  .lede { font-size: 19px; max-width: 64ch; margin: 0 0 12px; }
+  .contrib { max-width: 66ch; margin: 0 0 12px; padding-left: 20px; }
+  .contrib li { margin: 0 0 4px; }
+  .status-line { display: flex; gap: 10px; align-items: flex-start; max-width: 70ch; margin: 0 0 16px;
+                 color: var(--muted); font-size: 16px; }
+  .status-line .ic { margin-top: 3px; }
+  .legend { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center;
+            max-width: 72ch; margin: 0 0 16px; font-size: 15px; color: var(--muted); }
+  .start { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; border-top: 1px solid var(--rule);
+           border-bottom: 1px solid var(--rule); padding: 10px 0; font-size: 15px; }
+  .start p { margin: 0; }
+  .start ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .start li { counter-increment: step; }
+  .start li::before { content: counter(step) ". "; color: var(--muted); font-weight: 700; }
+
+  /* The two kinds of block. */
+  .tag { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700;
+         padding: 3px 9px 3px 7px; border-radius: 999px; white-space: nowrap; }
+  .tag .ic { width: 14px; height: 14px; }
+  .tag.try { background: var(--action); color: #fff; }
+  .tag.ev { background: transparent; color: var(--muted); border: 1px dashed var(--muted); border-radius: 3px; }
+  .tag.ref { background: transparent; color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; }
+  .part { font-size: 30px; line-height: 1.15; font-weight: 800; margin: 44px 0 16px; padding-bottom: 8px;
+          border-bottom: 3px solid var(--ink); scroll-margin-top: calc(var(--bar) + 12px); }
+  section { margin: 0 0 22px; scroll-margin-top: calc(var(--bar) + 12px); }
+  section.panel { background: var(--surface); border: 2px solid var(--try-edge); border-radius: 12px; padding: 20px 22px 18px; }
+  section.panel.lead { border-color: var(--stale); }
+  section.evidence { padding: 18px 2px 8px; border-top: 2px dashed var(--rule); }
+  .sec-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
+  .shows, .todo { max-width: 72ch; margin: 0 0 8px; }
+  .todo { color: var(--muted); }
   .say { max-width: 70ch; margin: 0 0 14px; }
   .small { font-size: 15px; color: var(--muted); max-width: 72ch; }
+  details.more { margin-top: 14px; max-width: 74ch; color: var(--muted); }
+  details.more summary { cursor: pointer; font-weight: 600; color: var(--ink); width: max-content; max-width: 100%; }
+  details.more[open] summary { margin-bottom: 8px; }
 
+  /* Controls: buttons look like buttons, and only inside Try it panels. */
   button, select { font: inherit; font-size: 16px; }
-  button { padding: 9px 16px; border-radius: 7px; border: 2px solid var(--action); background: var(--action);
-           color: #fff; cursor: pointer; font-weight: 600; }
-  button { touch-action: manipulation; -webkit-tap-highlight-color: rgba(37, 71, 154, .2); }
-  button:hover:not(:disabled) { background: #1c3a80; border-color: #1c3a80; }
+  button { padding: 9px 16px; border-radius: 8px; border: 2px solid var(--action); background: var(--action);
+           color: #fff; cursor: pointer; font-weight: 700; min-height: 44px;
+           touch-action: manipulation; -webkit-tap-highlight-color: rgba(37, 71, 154, .2); }
+  button:hover:not(:disabled) { background: var(--action-dark); border-color: var(--action-dark); }
   button.quiet { background: var(--surface); color: var(--action); }
-  button.quiet:hover:not(:disabled) { background: #e3e9f6; }
+  button.quiet:hover:not(:disabled) { background: var(--try-tint); }
   button:disabled { opacity: .55; cursor: progress; }
-  select { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); color: var(--ink); }
-  label { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; color: var(--muted); }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+  select { padding: 8px 10px; border: 1px solid #8a9790; border-radius: 8px; background: var(--surface);
+           color: var(--ink); min-height: 44px; max-width: 100%; }
+  label { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 14px; }
+  .row.form { align-items: flex-end; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field select { max-width: 100%; }
+
+  /* Results: a marked area, empty until a button fills it. */
+  .result { border: 1px solid var(--rule); border-left: 4px solid var(--action); border-radius: 6px;
+            background: #f8faf9; padding: 12px 14px; margin: 0 0 4px; }
+  .result::before { content: attr(data-label); display: block; font-size: 13px; font-weight: 700;
+                    color: var(--muted); margin: -2px 0 6px; }
+  /* An empty live region stays in the page (collapsed), so a screen reader announces what fills it. */
+  .result:empty, #wd-box:has(#wd-lanes:empty) { height: 0; overflow: hidden; padding: 0; margin: 0; border: 0; }
+  .result:empty::before, #wd-box:has(#wd-lanes:empty)::before { display: none; }
+  .badge { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px 3px 7px; border-radius: 5px;
+           font-weight: 700; font-size: 15px; border: 1px solid currentColor; vertical-align: middle; margin-right: 6px; }
+  .badge .ic { width: 16px; height: 16px; }
+  .badge.ok { background: var(--visible-bg); color: var(--visible); }
+  .badge.refused { background: var(--refused-bg); color: var(--refused); }
+  .badge.zero { background: var(--surface); color: var(--ink); border-style: dashed; }
+  .badge.stale { background: var(--stale-bg); color: var(--stale); }
+  .badge.info { background: var(--code); color: var(--ink); }
 
   pre { background: var(--code); padding: 12px 14px; border-radius: 6px; margin: 0 0 12px; font-size: 14px;
         line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
-  dl.who { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 10px; font-size: 15px; }
+  dl.who { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0 0 10px; font-size: 15px; }
   dl.who dt { color: var(--muted); }
-  dl.who dd { margin: 0; font-family: var(--mono); }
+  dl.who dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
   table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
   th { font-weight: 600; color: var(--muted); }
   .scroll { overflow-x: auto; }
 
-  .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  .app { background: var(--surface); padding: 16px 18px; border-radius: 8px; }
-  .app h3 { margin-top: 0; }
+  .result.apps { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .result.apps::before { grid-column: 1 / -1; margin-bottom: -10px; }
+  .app { min-width: 0; }
+  .app h4 { margin-top: 0; }
   .count { font: 800 44px/1 var(--sans); margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
   .count.some { color: var(--visible); } .count.zero { color: var(--refused); }
 
   /* The withdrawal timeline: the one bold element on the page. */
-  .claim { font-size: 23px; line-height: 1.35; font-weight: 800; max-width: 34ch; margin: 0 0 14px; }
+  #withdraw .shows { font-size: 22px; line-height: 1.35; font-weight: 800; max-width: 36ch; }
+  #withdraw .shows b { display: block; font-size: 15px; font-weight: 700; color: var(--muted); }
   .lanes { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(4, minmax(110px, 1fr));
-           gap: 6px; margin: 16px 0 12px; min-width: 640px; }
+           gap: 6px; margin: 4px 0 12px; min-width: 640px; }
   .lanes .head { font-size: 14px; color: var(--muted); padding: 0 4px 4px; align-self: end; }
   .lanes .who { font-weight: 600; font-size: 15px; padding: 10px 4px; align-self: center; }
   .cell { border-radius: 6px; padding: 10px 12px; min-height: 64px; background: var(--code); }
@@ -91,152 +160,162 @@
   .cell.reveal { animation: lit .5s ease-out both; }
   @keyframes lit { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .cell.reveal { animation: none; } }
-  .timing { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 10px; }
-  .timing div { background: var(--surface); padding: 12px 14px; border-radius: 8px; font-size: 15px; }
+  .timing { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 10px; }
+  .timing div { background: var(--surface); padding: 12px 14px; border-radius: 8px; font-size: 15px; border: 1px solid var(--rule); }
   .timing .num { font: 800 24px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
 
-  .verdict { display: inline-block; padding: 3px 10px; border-radius: 5px; font-weight: 600; font-size: 15px; }
-  .verdict.ok { background: var(--visible-bg); color: var(--visible); }
-  .verdict.no { background: var(--refused-bg); color: var(--refused); }
   .diff del { background: var(--refused-bg); color: var(--refused); text-decoration: line-through; }
   .err { color: var(--refused); font-weight: 600; }
   .busy { color: var(--muted); }
-
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 10px 0 16px; }
-  .pair div { background: var(--surface); padding: 14px 16px; border-radius: 8px; }
+  .pair div { padding: 12px 0; border-top: 1px solid var(--rule); }
   .pair .num { font: 800 38px/1.1 var(--sans); font-variant-numeric: tabular-nums; display: block; margin-bottom: 4px; }
   ul.limits { max-width: 72ch; padding-left: 20px; }
   ul.limits li { margin: 0 0 8px; }
-  .case { display: inline-block; padding: 2px 9px; border-radius: 5px; font-weight: 600; font-size: 14px; margin-right: 8px; }
-  .case.COVERED { background: var(--visible-bg); color: var(--visible); }
-  .case.NOT_COVERED, .case.UNKNOWN_PURPOSE { background: var(--refused-bg); color: var(--refused); }
-  .case.NO_PURPOSE, .case.NO_APPLICABLE_ARTEFACT { background: var(--code); color: var(--ink); }
   .warn { background: var(--refused-bg); color: var(--refused); padding: 8px 12px; border-radius: 6px; font-weight: 600; }
 
+  /* Narrow screens: a compact icon-first bar that scrolls sideways inside itself. */
   @media (max-width: 900px) {
+    :root { --bar: 58px; }
     .shell { grid-template-columns: minmax(0, 1fr); }
-    nav { position: static; height: auto; padding: 16px; border-bottom: 1px solid var(--rule); }
-    nav ol { display: flex; flex-wrap: wrap; gap: 4px; }
+    #nav { position: sticky; top: 0; z-index: 20; height: var(--bar); padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); display: flex; align-items: center;
+           gap: 4px; overflow-x: auto; overflow-y: hidden; background: var(--ground); border-bottom: 1px solid var(--rule);
+           overscroll-behavior-x: contain; scrollbar-width: thin; }
+    #nav .brand { margin: 0 8px 0 4px; font-size: 17px; }
+    #nav .group { display: contents; }
+    #nav .gname { display: none; }
+    #nav ul { display: flex; gap: 2px; }
+    #nav a { flex-direction: column; gap: 1px; padding: 4px 8px; font-size: 11px; white-space: nowrap; border-left: 0;
+             border-bottom: 3px solid transparent; border-radius: 4px; }
+    #nav a[aria-current="true"] { border-bottom-color: var(--action); background: var(--surface); }
     main { padding: 20px 16px 60px; }
-    section { padding-left: 14px; }
     h1 { font-size: 31px; }
-    .apps, .pair { grid-template-columns: minmax(0, 1fr); }
-    .app { min-width: 0; }
+    section.panel { padding: 16px 14px 14px; }
+    .result.apps, .pair { grid-template-columns: minmax(0, 1fr); }
+    .legend { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol><symbol id="i-apps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol><symbol id="i-withdraw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol><symbol id="i-ingest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 16c1.5-2.5 2.5-2.5 3 0s1.5 2.5 3 0"/></symbol><symbol id="i-verifier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-ask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol><symbol id="i-attacks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.4"/></symbol><symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3" height="8"/><rect x="10.5" y="6" width="3" height="14"/><rect x="16" y="9" width="3" height="11"/></symbol><symbol id="i-audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="7" height="6" rx="1.5"/><rect x="14.5" y="9" width="7" height="6" rx="1.5"/><path d="M9.5 12h5"/></symbol><symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/></symbol><symbol id="i-reference" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.5M4.5 12h.5M4.5 18h.5"/></symbol><symbol id="i-status" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></symbol><symbol id="i-try" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5l10 6.5-10 6.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></symbol><symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4 10-10"/></symbol><symbol id="i-refused" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7L7 17"/></symbol><symbol id="i-zero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/></symbol><symbol id="i-stale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.3"/></symbol></svg>
 <a class="skip" href="#top">Skip to the demonstration</a>
 <div class="synthetic"><strong>All data on this page is synthetic.</strong> Generated by the seed and by the
   live panels; no real person, account or transaction.</div>
 <div class="shell">
-<nav aria-label="Sections, in the order of the talk">
-  <p>ADCE</p>
-  <ol>
-    <li><a href="#apps">Two applications</a></li>
-    <li><a href="#withdraw">Withdraw, live</a></li>
-    <li><a href="#ingest">Signed ingestion</a></li>
-    <li><a href="#verifier">The verifier</a></li>
-    <li><a href="#audit">The audit chain</a></li>
-    <li><a href="#results">Measured results</a></li>
-    <li><a href="#scale">Scale</a></li>
-    <li><a href="#ask">Ask it yourself</a></li>
-    <li><a href="#attacks">Attacks</a></li>
-    <li><a href="#scripts">Scripted steps</a></li>
-  </ol>
+<nav id="nav" aria-label="Page sections">
+<p class="brand">ADCE</p>
+<div class="group"><p class="gname" id="g-understand">Understand</p><ul aria-labelledby="g-understand">
+<li><a href="#overview"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-overview"/></svg><span>What ADCE is</span></a></li>
+<li><a href="#apps"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg><span>Two applications</span></a></li>
+</ul></div>
+<div class="group"><p class="gname" id="g-try-it">Try it</p><ul aria-labelledby="g-try-it">
+<li><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdraw, live</span></a></li>
+<li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
+<li><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>The verifier</span></a></li>
+<li><a href="#ask"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg><span>Ask it yourself</span></a></li>
+<li><a href="#attacks"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg><span>Attacks</span></a></li>
+<li><a href="#scale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg><span>Scale</span></a></li>
+<li><a href="#audit"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg><span>The audit chain</span></a></li>
+</ul></div>
+<div class="group"><p class="gname" id="g-evidence">Evidence</p><ul aria-labelledby="g-evidence">
+<li><a href="#results"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-results"/></svg><span>Measured results</span></a></li>
+<li><a href="#e1"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-results"/></svg><span>E1 attack matrix</span></a></li>
+</ul></div>
+<div class="group"><p class="gname" id="g-reference">Reference</p><ul aria-labelledby="g-reference">
+<li><a href="#scripts"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reference"/></svg><span>Scripted steps</span></a></li>
+<li><a href="#status"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span>Status page</span></a></li>
+</ul></div>
 </nav>
 <main id="top" tabindex="-1">
-  <h1>The database decides what each query may see</h1>
-  <p class="lede">PostgreSQL row-level security, generated from signed consent. Every result on this page comes
-    from the running database or the running API, at the moment you press the button.</p>
+  <header id="overview" class="intro">
+    <h1>The database decides what each query may see</h1>
+    <p class="lede">ADCE enforces consent inside PostgreSQL. Each signed consent artefact is turned into row-level
+      security, so a query sees only the rows its declared purpose is allowed to see, whichever application sends
+      it. Every result on this page comes from the running database or the running API, at the moment you press
+      the button.</p>
+    <ul class="contrib">
+      <li><b>Policies proved faithful.</b> Every installed policy is proved equal to the specification with the Z3
+        solver before it is committed.</li>
+      <li><b>The withdrawal path, measured.</b> How long after a withdrawal new queries stop seeing the rows, and how
+        long until they are deleted; preliminary measurements.</li>
+    </ul>
+    <p class="status-line"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span><b>Status.</b> Enforcement, the verifier, signed ingestion,
+      withdrawal and erasure, and audit chain verification are built and tested; the audit archive and the five v2
+      features are not built. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
+    <div class="legend" role="note" aria-label="How to read this page">
+      <span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><span>Panels with a filled button: press it and the result
+        appears in the box marked Result.</span>
+      <span class="tag ev"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-evidence"/></svg>Evidence, read only</span><span>Plain blocks with recorded measurements;
+        nothing to press.</span>
+    </div>
+    <nav class="start" aria-label="Start here: a suggested path for a first visit">
+      <p><b>Start here.</b></p>
+      <ol>
+        <li><a href="#apps">Two applications</a></li>
+        <li><a href="#withdraw">Withdraw, live</a></li>
+        <li><a href="#verifier">The verifier</a></li>
+        <li><a href="#audit">The audit chain</a></li>
+        <li><a href="#results">Measured results</a></li>
+      </ol>
+    </nav>
+  </header>
 
-  <section id="apps">
-    <h2>Two applications, the same SQL</h2>
-    <p class="say">Both connect as <code translate="no">adce_app</code>, declare a purpose, and run the identical statement for
-      one person's data. Only the declared purpose differs.</p>
+  <h2 class="part" id="part-understand">Understand</h2>
+
+  <section id="apps" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg>Two applications, the same SQL</h3></div><p class="shows"><b>What this shows.</b> Both connect as <code translate='no'>adce_app</code>, declare a purpose, and run the identical statement for one person's data. Only the declared purpose differs.</p><p class="todo"><b>What to do.</b> Press <i>Run both again</i> to query the database now.</p>
     <div class="row"><button id="refresh">Run both again</button><span class="small" id="when" aria-live="polite">Not run yet.</span></div>
-    <div class="apps" id="panels"></div>
+    <div class="result apps" id="panels" data-label="Result"></div>
   </section>
 
-  <section id="withdraw" class="lead">
-    <h2>Withdraw consent, live</h2>
-    <p class="claim">Erased means no transaction starting after the deletion can see the rows. An older open
-      transaction still can.</p>
-    <p class="say">The button ingests a fresh signed artefact through the API, gives it 20 transactions, and opens
-      a REPEATABLE READ transaction that reads them and stays open. Then it sends a signed withdrawal to the API,
-      runs the erasure worker for that one task, and reads from both sides after each step. With the large seed
-      loaded, the second button withdraws the existing person with the most transactions instead.</p>
+  <h2 class="part" id="part-try">Try it</h2>
+
+  <section id="withdraw" class="panel lead">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg>Withdraw consent, live</h3></div><p class="shows"><b>What this shows.</b> Erased means no transaction starting after the deletion can see the rows. An older open transaction still can.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw and erase</i>. With the large seed loaded, <i>Withdraw the heaviest large-seed person</i> withdraws the existing person with the most transactions instead.</p>
     <div class="row"><button id="wd-run">Withdraw and erase</button><button id="wd-large" class="quiet">Withdraw the heaviest large-seed person</button><span class="small" id="wd-status" aria-live="polite"></span></div>
-    <div class="scroll"><div id="wd-lanes"></div></div>
-    <p id="wd-summary" class="say" aria-live="polite"></p>
-    <div class="timing" id="wd-timing"></div>
-    <p class="small">The old transaction is ordinary MVCC: its snapshot predates the withdrawal, so PostgreSQL keeps
+    <div class="result" id="wd-box" data-label="Result"><div class="scroll"><div id="wd-lanes"></div></div>
+      <p id="wd-summary" class="say" aria-live="polite"></p>
+      <div class="timing" id="wd-timing"></div></div>
+    <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API, gives it 20 transactions, and opens
+      a REPEATABLE READ transaction that reads them and stays open. Then it sends a signed withdrawal to the API,
+      runs the erasure worker for that one task, and reads from both sides after each step.</p>
+    <p class="say">The old transaction is ordinary MVCC: its snapshot predates the withdrawal, so PostgreSQL keeps
       showing it the rows until it ends. ADCE cannot shorten that window; a deployment bounds it by limiting
-      transaction length.</p>
+      transaction length.</p></details>
   </section>
 
-  <section id="ingest">
-    <h2>Signed ingestion: accepted and refused</h2>
-    <p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
-      Consent Manager key. Signatures are checked before anything is stored. A refused document never reaches
-      PostgreSQL.</p>
+  <section id="ingest" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg>Signed ingestion: accepted and refused</h3></div><p class="shows"><b>What this shows.</b> Signatures are checked before anything is stored. A refused document never reaches PostgreSQL.</p><p class="todo"><b>What to do.</b> Press one of the buttons to send that document.</p>
     <div class="row" id="ingest-buttons"></div>
-    <div id="ingest-out" aria-live="polite"></div>
+    <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
+      Consent Manager key.</p></details>
   </section>
 
-  <section id="verifier">
-    <h2>The verifier: prove the policy, then break it</h2>
-    <p class="say">The verifier reads the installed policy text back from PostgreSQL and proves it equal to the
-      specification with the Z3 solver. Pick a mutation to install a broken policy inside a transaction that is
-      always rolled back; the verifier should object and produce a counterexample.</p>
-    <div class="row">
-      <label>Policy <select id="v-mutation" name="mutation"></select></label>
+  <section id="verifier" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>The verifier: prove the policy, then break it</h3></div><p class="shows"><b>What this shows.</b> The verifier reads the installed policy text back from PostgreSQL and proves it equal to the specification with the Z3 solver.</p><p class="todo"><b>What to do.</b> Pick a policy (as installed, or a mutation), then press <i>Prove</i>.</p>
+    <div class="row form">
+      <div class="field"><label for="v-mutation">Policy</label><select id="v-mutation" name="mutation"></select></div>
       <button id="v-run">Prove</button>
     </div>
-    <div id="v-out" aria-live="polite"></div>
+    <div class="result" id="v-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">A mutation installs a broken policy inside a transaction that is always rolled back; the
+      verifier should object and produce a counterexample.</p></details>
   </section>
 
-  <section id="audit">
-    <h2>The audit chain: verify it, then tamper with it</h2>
-    <p class="say">Every consent event is hashed onto the one before it. The button verifies the whole chain, then,
-      as the table owner and inside a transaction that is always rolled back, edits one entry and verifies again.
-      A second rolled-back edit also recomputes that entry's own hash.</p>
-    <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
-    <div id="a-out" aria-live="polite"></div>
-  </section>
-
-  <section id="results">
-    <h2>Measured results</h2>
-    <p class="say" id="r-intro" aria-live="polite">Loading the latest benchmark summary…</p>
-    <div id="r-out"></div>
-  </section>
-
-  <section id="scale">
-    <h2>Scale: who is in each state, and what each purpose sees</h2>
-    <p class="say">Counts of people by the state of their current consent, read as the superuser, which row-level
-      security does not filter. Then the same statement, <code translate="no">SELECT count(*) FROM app.txn</code>,
-      as <code translate="no">adce_app</code> under each declared purpose: rows visible beside rows that exist.</p>
-    <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
-    <div id="s-out" aria-live="polite"></div>
-  </section>
-
-  <section id="ask">
-    <h2>Ask it yourself</h2>
-    <p class="say">Pick a purpose, a person and a query. It runs as <code translate="no">adce_app</code>; writes are always rolled
-      back. The label beside the result explains it; the database result is what counts.</p>
-    <div class="row">
-      <label>Purpose <select id="q-purpose" name="purpose"></select></label>
-      <label>Person <select id="q-principal" name="principal"></select></label>
-      <label>Query <select id="q-query" name="query"></select></label>
+  <section id="ask" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg>Ask it yourself</h3></div><p class="shows"><b>What this shows.</b> It runs as <code translate='no'>adce_app</code>; writes are always rolled back. The label beside the result explains it; the database result is what counts.</p><p class="todo"><b>What to do.</b> Pick a purpose, a person and a query, then press <i>Run query</i>.</p>
+    <div class="row form">
+      <div class="field"><label for="q-purpose">Purpose</label><select id="q-purpose" name="purpose"></select></div>
+      <div class="field"><label for="q-principal">Person</label><select id="q-principal" name="principal"></select></div>
+      <div class="field"><label for="q-query">Query</label><select id="q-query" name="query"></select></div>
       <button id="q-run">Run query</button>
     </div>
-    <div id="q-out" aria-live="polite"></div>
+    <div class="result" id="q-out" aria-live="polite" data-label="Result"></div>
   </section>
 
-  <section id="attacks">
-    <h2>Attacks</h2>
-    <p class="say">Each button runs one statement and shows the role, the declared purpose, the SQL and what the
-      database returned.</p>
+  <section id="attacks" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Attacks</h3></div><p class="shows"><b>What this shows.</b> Each button runs one statement and shows the role, the declared purpose, the SQL and what the database returned.</p><p class="todo"><b>What to do.</b> Press an attack.</p>
     <div class="row">
       <button class="quiet" data-attack="no-purpose">No purpose declared</button>
       <button class="quiet" data-attack="unknown-purpose">Unknown purpose</button>
@@ -244,21 +323,55 @@
       <button class="quiet" data-attack="insert">Insert under the wrong purpose</button>
       <button class="quiet" data-attack="toggle">Switch purpose mid-statement</button>
     </div>
-    <div id="attack" aria-live="polite"></div>
+    <div class="result" id="attack" aria-live="polite" data-label="Result"></div>
   </section>
 
-  <section id="scripts">
-    <h2>Scripted steps and scenarios</h2>
-    <p class="say">Each button runs the command-line script unchanged and shows its output. Step 1 rebuilds the
-      database, so it stays on the command line. Reset everything with <code translate="no">make seed</code>.</p>
+  <section id="scale" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Scale: who is in each state, and what each purpose sees</h3></div><p class="shows"><b>What this shows.</b> Counts of people by the state of their current consent, read as the superuser, which row-level security does not filter. Then the same statement, <code translate='no'>SELECT count(*) FROM app.txn</code>, as <code translate='no'>adce_app</code> under each declared purpose: rows visible beside rows that exist.</p><p class="todo"><b>What to do.</b> Press <i>Count again</i>. Meant for the large seed (<code translate='no'>make seed-large</code>); works on either.</p>
+    <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
+    <div class="result" id="s-out" aria-live="polite" data-label="Result"></div>
+  </section>
+
+  <section id="audit" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg>The audit chain: verify it, then tamper with it</h3></div><p class="shows"><b>What this shows.</b> Every consent event is hashed onto the one before it. Verification finds an edited entry at that entry.</p><p class="todo"><b>What to do.</b> Press <i>Verify and tamper</i>.</p>
+    <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
+    <div class="result" id="a-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
+      always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
+      own hash.</p></details>
+  </section>
+
+  <h2 class="part" id="part-evidence">Evidence</h2>
+
+  <section id="results" class="evidence">
+    <div class="sec-head"><span class="tag ev"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-evidence"/></svg>Evidence, read only</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-results"/></svg>Measured results</h3></div><p class="shows"><b>What this shows.</b> Preliminary measurements and the E1 matrix, read from the committed files under <code translate='no'>docs/evidence/</code>; nothing here is typed by hand.</p>
+    <p class="say" id="r-intro" aria-live="polite">Loading the latest benchmark summary…</p>
+    <div id="r-out"></div>
+    <div id="e1"><div id="r-e1"></div></div>
+    <div id="r-limits"></div>
+  </section>
+
+  <h2 class="part" id="part-reference">Reference</h2>
+
+  <section id="scripts" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-reference"/></svg>Scripted steps and scenarios</h3></div><p class="shows"><b>What this shows.</b> Each button runs the command-line script unchanged and shows its output. Step 1 rebuilds the database, so it stays on the command line.</p><p class="todo"><b>What to do.</b> Press a step or a scenario. Reset everything with <code translate='no'>make seed</code>.</p>
     <div class="row" id="script-buttons"></div>
-    <div id="script-out" aria-live="polite"></div>
+    <div class="result" id="script-out" aria-live="polite" data-label="Output"></div>
+  </section>
+
+  <section id="status" class="evidence">
+    <div class="sec-head"><span class="tag ref"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reference"/></svg>Reference</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg>Status page</h3></div><p class="shows"><b>What this shows.</b> What is built, what is measured and what is not, as the repository's README states it.</p>
+    <p class="say"><a href="/status">Open the status table</a> (the README, served by this page's own server).</p>
   </section>
 </main>
 </div>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+// A status badge: an icon and a word, so the outcome never depends on colour alone.
+const BADGE_ICON = {ok: "ok", refused: "refused", zero: "zero", stale: "stale", info: "info"};
+const badge = (kind, text) => `<span class="badge ${kind}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${BADGE_ICON[kind]}"/></svg>${esc(text)}</span>`;
+const verdict = (ok, text) => badge(ok ? "ok" : "refused", text);
 const fmt = (x, d = 4) => (x === null || x === undefined) ? "n/a" : Number(x).toFixed(d);
 
 async function getJSON(url) {
@@ -277,14 +390,15 @@ async function busy(button, out, work) {
 }
 
 function who(d) {
-  return `<dl class="who"><dt>role</dt><dd>${esc(d.role)}</dd><dt>purpose</dt><dd>${esc(d.purpose)}</dd></dl>` +
+  return `<dl class="who"><dt>role</dt><dd translate="no">${esc(d.role)}</dd><dt>purpose</dt><dd translate="no">${esc(d.purpose)}</dd></dl>` +
          `<pre translate="no">${esc(d.sql)}</pre>`;
 }
 
 /* 1. Two applications */
 function app(p) {
   const rows = p.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
-  return `<div class="app"><h3>${esc(p.title)}</h3>${who(p)}` +
+  return `<div class="app"><h4>${esc(p.title)}</h4>${who(p)}` +
+    `<p>${p.count ? badge("ok", "rows visible") : badge("zero", "0 rows")}</p>` +
     `<div class="count ${p.count ? "some" : "zero"}">${p.count} rows</div>` +
     (p.count ? `<table><tr><th>txn</th><th>day</th><th>amount</th><th>merchant</th></tr>${rows}</table>` +
       (p.count > 5 ? `<p class="small">First 5 of ${p.count}.</p>` : "") : "") + `</div>`;
@@ -336,7 +450,7 @@ async function withdraw(source) {
     if (d.error) throw new Error(d.error);
     const h = d.headline, t = d.this_run;
     $("#wd-lanes").innerHTML = lanes(d);
-    $("#wd-summary").innerHTML = `After the erasure committed, the old transaction still read <strong>${h.stale_rows_after_erasure}
+    $("#wd-summary").innerHTML = (h.stale_rows_after_erasure ? badge("stale", "old transaction still reads rows") + " " : "") + `After the erasure committed, the old transaction still read <strong>${h.stale_rows_after_erasure}
       rows</strong>, while a new transaction read ${h.new_rows_after_erasure} and the table held ${h.physical_rows_after_erasure}.`;
     $("#wd-timing").innerHTML =
       `<div>Withdrawal commit to a new transaction reading zero rows<br><span class="num">${fmt(t.L1_exclusion_s)} s</span><br>` +
@@ -357,11 +471,12 @@ async function ingest(kind, button) {
     const d = await getJSON(`/api/live/ingest?case=${encodeURIComponent(kind)}`);
     const ex = d.exchanges.map((e) => {
       const ok = e.status >= 200 && e.status < 300;
-      return `<p><span class="verdict ${ok ? "ok" : "no"}">HTTP ${esc(e.status)}</span> ${esc(e.request)}</p>` +
+      const word = e.status === 201 ? "ACCEPTED" : e.status === 200 ? "DUPLICATE" : ok ? "OK" : "REFUSED";
+      return `<p>${verdict(ok, `${word}, HTTP ${e.status}`)} ${esc(e.request)}</p>` +
              `<pre translate="no">${esc(JSON.stringify(e.response, null, 1))}</pre>`;
     }).join("");
-    out.innerHTML = `<h3>${esc(d.description)}</h3><pre translate="no">${esc(JSON.stringify(d.document, null, 1))}</pre>${ex}` +
-      `<p>In PostgreSQL afterwards: <strong>${d.in_postgres ? "yes, stored" : "no, nothing stored"}</strong>.</p>`;
+    out.innerHTML = `<h4>${esc(d.description)}</h4><pre translate="no">${esc(JSON.stringify(d.document, null, 1))}</pre>${ex}` +
+      `<p>In PostgreSQL afterwards: ${d.in_postgres ? badge("info", "stored") : badge("zero", "nothing stored")}</p>`;
   });
 }
 
@@ -381,23 +496,23 @@ async function verify() {
     const d = await getJSON(`/api/live/verifier?m=${encodeURIComponent(m)}`);
     const clauses = `<table><tr><th>role</th><th>command</th><th>clause</th><th>outcome</th><th>solver ms</th></tr>` +
       d.clauses.map((c) => `<tr><td>${esc(c.role)}</td><td>${esc(c.command)}</td><td>${esc(c.clause)}</td>` +
-        `<td><span class="verdict ${c.outcome === "FAITHFUL" ? "ok" : "no"}">${esc(c.outcome)}</span></td>` +
+        `<td>${verdict(c.outcome === "FAITHFUL", c.outcome)}</td>` +
         `<td class="num">${esc(c.solver_ms)}</td></tr>`).join("") + `</table>`;
     if (!d.mutation) {
-      out.innerHTML = `<p><span class="verdict ${d.faithful ? "ok" : "no"}">${d.faithful ? "Every clause FAITHFUL" : "Not faithful"}</span>
+      out.innerHTML = `<p>${verdict(d.faithful, d.faithful ? "Every clause FAITHFUL" : "Not faithful")}
         Installed policies on <code translate="no">${esc(d.table)}</code>, ${esc(d.solver)}.</p><div class="scroll">${clauses}</div>`;
       return;
     }
     const cx = d.counterexample;
     out.innerHTML =
-      `<p><span class="verdict ${d.detected ? "ok" : "no"}">${d.detected ? "Detected" : "Not detected"}</span>
+      `<p>${verdict(d.detected, d.detected ? "Detected" : "Not detected")}
         ${esc(d.mutation.id)}, ${esc(d.mutation.description)}: expected ${esc(d.mutation.expected)},
         observed <strong>${esc(d.observed)}</strong> in ${esc(d.solver_ms)} ms.</p>` +
-      `<h3>What the mutation changed in ${esc(d.mutation.policy)}</h3>${diff(d.before, d.after)}` +
-      (cx ? `<h3>Counterexample: ${esc(cx.meaning)}</h3><p class="say">${esc(cx.explanation)}</p>` +
+      `<h4>What the mutation changed in ${esc(d.mutation.policy)}</h4>${diff(d.before, d.after)}` +
+      (cx ? `<h4>Counterexample: ${esc(cx.meaning)}</h4><p class="say">${esc(cx.explanation)}</p>` +
             (cx.repro_sql ? `<details><summary>Reproduction script (runs as the superuser, rolls back)</summary>` +
                             `<pre translate="no">${esc(cx.repro_sql)}</pre></details>` : "") : "") +
-      `<h3>Every clause of ${esc(d.table)} under the mutation</h3><div class="scroll">${clauses}</div>` +
+      `<h4>Every clause of ${esc(d.table)} under the mutation</h4><div class="scroll">${clauses}</div>` +
       `<p class="small">Rolled back. The installed policy is ${d.installed_after ? "still faithful" : "NOT faithful"}, checked again after the rollback.</p>`;
   });
 }
@@ -414,7 +529,7 @@ async function results() {
     bench = await getJSON("/api/results");
   } catch (e) { $("#r-intro").innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
   const e2 = bench.e2, e3 = bench.e3;
-  $("#r-intro").innerHTML = `Preliminary: ${esc(bench.conditions)}, PostgreSQL ${esc(bench.postgresql)}, seed ${esc(bench.seed)},
+  $("#r-intro").innerHTML = `First benchmark run, preliminary: ${esc(bench.conditions)}, PostgreSQL ${esc(bench.postgresql)}, seed ${esc(bench.seed)},
     commit <code translate="no">${esc(bench.commit.slice(0, 7))}</code>. Medians with min and max; no percentiles at this N.
     Source: <code translate="no">${esc(bench.path.replace("summary.json", "summary.md"))}</code>.`;
   const e2rows = Object.entries(E2_LABELS).filter(([k]) => e2[k]).map(([k, label]) =>
@@ -431,14 +546,14 @@ async function results() {
     return {n: r("join", "arm3").n, join: ratio("join"), full_count: ratio("full_count"), path: bench.arm3.path};
   })();
   $("#r-out").innerHTML =
-    `<h3>Read overhead depends on how many rows a query reads</h3>` +
+    `<h4>Read overhead depends on how many rows a query reads</h4>` +
     (p && f ? `<div class="pair"><div><span class="num">${fmt(p.ratio, 2)}x</span>${esc(p.description)}: one consent check.</div>` +
       `<div><span class="num">${fmt(f.ratio, 2)}x</span>${esc(f.description)}: ${f.lookups_per_query} consent checks, one per row.</div></div>` : "") +
     `<p class="say">Median latency with enforcement over the same query run by the superuser, whom row-level security
       does not apply to. The policy is checked once per row read, and each check is an index lookup in the consent
       tables, so the cost grows with the rows a query touches.</p>` +
     `<div class="scroll"><table><tr><th>Query</th><th>N</th><th>baseline ms</th><th>enforced ms</th><th>ratio</th><th>consent checks</th></tr>${e3rows}</table></div>` +
-    (L ? `<h3>The same queries on the large seed: the overhead grows with the data</h3>` +
+    (L ? `<h4>The same queries on the large seed: the overhead grows with the data</h4>` +
       `<p class="say">E3 repeated on ${L.dataset.txn_rows.toLocaleString("en")} transactions (large seed ${esc(L.dataset.large_seed)}
         on top of seed ${esc(L.seed)}), commit <code translate="no">${esc(L.commit.slice(0, 7))}</code>, N = 50 per cell, preliminary.
         Source: <code translate="no">${esc(L.path.replace("summary.json", "summary.md"))}</code>.</p>` +
@@ -447,13 +562,14 @@ async function results() {
       Object.entries(L.e3).map(([q, v]) => `<tr><td>${esc(v.description)}</td><td class="num">${e3[q] ? fmt(e3[q].ratio, 2) + "x" : ""}</td>` +
         `<td class="num">${fmt(v.ratio, 2)}x</td><td class="num">${fmt(v.adce_median_ms, 1)}</td><td class="num">${v.lookups_per_query.toLocaleString("en")}</td></tr>`).join("") +
       `</table></div>` : "") +
-    `<h3>The withdrawal path, in seconds (${e2.warm} warm runs, ${e2.cold} cold run reported separately)</h3>` +
+    `<h4>The withdrawal path, in seconds (${e2.warm} warm runs, ${e2.cold} cold run reported separately)</h4>` +
     `<div class="scroll"><table><tr><th>Measure</th><th>N</th><th>median</th><th>min</th><th>max</th></tr>${e2rows}</table></div>` +
     `<p class="say">A REPEATABLE READ transaction opened before the withdrawal kept reading the rows for its whole
       ${fmt(e2.rr_hold_s, 1)} s hold in ${e2.rr_held_full_hold_runs} of ${e2.warm} runs, and read them after the erasure had
       committed in ${e2.rr_runs_reading_after_erasure} of ${e2.warm}.</p>` +
-    `<div id="r-e1"></div>` +
-    `<h3>Limitations</h3><ul class="limits">` +
+    (bench.load ? loadTable(bench.load) : "");
+  $("#r-limits").innerHTML =
+    `<h4>Limitations</h4><ul class="limits">` +
     (f ? `<li>Aggregates over a whole governed table cost ${fmt(f.ratio, 2)}x the unenforced query in this run, because
       every row read pays one consent lookup. A one-row lookup costs ${fmt(p.ratio, 2)}x.` +
       (LF ? ` On the large seed (${L.dataset.txn_rows.toLocaleString("en")} transactions) the same aggregate costs
@@ -462,8 +578,28 @@ async function results() {
       erased. Erased means no transaction starting after the deletion can see them.</li>` +
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
-    `<li>One machine, one client, idle load; E2 at one data size, E3 at two. Load levels and withdrawal rates are not measured.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
-    `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>`;
+    `<li>One machine and one run per setting; E2 was measured at idle load and under load, E3 at two data sizes by one client at idle load.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
+    `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>` +
+    `<h4>Scaling</h4><p class="say">The policy runs one consent lookup for every row a query reads, so the cost of a query that reads
+      many rows grows with the number of rows read: ${f ? fmt(f.ratio, 2) + "x" : "n/a"} on the default seed${LF ? ` and ${fmt(LF.ratio, 2)}x on the large seed` : ""}
+      for an aggregate over every transaction. Ways to reduce that cost are future work. None is built or measured.</p>`;
+}
+
+function loadTable(d) {
+  const f = (x, k) => x && x.n ? fmt(x[k]) : "n/a";
+  const rows = d.cells.map((c) => `<tr><td>${esc(c.level)}</td><td class="num">${c.clients} (${c.long_clients})</td>` +
+    `<td class="num">${c.rate_per_min}</td><td class="num">${c.n}</td>` +
+    `<td class="num">${f(c.L1_exclusion_s, "median")} (${f(c.L1_exclusion_s, "min")}, ${f(c.L1_exclusion_s, "max")})</td>` +
+    `<td class="num">${f(c.L3a_erasure_s, "median")} (${f(c.L3a_erasure_s, "min")}, ${f(c.L3a_erasure_s, "max")})</td>` +
+    `<td class="num">${c.withdrawals_with_stale_reads} of ${c.n}</td></tr>`).join("");
+  return `<h4>The withdrawal path under load</h4>` +
+    `<p class="say">Idle, moderate and saturated reader load (clients in brackets are long REPEATABLE READ readers, held
+      ${esc(d.config.long_hold_s)} s), at three withdrawal rates, one run per cell, commit <code translate="no">${esc(d.commit.slice(0, 7))}</code>,
+      preliminary. Median with min and max, in seconds. Its values are higher than the idle table above and not comparable with
+      it: this run measures the first read from a new connection and starts the erasure worker after that read.
+      Source: <code translate="no">${esc(d.path.replace("summary.json", "summary.md"))}</code>.</p>` +
+    `<div class="scroll"><table><tr><th>Load</th><th>Clients (long)</th><th>Withdrawals per minute</th><th>N</th>` +
+    `<th>L1 median (min, max)</th><th>L3a median (min, max)</th><th>Withdrawals with a stale read</th></tr>${rows}</table></div>`;
 }
 
 /* The audit chain */
@@ -474,16 +610,17 @@ async function audit() {
     const d = await getJSON("/api/live/audit");
     if (d.error) throw new Error(d.error);
     const v = d.verify, e = d.edit, r = d.edit_and_rehash, a = d.after_rollback;
-    const verdict = (x) => x.valid ? `<span class="verdict ok">valid</span>` : `<span class="verdict no">broken</span>`;
+    const chainBadge = (x) => x.valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
     $("#a-out").innerHTML =
-      `<p>${verdict(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head to anchor outside the database:
+      `<p class="small">Verification: ${esc(d.via ? d.via.verify : "")}. Tampering: ${esc(d.via ? d.via.tamper : "")}.</p>` +
+      `<p>${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head to anchor outside the database:
         <code translate="no">${esc(v.latestHash)}</code> (event ${esc(v.latestEventId)}).</p>` +
-      `<p>${verdict(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
+      `<p>${chainBadge(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
         verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.
         ${esc(e.result.reason || "")}.</p>` +
-      `<p>${verdict(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
+      `<p>${chainBadge(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
         <strong>${esc(r.result.firstBadEventId)}</strong>, the entry after it (${esc(r.next_event_id)}).</p>` +
-      `<p>${verdict(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact.</p>` +
+      `<p>${chainBadge(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact.</p>` +
       `<p class="small">${esc(d.limits)}</p>`;
     $("#a-status").textContent = "";
   } catch (err) { $("#a-status").innerHTML = `<span class="err" role="alert">${esc(err.message)}</span>`; }
@@ -507,7 +644,7 @@ async function e1() {
         return c ? `<td class="num">${c.observed}/${c.expected} ${esc(short[c.outcome] || c.outcome)}${c.test_result === "passed" ? "" : " FAILED"}</td>` : "<td>not run</td>";
       }).join("") + `</tr>`;
   })).join("");
-  return `<h3>E1: the attack catalogue by role and artefact state</h3>` +
+  return `<h4>E1: the attack catalogue by role and artefact state</h4>` +
     `<p class="say">${d.passed} of ${d.total} cells passed. Each cell is observed over expected visible rows of one
       fixture person, from the test run's own report (commit <code translate="no">${esc(d.commit.slice(0, 7))}</code>,
       <code translate="no">${esc(d.path)}</code>). The superuser sees everything: row-level security does not apply to it.</p>` +
@@ -533,7 +670,7 @@ async function scale() {
         ${t.artefacts.toLocaleString("en")} artefacts, ${t.txn.toLocaleString("en")} transactions, ${t.account.toLocaleString("en")} accounts,
         ${t.loan_application.toLocaleString("en")} loan applications; database ${t.database_mb.toLocaleString("en")} MB.</p>` +
       `<div class="scroll"><table><tr><th>Current consent</th><th>people</th><th>share</th></tr>${states}</table></div>` +
-      `<h3>The same count under each purpose</h3>` +
+      `<h4>The same count under each purpose</h4>` +
       `<div class="scroll"><table><tr><th>Declared purpose</th><th>rows visible</th><th>rows that exist</th><th>visible</th><th>elapsed ms</th></tr>${purposes}</table></div>` +
       `<p class="small">Elapsed time: ${esc(d.timing_note)}. One statement, timed on the client, on this machine.</p>`;
     $("#s-status").textContent = "";
@@ -560,7 +697,8 @@ async function runQuery() {
         (d.count > 5 ? `<p class="small">First 5 of ${d.count}.</p>` : "") + (d.write ? '<p class="small">Rolled back.</p>' : "");
     }
     const warn = d.agrees ? "" : '<p class="warn">The label and the database disagree. The database result is what counts.</p>';
-    out.innerHTML = who(d) + `<p><span class="case ${esc(d.case)}">${esc(CASES[d.case])}</span>${esc(d.why)}</p>` + warn + result;
+    const caseKind = {COVERED: "ok", NOT_COVERED: "refused", UNKNOWN_PURPOSE: "refused", NO_PURPOSE: "zero", NO_APPLICABLE_ARTEFACT: "zero"}[d.case] || "info";
+    out.innerHTML = who(d) + `<p>${badge(caseKind, CASES[d.case] || d.case)} ${esc(d.why)}</p>` + warn + result;
   });
 }
 
@@ -568,7 +706,9 @@ async function runQuery() {
 async function attack(name, button) {
   await busy(button, $("#attack"), async () => {
     const d = await getJSON(`/api/attack/${name}`);
-    $("#attack").innerHTML = who(d) + `<p><strong>${esc(d.result)}</strong></p>`;
+    const kind = /^REFUSED/.test(d.result) ? "refused" : /^0 rows/.test(d.result) ? "zero" : /unexpected/.test(d.result) ? "stale" : "info";
+    const word = {refused: "REFUSED", zero: "0 rows", stale: "UNEXPECTED", info: "RESULT"}[kind];
+    $("#attack").innerHTML = who(d) + `<p>${badge(kind, word)} <strong>${esc(d.result)}</strong></p>`;
   });
 }
 async function runScript(name, button) {
@@ -576,7 +716,7 @@ async function runScript(name, button) {
   try {
     await busy(button, $("#script-out"), async () => {
       const d = await getJSON(`/api/run/${name}`);
-      $("#script-out").innerHTML = `<pre translate="no">$ ${esc(d.command)}   (exit ${d.exit})\n\n${esc(d.output)}</pre>`;
+      $("#script-out").innerHTML = `<p>${verdict(d.exit === 0, `exit ${d.exit}`)}</p><pre translate="no">$ ${esc(d.command)}   (exit ${d.exit})\n\n${esc(d.output)}</pre>`;
     });
   } finally { document.querySelectorAll("[data-script]").forEach((b) => { b.disabled = false; }); }
 }
@@ -597,7 +737,11 @@ async function init() {
 
 $("#refresh").addEventListener("click", refresh);
 $("#wd-run").addEventListener("click", () => withdraw());
-$("#wd-large").addEventListener("click", () => withdraw("large"));
+// Destructive: it erases one existing person's rows from the large seed, restored by make seed-large.
+$("#wd-large").addEventListener("click", () => {
+  if (confirm("This withdraws consent for the large-seed person with the most transactions and erases their rows. " +
+              "make seed-large restores them. Continue?")) withdraw("large");
+});
 $("#s-run").addEventListener("click", scale);
 $("#a-run").addEventListener("click", audit);
 $("#v-run").addEventListener("click", verify);
@@ -617,6 +761,24 @@ async function autorun() {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
     }
   }
+}
+// Mark the section in view in the navigation.
+const navLinks = [...document.querySelectorAll("#nav a")];
+const targets = navLinks.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean);
+if ("IntersectionObserver" in window) {
+  const seen = new Map();
+  const spy = new IntersectionObserver((entries) => {
+    entries.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null));
+    const current = [...seen.entries()].filter(([, top]) => top !== null).sort((a, b) => a[1] - b[1])[0];
+    if (!current) return;
+    navLinks.forEach((a) => {
+      if (a.hash === "#" + current[0]) {
+        a.setAttribute("aria-current", "true");
+        if (matchMedia("(max-width: 900px)").matches) a.scrollIntoView({block: "nearest", inline: "nearest"});
+      } else a.removeAttribute("aria-current");
+    });
+  }, {rootMargin: "-60px 0px -55% 0px"});
+  targets.forEach((t) => spy.observe(t));
 }
 refresh();
 scale();

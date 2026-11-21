@@ -66,6 +66,8 @@ INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
 RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
 # E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
 RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
+# E2 under load and at several withdrawal rates (bench/e2_load.py).
+RESULTS_LOAD = sorted(ROOT.glob("docs/evidence/*_e2_load/*/summary.json"))
 # E3 arm 3, without the policy-supporting indexes (bench/e3_arm3.py).
 RESULTS_ARM3 = sorted(ROOT.glob("docs/evidence/*/*-e3arm3/results.json"))
 E1_MATRIX = sorted(ROOT.glob("docs/evidence/*_e1/matrix.json"))
@@ -88,6 +90,10 @@ def results():
         larger = json.loads(RESULTS_LARGE[-1].read_text(encoding="utf-8"))
         larger["path"] = str(RESULTS_LARGE[-1].relative_to(ROOT)).replace("\\", "/")
         data["larger"] = larger
+    if RESULTS_LOAD:
+        load = json.loads(RESULTS_LOAD[-1].read_text(encoding="utf-8"))
+        load["path"] = str(RESULTS_LOAD[-1].relative_to(ROOT)).replace("\\", "/")
+        data["load"] = load
     if RESULTS_ARM3:
         arm3 = json.loads(RESULTS_ARM3[-1].read_text(encoding="utf-8"))
         arm3["path"] = str(RESULTS_ARM3[-1].relative_to(ROOT)).replace("\\", "/")
@@ -265,6 +271,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, json.dumps(results()), "application/json")
             elif url.path.startswith("/api/run/") and url.path[9:] in SCRIPTS:
                 self.send(200, json.dumps(run_script(url.path[9:])), "application/json")
+            elif url.path == "/status":
+                # The status page is the README's status table; served as plain text, locally.
+                self.send(200, (ROOT / "README.md").read_text(encoding="utf-8"), "text/plain; charset=utf-8")
             elif url.path == "/":
                 self.send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             elif url.path == "/api/panels":
