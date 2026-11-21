@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "demo" / "ui"))
-import dbtools  # noqa: E402
+import dbtools
 
 PURPOSE = "LOAN_ASSESSMENT"
 

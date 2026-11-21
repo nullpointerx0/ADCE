@@ -10,16 +10,15 @@ to where it was, so the seeded database ends as it began.
 
 import json
 import subprocess
-import uuid
 import sys
+import uuid
 from pathlib import Path
 
 import psycopg
-import pytest
 
 from adce.audit import chain
 from adce.db import config
-from tests.integration.test_ingestion import artefact, body, withdrawal
+from tests.integration.test_ingestion import artefact
 from tests.integration.test_lifecycle_erasure import PEPPER, lineages, rows_left, visible, withdraw  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,10 +27,10 @@ DEMO = ROOT / "demo"
 for p in (str(UI), str(DEMO)):
     if p not in sys.path:
         sys.path.insert(0, p)
-import dbtools  # noqa: E402
-import live_audit  # noqa: E402
+import dbtools
+import live_audit
 
-from adce.lifecycle import worker  # noqa: E402
+from adce.lifecycle import worker
 
 
 def _events(conn=None):
@@ -54,7 +53,7 @@ def test_a_clean_database_verifies_valid_by_every_route(client, app_conn):
     http = client.post("/v1/audit/verify").json()
     assert http["valid"] is True and http["entriesChecked"] == total
 
-    cli = subprocess.run([sys.executable, "-m", "adce.audit.chain", "verify"], cwd=ROOT, capture_output=True, text=True)
+    cli = subprocess.run([sys.executable, "-m", "adce.audit.chain", "verify"], cwd=ROOT, capture_output=True, text=True, check=False)
     assert cli.returncode == 0 and json.loads(cli.stdout)["valid"] is True
 
     state = dbtools.live_state()

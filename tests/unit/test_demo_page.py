@@ -117,11 +117,16 @@ def test_numbers_the_page_states_about_its_own_scripts_match_the_scripts():
     withdraw = (root / "demo" / "live_withdraw.py").read_text(encoding="utf-8")
     stale = (root / "demo" / "live_stale.py").read_text(encoding="utf-8")
     box = (root / "demo" / "ui" / "dbtools.py").read_text(encoding="utf-8")
-    assert f"gives it {re.search(r'^TXNS = (\d+)', withdraw, re.M).group(1)} transactions" in text
-    assert f"declares a {re.search(r'^BOUND = (\d+)', stale, re.M).group(1)} second bound" in text
-    assert f"raises its own bound to 3600 seconds" in text and "_begin(3600)" in stale
-    assert f"stops after {int(re.search(r'^TIMEOUT_MS = (\d+)', box, re.M).group(1)) // 1000} seconds" in text
-    assert f"at most {re.search(r'^ROW_CAP = (\d+)', box, re.M).group(1)} rows" in text
+
+    def constant(name, source):
+        return re.search(rf"^{name} = (\d+)", source, re.MULTILINE).group(1)
+
+    txns, bound, timeout, cap = constant("TXNS", withdraw), constant("BOUND", stale), constant("TIMEOUT_MS", box), constant("ROW_CAP", box)
+    assert f"gives it {txns} transactions" in text
+    assert f"declares a {bound} second bound" in text
+    assert "raises its own bound to 3600 seconds" in text and "_begin(3600)" in stale
+    assert f"stops after {int(timeout) // 1000} seconds" in text
+    assert f"at most {cap} rows" in text
 
 
 def test_the_default_staleness_bound_the_page_states_is_the_one_the_policies_use():

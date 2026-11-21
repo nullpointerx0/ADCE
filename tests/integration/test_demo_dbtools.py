@@ -10,6 +10,7 @@ import sys
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
+from itertools import chain
 from pathlib import Path
 
 import psycopg
@@ -17,10 +18,10 @@ import pytest
 
 UI = Path(__file__).resolve().parents[2] / "demo" / "ui"
 sys.path.insert(0, str(UI))
-import dbtools  # noqa: E402
-import server  # noqa: E402
+import dbtools
+import server
 
-from adce.db import config  # noqa: E402
+from adce.db import config
 
 
 def _txn_count() -> int:
@@ -219,8 +220,8 @@ def test_browse_takes_only_allowlisted_tables_and_purpose_codes():
 
 
 def test_browse_never_selects_the_encrypted_column_or_keys():
-    assert "national_id_enc" not in sum(dbtools.TABLES.values(), [])
-    assert "public_key_pem" not in sum(dbtools.TABLES.values(), [])
+    assert "national_id_enc" not in list(chain.from_iterable(dbtools.TABLES.values()))
+    assert "public_key_pem" not in list(chain.from_iterable(dbtools.TABLES.values()))
     assert "consent.consent_manager" not in dbtools.TABLES
 
 
