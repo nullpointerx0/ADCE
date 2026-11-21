@@ -1,0 +1,663 @@
+{
+ "exposure": {
+  "hold_s": 3.5,
+  "poll_s": 0.05,
+  "arms": {
+   "baseline": {
+    "bound_s": null,
+    "runs": [
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.4971418999994057,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.493753700000525,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.493889899997157,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.499909400001343,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.499505699997826,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.4511200999986613,
+      "reads": 67,
+      "reads_with_rows": 67
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.493938599996909,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.495843500000774,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.498031800001627,
+      "reads": 68,
+      "reads_with_rows": 68
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 3.493112900003325,
+      "reads": 68,
+      "reads_with_rows": 68
+     }
+    ],
+    "last_read_with_rows_s": {
+     "n": 10,
+     "median": 3.4948910499988415,
+     "min": 3.4511200999986613,
+     "max": 3.499909400001343
+    }
+   },
+   "bounded 1 s": {
+    "bound_s": 1,
+    "runs": [
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9407577000019955,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9442476999975042,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9369318000026396,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9441321000049356,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9407080999953905,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9403643000041484,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9458400000003166,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9425849000035669,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9388666000013473,
+      "reads": 68,
+      "reads_with_rows": 19
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 0.9434506000034162,
+      "reads": 68,
+      "reads_with_rows": 19
+     }
+    ],
+    "last_read_with_rows_s": {
+     "n": 10,
+     "median": 0.9416713000027812,
+     "min": 0.9369318000026396,
+     "max": 0.9458400000003166
+    }
+   },
+   "bounded 2 s": {
+    "bound_s": 2,
+    "runs": [
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9823984999966342,
+      "reads": 68,
+      "reads_with_rows": 39
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9348668999955407,
+      "reads": 67,
+      "reads_with_rows": 38
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9378336000008858,
+      "reads": 68,
+      "reads_with_rows": 38
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9354023000050802,
+      "reads": 68,
+      "reads_with_rows": 38
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9828905000031227,
+      "reads": 68,
+      "reads_with_rows": 39
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9803898000027402,
+      "reads": 68,
+      "reads_with_rows": 39
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9324215000015101,
+      "reads": 68,
+      "reads_with_rows": 38
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9307520000002114,
+      "reads": 68,
+      "reads_with_rows": 38
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9826437000010628,
+      "reads": 68,
+      "reads_with_rows": 39
+     },
+     {
+      "rows_before_withdrawal": 3,
+      "last_read_with_rows_s": 1.9838760999991791,
+      "reads": 68,
+      "reads_with_rows": 39
+     }
+    ],
+    "last_read_with_rows_s": {
+     "n": 10,
+     "median": 1.959111700001813,
+     "min": 1.9307520000002114,
+     "max": 1.9838760999991791
+    }
+   }
+  }
+ },
+ "fence": {
+  "no older open writer": {
+   "runs": [
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    },
+    {
+     "fenced": 4,
+     "seen": 4,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 0
+     }
+    }
+   ],
+   "fenced_per_withdrawal": {
+    "n": 10,
+    "median": 4.0,
+    "min": 4,
+    "max": 4
+   },
+   "terminated_by_kind_total": {
+    "touched": 20,
+    "other": 10,
+    "snapshot": 10,
+    "fresh": 0
+   },
+   "touched_the_lineage": 20,
+   "share_that_touched_the_lineage": 0.5,
+   "fresh_sessions_terminated": 0
+  },
+  "an older open writer holds xmin back": {
+   "runs": [
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    },
+    {
+     "fenced": 7,
+     "seen": 7,
+     "terminated_by_kind": {
+      "touched": 2,
+      "other": 1,
+      "snapshot": 1,
+      "fresh": 3
+     }
+    }
+   ],
+   "fenced_per_withdrawal": {
+    "n": 10,
+    "median": 7.0,
+    "min": 7,
+    "max": 7
+   },
+   "terminated_by_kind_total": {
+    "touched": 20,
+    "other": 10,
+    "snapshot": 10,
+    "fresh": 30
+   },
+   "touched_the_lineage": 20,
+   "share_that_touched_the_lineage": 0.2857142857142857,
+   "fresh_sessions_terminated": 30
+  }
+ },
+ "overhead": {
+  "baseline": [
+   {
+    "query": "point",
+    "description": "one transaction by key",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 20,
+    "unenforced_median_ms": 0.4249499979778193,
+    "enforced_median_ms": 0.4897999970125966,
+    "enforced_min_ms": 0.37370000063674524,
+    "enforced_max_ms": 0.8015999992494471,
+    "ratio": 1.1526061874182247,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 3,
+     "server_execution_ms": 0.059
+    }
+   },
+   {
+    "query": "range",
+    "description": "one account's transactions",
+    "rows_unenforced": 14,
+    "rows_enforced": 14,
+    "n": 20,
+    "unenforced_median_ms": 0.6336000005831011,
+    "enforced_median_ms": 1.0946000038529746,
+    "enforced_min_ms": 0.8578999986639246,
+    "enforced_max_ms": 1.6216000003623776,
+    "ratio": 1.7275883883295706,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 42,
+     "server_execution_ms": 0.087
+    }
+   },
+   {
+    "query": "join",
+    "description": "three governed tables joined and aggregated",
+    "rows_unenforced": 206,
+    "rows_enforced": 90,
+    "n": 20,
+    "unenforced_median_ms": 2.9918000000179745,
+    "enforced_median_ms": 11.67659999919124,
+    "enforced_min_ms": 10.919300002569798,
+    "enforced_max_ms": 13.000699997064658,
+    "ratio": 3.9028678384655016,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Nested Loop": 5,
+      "Index Scan": 3,
+      "Nested Loop (SubPlan)": 3,
+      "Index Only Scan": 9
+     },
+     "subplans": 3,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 13078,
+     "server_execution_ms": 12.938
+    }
+   },
+   {
+    "query": "full_count",
+    "description": "every transaction, aggregated",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 20,
+    "unenforced_median_ms": 1.2424499982444104,
+    "enforced_median_ms": 16.512849997525336,
+    "enforced_min_ms": 15.481199996429496,
+    "enforced_max_ms": 21.695900002669077,
+    "ratio": 13.29055496869741,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Seq Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 22421,
+     "server_execution_ms": 17.745
+    }
+   }
+  ],
+  "f1": [
+   {
+    "query": "point",
+    "description": "one transaction by key",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 20,
+    "unenforced_median_ms": 0.49715000204741955,
+    "enforced_median_ms": 0.4970500012859702,
+    "enforced_min_ms": 0.42860000394284725,
+    "enforced_max_ms": 0.7378000009339303,
+    "ratio": 0.9997988519339485,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 3,
+     "server_execution_ms": 0.059
+    }
+   },
+   {
+    "query": "range",
+    "description": "one account's transactions",
+    "rows_unenforced": 14,
+    "rows_enforced": 14,
+    "n": 20,
+    "unenforced_median_ms": 0.49930000022868626,
+    "enforced_median_ms": 0.9002000006148592,
+    "enforced_min_ms": 0.8516999951098114,
+    "enforced_max_ms": 1.0978000063914806,
+    "ratio": 1.802924094136902,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 42,
+     "server_execution_ms": 0.063
+    }
+   },
+   {
+    "query": "join",
+    "description": "three governed tables joined and aggregated",
+    "rows_unenforced": 206,
+    "rows_enforced": 90,
+    "n": 20,
+    "unenforced_median_ms": 2.715599999646656,
+    "enforced_median_ms": 12.12130000203615,
+    "enforced_min_ms": 11.573300005693454,
+    "enforced_max_ms": 14.661899993370753,
+    "ratio": 4.463580793788971,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Nested Loop": 5,
+      "Index Scan": 3,
+      "Nested Loop (SubPlan)": 3,
+      "Index Only Scan": 9
+     },
+     "subplans": 3,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 13078,
+     "server_execution_ms": 12.914
+    }
+   },
+   {
+    "query": "full_count",
+    "description": "every transaction, aggregated",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 20,
+    "unenforced_median_ms": 1.198649999423651,
+    "enforced_median_ms": 19.114449998596683,
+    "enforced_min_ms": 17.249600001377985,
+    "enforced_max_ms": 23.842900001909584,
+    "ratio": 15.94664831918201,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Seq Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 22421,
+     "server_execution_ms": 21.021
+    }
+   }
+  ]
+ }
+}

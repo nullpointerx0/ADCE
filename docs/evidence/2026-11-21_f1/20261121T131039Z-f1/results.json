@@ -1,0 +1,204 @@
+{
+ "overhead": {
+  "f1": [
+   {
+    "query": "point",
+    "description": "one transaction by key",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 15,
+    "unenforced_median_ms": 0.5317000031936914,
+    "enforced_median_ms": 0.5197999998927116,
+    "enforced_min_ms": 0.45569999929284677,
+    "enforced_max_ms": 0.600500003201887,
+    "ratio": 0.977618951985139,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 3,
+     "server_execution_ms": 0.065
+    }
+   },
+   {
+    "query": "range",
+    "description": "one account's transactions",
+    "rows_unenforced": 14,
+    "rows_enforced": 14,
+    "n": 15,
+    "unenforced_median_ms": 0.574800003960263,
+    "enforced_median_ms": 0.9559000027365983,
+    "enforced_min_ms": 0.8709999965503812,
+    "enforced_max_ms": 1.4928999953554012,
+    "ratio": 1.6630132152933692,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 42,
+     "server_execution_ms": 0.068
+    }
+   },
+   {
+    "query": "join",
+    "description": "three governed tables joined and aggregated",
+    "rows_unenforced": 4233,
+    "rows_enforced": 3028,
+    "n": 15,
+    "unenforced_median_ms": 33.00850000232458,
+    "enforced_median_ms": 602.6992999977665,
+    "enforced_min_ms": 583.8724999994156,
+    "enforced_max_ms": 649.3866999953752,
+    "ratio": 18.25891209704537,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Nested Loop": 5,
+      "Index Scan": 3,
+      "Nested Loop (SubPlan)": 3,
+      "Index Only Scan": 9
+     },
+     "subplans": 3,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 636230,
+     "server_execution_ms": 672.051
+    }
+   },
+   {
+    "query": "full_count",
+    "description": "every transaction, aggregated",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 15,
+    "unenforced_median_ms": 20.50710000185063,
+    "enforced_median_ms": 618.7607999963802,
+    "enforced_min_ms": 609.4914999994216,
+    "enforced_max_ms": 656.2076999980491,
+    "ratio": 30.173003493450615,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Seq Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 679887,
+     "server_execution_ms": 701.435
+    }
+   }
+  ],
+  "baseline": [
+   {
+    "query": "point",
+    "description": "one transaction by key",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 15,
+    "unenforced_median_ms": 0.4948999994667247,
+    "enforced_median_ms": 0.4951999944751151,
+    "enforced_min_ms": 0.4385000065667555,
+    "enforced_max_ms": 0.7244999942486174,
+    "ratio": 1.000606172981842,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 3,
+     "server_execution_ms": 0.058
+    }
+   },
+   {
+    "query": "range",
+    "description": "one account's transactions",
+    "rows_unenforced": 14,
+    "rows_enforced": 14,
+    "n": 15,
+    "unenforced_median_ms": 0.5794999960926361,
+    "enforced_median_ms": 0.9811000054469332,
+    "enforced_min_ms": 0.8295000006910414,
+    "enforced_max_ms": 2.718700001423713,
+    "ratio": 1.693011237380749,
+    "plan": {
+     "node_counts": {
+      "Index Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 42,
+     "server_execution_ms": 0.064
+    }
+   },
+   {
+    "query": "join",
+    "description": "three governed tables joined and aggregated",
+    "rows_unenforced": 4233,
+    "rows_enforced": 3028,
+    "n": 15,
+    "unenforced_median_ms": 32.8763999932562,
+    "enforced_median_ms": 695.4173000049195,
+    "enforced_min_ms": 680.3603999942425,
+    "enforced_max_ms": 745.5472000001464,
+    "ratio": 21.15247716135488,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Nested Loop": 5,
+      "Index Scan": 3,
+      "Nested Loop (SubPlan)": 3,
+      "Index Only Scan": 9
+     },
+     "subplans": 3,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 636230,
+     "server_execution_ms": 789.882
+    }
+   },
+   {
+    "query": "full_count",
+    "description": "every transaction, aggregated",
+    "rows_unenforced": 1,
+    "rows_enforced": 1,
+    "n": 15,
+    "unenforced_median_ms": 20.35470000555506,
+    "enforced_median_ms": 571.3707999966573,
+    "enforced_min_ms": 555.7386999935261,
+    "enforced_max_ms": 611.2489000006462,
+    "ratio": 28.070706020758,
+    "plan": {
+     "node_counts": {
+      "Aggregate": 1,
+      "Seq Scan": 1,
+      "Nested Loop (SubPlan)": 1,
+      "Nested Loop": 1,
+      "Index Only Scan": 3
+     },
+     "subplans": 1,
+     "semi_or_hash_joins": 0,
+     "consent_lookup_loops": 679887,
+     "server_execution_ms": 684.042
+    }
+   }
+  ]
+ }
+}

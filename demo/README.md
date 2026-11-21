@@ -172,6 +172,8 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 **Withdraw, live.** Ingests a fresh signed artefact over HTTP, opens a REPEATABLE READ transaction that reads its rows, withdraws it over HTTP, runs the erasure worker for that one task, and shows what the old and a new transaction see after each step. With the large seed loaded, the second button withdraws the existing person with the most transactions instead (thousands of rows). Timings are one run, N = 1.
 
+**Stale readers (F1).** Ingests a fresh artefact and opens two REPEATABLE READ sessions: reader A declares a 2 second bound, reader B raises its own bound to 3600 seconds. A withdrawal over HTTP, both read at once (still served, inside the bound), A reads after its bound (0 rows), B reads again (still served: a session can raise its own bound), then the fence worker runs as `adce_fence` with `terminate` and B's connection ends, with a FENCED event in the audit log. `?run=stale` fills it. One run, N = 1; the measurements are in `docs/evidence/2026-11-21_f1/`.
+
 **Signed ingestion, the verifier, the audit chain.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample; the audit chain verified, then edited inside a rolled-back owner transaction to show where verification breaks; and, when the anchor store is up, a chain rewritten from the edit onward and a chain with its last three entries deleted, each judged by the chain alone (VALID) and against the signed anchors (BROKEN).
 
 **Measured results and E1.** Read from the committed benchmark summaries and the E1 matrix under `docs/evidence/`; nothing is typed into the page.
