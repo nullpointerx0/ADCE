@@ -1,0 +1,86 @@
+{
+  "governed": [
+    {
+      "table": "app.customer",
+      "rows": 206,
+      "heap_bytes": 32768,
+      "total_bytes": 114688,
+      "tag_column_bytes": 6592,
+      "tag_index_bytes": 32768,
+      "tag_indexes": {
+        "customer_artefact_id_collected_at_idx": 16384,
+        "customer_lineage_collected": 16384
+      }
+    },
+    {
+      "table": "app.account",
+      "rows": 417,
+      "heap_bytes": 49152,
+      "total_bytes": 212992,
+      "tag_column_bytes": 13344,
+      "tag_index_bytes": 81920,
+      "tag_indexes": {
+        "account_artefact_id_collected_at_idx": 40960,
+        "account_lineage_collected": 40960
+      }
+    },
+    {
+      "table": "app.txn",
+      "rows": 9443,
+      "heap_bytes": 1105920,
+      "total_bytes": 2777088,
+      "tag_column_bytes": 302176,
+      "tag_index_bytes": 1081344,
+      "tag_indexes": {
+        "txn_artefact_id_collected_at_idx": 532480,
+        "txn_lineage_collected": 548864
+      }
+    },
+    {
+      "table": "app.loan_application",
+      "rows": 51,
+      "heap_bytes": 8192,
+      "total_bytes": 81920,
+      "tag_column_bytes": 1632,
+      "tag_index_bytes": 32768,
+      "tag_indexes": {
+        "loan_application_artefact_id_collected_at_idx": 16384,
+        "loan_application_lineage_collected": 16384
+      }
+    }
+  ],
+  "consent": {
+    "schema_total_bytes": 2637824,
+    "tables": {
+      "artefact_category": 163840,
+      "artefact_purpose": 114688,
+      "audit_chain_head": 57344,
+      "consent_artefact": 278528,
+      "consent_event": 311296,
+      "consent_manager": 81920,
+      "data_category": 65536,
+      "data_fiduciary": 32768,
+      "data_principal": 106496,
+      "erasure_task": 49152,
+      "policy_version": 819200,
+      "processing_log": 16384,
+      "purpose": 32768,
+      "table_category": 32768,
+      "verification_result": 475136
+    },
+    "audit_events": 224,
+    "audit_total_bytes": 311296,
+    "audit_bytes_per_1000_events": 1389714
+  },
+  "evidence": {
+    "documents": 223,
+    "by_kind": {
+      "CONSENT_ARTEFACT": 207,
+      "CONSENT_WITHDRAWAL": 16
+    },
+    "data_bytes": 278051,
+    "storage_bytes": 143360,
+    "index_bytes": 28672,
+    "data_bytes_per_document": 1247
+  }
+}

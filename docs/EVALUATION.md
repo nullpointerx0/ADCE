@@ -2,7 +2,7 @@
 
 Five experiments. E2 is the one that is not in the prior work, so it gets the most care.
 
-**Status, 2026-11-21: E2 and E3 have a first, preliminary run; E1 has a generated matrix; E4 is planned; E5 is partly done.** The harness is `bench/` (`make bench`, which runs `python -m bench.run --config bench/config.json` and reloads the seed when it finishes). Each section below carries its own status line.
+**Status, 2026-11-21: E2 and E3 have a first, preliminary run; E1 has a generated matrix; E4 and E5's repetitions have a first run.** The harness is `bench/` (`make bench`, which runs `python -m bench.run --config bench/config.json` and reloads the seed when it finishes). Each section below carries its own status line.
 
 **Rules for every experiment**
 - Fixed seed, recorded. Exact versions of PostgreSQL, MongoDB and Python recorded with every result.
@@ -77,7 +77,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 ## E4: Storage overhead
 
-**Status: planned.**
+**Status: measured at two data sizes, 2026-11-21** (`docs/evidence/2026-11-21_t2d/`, `python -m bench.e4`). On `app.txn` the consent tag columns and the indexes that include them are 49.8% of the table's bytes on the default seed and 49.6% on the large seed (an upper bound: some of those indexes also serve the foreign keys); MongoDB evidence is 1,247 and 1,237 bytes per document; the audit log 739,057 bytes per thousand events at 7,881 events. The literature comparison is not done.
 
 **Question:** what do consent tagging and consent state cost in space?
 
@@ -87,7 +87,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 ## E5: Verifier effectiveness
 
-**Status: partly done (2026-11-20).** The mutation table with expected outcome, observed outcome, detection and solver time per mutation exists (`docs/evidence/2026-11-20_phase2/2026-11-20_mutations.md`, from `python -m adce.verifier.mutate --report`): 18 implemented, 18 detected, 0 `UNKNOWN` at the 30 second timeout. Repetitions, and verification time as a function of predicate complexity, are planned for Tier 2.
+**Status: partly done (2026-11-20).** The mutation table with expected outcome, observed outcome, detection and solver time per mutation exists (`docs/evidence/2026-11-20_phase2/2026-11-20_mutations.md`, from `python -m adce.verifier.mutate --report`): 18 implemented, 18 detected, 0 `UNKNOWN` at the 30 second timeout. Repetitions, and verification time as a function of predicate complexity, were run on 2026-11-21 (`docs/evidence/2026-11-21_t2d/`, `python -m bench.e5`): N = 10, every compiler mutation detected in every run, median 8 to 31.5 ms; every installed clause FAITHFUL in every run, max 8 ms. A controlled sweep of predicate complexity is not done.
 
 **Question:** does the verification catch faults, and what does it cost?
 

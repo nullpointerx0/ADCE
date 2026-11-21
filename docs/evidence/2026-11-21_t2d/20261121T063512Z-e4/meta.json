@@ -1,0 +1,28 @@
+{
+  "started_at": "2026-11-21T06:35:12.301662+00:00",
+  "git_commit": "25364ac9e226f1f1f0f17c37a79ee4e4c4cdaa51",
+  "git_branch": "t2/tier2",
+  "git_dirty": false,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows",
+  "run": "20261121T063512Z-e4",
+  "dataset": {
+    "name": "large",
+    "principals": 5206,
+    "large_principals": 5000,
+    "artefacts": 6162,
+    "txn_rows": 274017,
+    "database_bytes": 113669811,
+    "large_seed": 20261122
+  }
+}

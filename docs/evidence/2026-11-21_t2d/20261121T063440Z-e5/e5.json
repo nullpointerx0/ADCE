@@ -1,0 +1,246 @@
+{
+  "mutations": {
+    "M1": {
+      "description": "drop the status_active conjunct",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 18.5,
+        "min": 17,
+        "max": 21
+      }
+    },
+    "M2": {
+      "description": "drop the purpose_in_set conjunct",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 20.5,
+        "min": 18,
+        "max": 25
+      }
+    },
+    "M3": {
+      "description": "drop within_data_life",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 18.5,
+        "min": 17,
+        "max": 27
+      }
+    },
+    "M4": {
+      "description": "<= instead of < on consent_expiry",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 19.0,
+        "min": 18,
+        "max": 22
+      }
+    },
+    "M5": {
+      "description": "compare against the wrong artefact column",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 31.5,
+        "min": 28,
+        "max": 35
+      }
+    },
+    "M6": {
+      "description": "spurious extra conjunct amount > 0",
+      "expected": "UNDER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "UNDER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 18.0,
+        "min": 17,
+        "max": 20
+      }
+    },
+    "M7": {
+      "description": "NULL purpose matches everything",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 19.0,
+        "min": 18,
+        "max": 25
+      }
+    },
+    "M8": {
+      "description": "OR where AND is required between conjuncts",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 8.0,
+        "min": 7,
+        "max": 12
+      }
+    },
+    "M9": {
+      "description": "consent start without expiry",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 18.0,
+        "min": 17,
+        "max": 22
+      }
+    },
+    "M10": {
+      "description": "data life in hours rather than days",
+      "expected": "UNDER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "UNDER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 18.0,
+        "min": 17,
+        "max": 25
+      }
+    },
+    "M16": {
+      "description": "drop the evidence conjunct (condition 7) from create",
+      "expected": "OVER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "OVER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 19.0,
+        "min": 17,
+        "max": 22
+      }
+    },
+    "M17": {
+      "description": "apply the evidence conjunct to UPDATE as well",
+      "expected": "UNDER_PERMISSIVE",
+      "detected_every_run": true,
+      "observed": [
+        "UNDER_PERMISSIVE"
+      ],
+      "solver_ms": {
+        "n": 10,
+        "median": 17.5,
+        "min": 16,
+        "max": 19
+      }
+    }
+  },
+  "installed_clauses": {
+    "adce_app SELECT USING": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 6.0,
+        "min": 6,
+        "max": 7
+      }
+    },
+    "adce_app INSERT WITH CHECK": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 6.0,
+        "min": 6,
+        "max": 7
+      }
+    },
+    "adce_app UPDATE USING": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 6.0,
+        "min": 6,
+        "max": 7
+      }
+    },
+    "adce_app UPDATE WITH CHECK": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 6.0,
+        "min": 5,
+        "max": 7
+      }
+    },
+    "adce_app DELETE USING": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 6.0,
+        "min": 6,
+        "max": 8
+      }
+    },
+    "adce_lifecycle SELECT USING": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 5.5,
+        "min": 5,
+        "max": 6
+      }
+    },
+    "adce_lifecycle DELETE USING": {
+      "faithful_every_run": true,
+      "solver_ms": {
+        "n": 10,
+        "median": 5.5,
+        "min": 5,
+        "max": 6
+      }
+    }
+  },
+  "policy_text_length": {
+    "txn_consent using": 556,
+    "txn_app_insert check": 598,
+    "txn_app_update using": 556,
+    "txn_app_update check": 556,
+    "txn_app_delete using": 556,
+    "txn_lifecycle_select using": 432,
+    "txn_lifecycle_delete using": 432
+  }
+}
