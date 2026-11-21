@@ -1079,7 +1079,7 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 | F1 bounded staleness (**built**, 2026-11-21) | Cap how long a stale snapshot may keep reading governed rows, and fence sessions that predate a withdrawal |
 | F2 constraint channel sealing (**built**, 2026-11-21) | Find and close the ways unique and foreign-key checks reveal hidden rows, leaving a stated one-bit residual where a constraint must stay global |
 | F3 per-principal crypto-shredding | Encrypt designated columns per lineage and destroy the key at withdrawal, so backups and replicas become unreadable from then on |
-| F4 multi-Consent-Manager reconciliation | Define what is visible when several Consent Managers' artefacts cover the same data |
+| F4 multi-Consent-Manager reconciliation (**CUT**, 2026-11-21, gate G2; not built) | Define what is visible when several Consent Managers' artefacts cover the same data |
 | F5 authorisation time travel (**built**, 2026-11-21) | Let an auditor evaluate the enforcement predicate as of a past instant |
 
 ### Where the code and the documents disagree

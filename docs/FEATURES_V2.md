@@ -254,6 +254,8 @@ If the KEK is lost, all data is unreadable, which is a total loss, not a gracefu
 
 ## F4. Multi-Consent-Manager reconciliation
 
+**Status, 2026-11-21: CUT (gate G2). Not built; no branch.** it generalises the enforcement key from one lineage to every artefact of the principal, which rewrites all policies and the F5 auditor predicate, adds `principal_id` to every governed row, changes erasure semantics under rule R3 (withdrawing one artefact no longer erases rows another still covers), and breaks existing multi-lineage tests, with a high risk to the verifier proof and to the Tier 1 and 2 suites near the freeze. What it would require is in README Limitations.
+
 ### What it does
 
 The DPDP Rules let a data principal use more than one registered Consent Manager, so a data fiduciary can hold two or more independently signed, independently valid artefacts covering overlapping categories for the same person, with different purpose sets, different validity windows and different data-life values. v1 has no defined answer for this: its predicate is a single existential over one lineage, so whichever lineage a row happens to carry decides, and the other artefacts are invisible to enforcement. F4 defines an algebra over the applicable artefact set, resolves it to a single enforcement decision, and compiles that decision into the predicate.
