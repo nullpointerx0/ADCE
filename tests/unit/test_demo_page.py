@@ -153,7 +153,7 @@ def story(name):
     text = PAGE.read_text(encoding="utf-8")
     start = text.index(f'<div class="story" id="{name}">')
     markers = ("\n  <h2 class=\"part\"", "\n  <div class=\"story\"")
-    after_tabs = text.index('<div class="tabs"', start)
+    after_tabs = text.index("</h2>", start)
     ends = [text.find(m, after_tabs) for m in markers]
     return text[start : min(e for e in ends if e > 0)]
 
@@ -173,7 +173,7 @@ class Words(HTMLParser):
         a = dict(attrs)
         if tag in ("button", "select", "textarea", "input"):
             self.done = True
-        if tag in ("details", "script", "style") or "stamp" in (a.get("class") or ""):
+        if tag in ("details", "script", "style", "svg") or "stamp" in (a.get("class") or ""):
             self.skip += 1
             self.depth_skip.append(tag)
 
@@ -279,3 +279,25 @@ def test_the_audit_chain_is_shown_as_linked_blocks_with_the_tampered_one_marked_
     # state is a word as well as a colour
     for word in ("not reached", "contents no longer match its hash", "prev does not match the entry before", "valid, edited"):
         assert word in text
+
+
+def test_the_scale_story_has_two_short_demos_and_an_inline_chart_instead_of_stat_tiles():
+    text = PAGE.read_text(encoding="utf-8")
+    part = story("scale-story")
+    for demo in ("overhead", "scale"):
+        body = re.search(rf'<section id="{demo}" class="demo".*?</section>', part, re.DOTALL).group(0)
+        counter = Words()
+        counter.feed(body)
+        assert counter.words <= 25, (demo, counter.words)
+        assert body.count('<details class="more"') == 1 and ":" not in re.search(r"<h3>(.*?)</h3>", body).group(1)
+    assert "function overheadChart" in text and 'role="img"' in text and "<polyline" in text
+    assert 'class="pair"' not in text and "13.70x" not in text  # the big tiles are gone
+    # recorded, with date and commit, for both seeds
+    assert "(default seed)" in text and "(large seed)" in text and "Recorded ${date(bench.path)}" in text
+
+
+def test_result_tables_over_five_rows_offer_the_rest_behind_a_control():
+    text = PAGE.read_text(encoding="utf-8")
+    assert "function limitRows" in text and "Show all ${rows.length} rows" in text
+    for call in ('limitRows($("#s-out"))', "limitRows(out)", 'limitRows($("#b-out"))'):
+        assert call in text, call
