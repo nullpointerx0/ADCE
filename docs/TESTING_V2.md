@@ -60,7 +60,7 @@ Specified in FEATURES_V2.md per feature. Collected here as a checklist, with the
 
 **Group J, F4 multi-CM resolution:** F4.1 to F4.8. **Required: F4.1, F4.2, F4.3, F4.8.** F4.1 is the test that catches the silent failure where the applicable set is computed from `lineage_id` and F4 quietly degrades to v1 behaviour while everything else passes.
 
-**Group K, F5 time travel:** F5.1 to F5.8. **Required: F5.2, F5.4, F5.7, F5.8.** F5.2 must run over a direct database connection, not through the API, because the guardrail has to live in the predicate and an API-level test would pass even if it did not.
+**Group K, F5 time travel** (built 2026-11-21: `tests/adversarial/test_f5_time_travel.py`, 19 tests; M15 detected): F5.1 to F5.8. As built: the instant is integer epoch seconds; F5.2 runs over a real connection as `adce_app` and shows the setting is inert for it (its policies have no as-of branch); the `AS_OF_DENIED` event is written by the replay endpoint for a request made as another role, not by the database for a SET. **Required: F5.2, F5.4, F5.7, F5.8.** F5.2 must run over a direct database connection, not through the API, because the guardrail has to live in the predicate and an API-level test would pass even if it did not.
 
 ## 5. Mutations
 

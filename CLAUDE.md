@@ -26,7 +26,7 @@ adce/
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
     audit/               audit chain verification and head export; signed anchors in a second MongoDB (M5)
     seal/                F2: the constraint channel analyser and the planner that generates migration 028
-    api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read
+    api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read, F5 replay (asks the auditor role's as-of policy)
     db/                  connection settings, migration runner, session purpose management
     seed/                synthetic data generation and Consent Manager key generation
   tests/

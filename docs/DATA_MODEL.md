@@ -348,6 +348,8 @@ Genesis entry uses `repeat('0',64)` as `prev_hash`.
 
 **The constraint registry (F2, migration 028, built 2026-11-21).** `consent.sealed_constraint (table_name, constraint_name, class, resolution, reason, undo_sql, registered_at)`: every constraint the planner touched, with why and the SQL that undoes it (for the tests). `adce_app` can read the first five columns. The analyser (`python -m adce.seal.analyser`) classifies every constraint on a governed table; `make seal-check` is invariant checks 9 and 10. The primary keys of the four governed tables are no longer insertable or updatable by `adce_app`; each of the three foreign keys between governed tables has an AFTER trigger `zz_f2_<constraint>` and a generated function `consent.f2_check_<constraint>()` beside it.
 
+**The history of artefact state (F5, migrations 029 to 031, built 2026-11-21).** `consent.consent_artefact_history (history_id, artefact_id, lineage_id, status, consent_start, consent_expiry, data_life_days, sys_from, sys_to)`, `consent.artefact_purpose_history (artefact_id, purpose_code, sys_from, sys_to)` and `consent.artefact_category_history (artefact_id, category_code, sys_from, sys_to)`. System time is `sys_from` and `sys_to` (NULL while the version is still held), kept by SECURITY DEFINER triggers on the three tables; application time is the consent window each artefact version carries. One open version per artefact, purpose and category (partial unique indexes). The role `adce_auditor` has SELECT on the governed tables (through its own policy, `<table>_auditor_select`), the histories and `consent.table_category`, and nothing else. `AS_OF_DENIED` is a new `event_type` (migration 029). History starts at migration 030.
+
 ## 9. Grants
 
 ```sql

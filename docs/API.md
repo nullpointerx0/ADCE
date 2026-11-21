@@ -114,6 +114,10 @@ Returns 200 in both cases. A broken chain is a finding, not a server error.
 
 **Constraint errors (F2, built).** A stray integrity error (a unique, foreign-key or check violation) reaching the API becomes `409 {error: "CONSTRAINT_REFUSED", detail, sqlstate: "ZC001"}` with the same body for all three: no constraint name, key, table or detail (`src/adce/api/errors.py`). The API does not expose governed tables, so this is a backstop.
 
+### POST /v1/audit/replay
+
+**Built (F5).** Was this access authorised at that instant? Body: `{lineageId, purpose, category, at, asRole?}`, `at` integer epoch seconds or an ISO timestamp. **Response 200:** `{authorised, at, rowsVisibleThen, artefactId, statusThen, purposesThen, categoriesThen, note}`: the enforcement predicate, evaluated by the read-only `adce_auditor` role over the history at `at`, counted the lineage's rows in the governed table of that category; `artefactId` is the version in force then. With no rows left (erased) it cannot judge and says so. **403** `{error: "AS_OF_DENIED"}` when `asRole` is not `adce_auditor`, recorded as an `AS_OF_DENIED` event. **400** for a malformed body.
+
 ### POST /v1/lifecycle/run
 
 Trigger the erasure and expiry sweep immediately instead of waiting for the schedule. Test and benchmark use only.
