@@ -1,0 +1,59 @@
+{
+ "run": "20261121T060943Z",
+ "commit": "71cdc4ff59bbf45954645b403b878bed40c0c0bf",
+ "seed": 20261005,
+ "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+ "preliminary": true,
+ "conditions": "one machine, one client, idle load",
+ "dataset": {
+  "name": "large",
+  "principals": 5208,
+  "large_principals": 5000,
+  "artefacts": 6162,
+  "txn_rows": 274017,
+  "database_bytes": 113456819,
+  "large_seed": 20261122
+ },
+ "e3": {
+  "point": {
+   "description": "one transaction by key",
+   "n": 50,
+   "ratio": 1.115222775943695,
+   "adce_median_ms": 0.5168499956198502,
+   "baseline_median_ms": 0.4634500000975095,
+   "adce_rows": 1,
+   "baseline_rows": 1,
+   "lookups_per_query": 1
+  },
+  "range": {
+   "description": "one account's transactions",
+   "n": 50,
+   "ratio": 1.7298345494015834,
+   "adce_median_ms": 1.092649999918649,
+   "baseline_median_ms": 0.631650003924733,
+   "adce_rows": 14,
+   "baseline_rows": 14,
+   "lookups_per_query": 14
+  },
+  "join": {
+   "description": "three governed tables joined and aggregated",
+   "n": 50,
+   "ratio": 20.02944024707328,
+   "adce_median_ms": 681.5327500007697,
+   "baseline_median_ms": 34.02654999808874,
+   "adce_rows": 3028,
+   "baseline_rows": 4233,
+   "lookups_per_query": 200466
+  },
+  "full_count": {
+   "description": "every transaction, aggregated",
+   "n": 50,
+   "ratio": 43.3594103460201,
+   "adce_median_ms": 576.0579500019958,
+   "baseline_median_ms": 13.285649998579174,
+   "adce_rows": 1,
+   "baseline_rows": 1,
+   "lookups_per_query": 274017
+  }
+ }
+}

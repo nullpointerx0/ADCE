@@ -414,7 +414,7 @@ async function results() {
     `<tr><td>${esc(v.description)}</td><td class="num">${v.n}</td><td class="num">${fmt(v.baseline_median_ms, 3)}</td>` +
     `<td class="num">${fmt(v.adce_median_ms, 3)}</td><td class="num">${fmt(v.ratio, 2)}x</td>` +
     `<td class="num">${v.lookups_per_query}</td></tr>`).join("");
-  const p = e3.point, f = e3.full_count;
+  const p = e3.point, f = e3.full_count, L = bench.larger, LF = L && L.e3.full_count;
   $("#r-out").innerHTML =
     `<h3>Read overhead depends on how many rows a query reads</h3>` +
     (p && f ? `<div class="pair"><div><span class="num">${fmt(p.ratio, 2)}x</span>${esc(p.description)}: one consent check.</div>` +
@@ -423,6 +423,15 @@ async function results() {
       does not apply to. The policy is checked once per row read, and each check is an index lookup in the consent
       tables, so the cost grows with the rows a query touches.</p>` +
     `<div class="scroll"><table><tr><th>Query</th><th>N</th><th>baseline ms</th><th>enforced ms</th><th>ratio</th><th>consent checks</th></tr>${e3rows}</table></div>` +
+    (L ? `<h3>The same queries on the large seed: the overhead grows with the data</h3>` +
+      `<p class="say">E3 repeated on ${L.dataset.txn_rows.toLocaleString("en")} transactions (large seed ${esc(L.dataset.large_seed)}
+        on top of seed ${esc(L.seed)}), commit <code translate="no">${esc(L.commit.slice(0, 7))}</code>, N = 50 per cell, preliminary.
+        Source: <code translate="no">${esc(L.path.replace("summary.json", "summary.md"))}</code>.</p>` +
+      `<div class="scroll"><table><tr><th>Query</th><th>ratio, default seed</th><th>ratio, large seed</th>` +
+      `<th>enforced ms, large</th><th>consent checks, large</th></tr>` +
+      Object.entries(L.e3).map(([q, v]) => `<tr><td>${esc(v.description)}</td><td class="num">${e3[q] ? fmt(e3[q].ratio, 2) + "x" : ""}</td>` +
+        `<td class="num">${fmt(v.ratio, 2)}x</td><td class="num">${fmt(v.adce_median_ms, 1)}</td><td class="num">${v.lookups_per_query.toLocaleString("en")}</td></tr>`).join("") +
+      `</table></div>` : "") +
     `<h3>The withdrawal path, in seconds (${e2.warm} warm runs, ${e2.cold} cold run reported separately)</h3>` +
     `<div class="scroll"><table><tr><th>Measure</th><th>N</th><th>median</th><th>min</th><th>max</th></tr>${e2rows}</table></div>` +
     `<p class="say">A REPEATABLE READ transaction opened before the withdrawal kept reading the rows for its whole
@@ -430,12 +439,14 @@ async function results() {
       committed in ${e2.rr_runs_reading_after_erasure} of ${e2.warm}.</p>` +
     `<h3>Limitations</h3><ul class="limits">` +
     (f ? `<li>Aggregates over a whole governed table cost ${fmt(f.ratio, 2)}x the unenforced query in this run, because
-      every row read pays one consent lookup. A one-row lookup costs ${fmt(p.ratio, 2)}x.</li>` : "") +
+      every row read pays one consent lookup. A one-row lookup costs ${fmt(p.ratio, 2)}x.` +
+      (LF ? ` On the large seed (${L.dataset.txn_rows.toLocaleString("en")} transactions) the same aggregate costs
+      ${fmt(LF.ratio, 2)}x and the three-table join ${fmt(L.e3.join.ratio, 2)}x: the overhead grows with the rows read.` : "") + `</li>` : "") +
     `<li>Old snapshots: a transaction that began before a withdrawal sees the rows until it ends, even after they are
       erased. Erased means no transaction starting after the deletion can see them.</li>` +
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
-    `<li>One machine, one client, idle load, one data size. Load levels, withdrawal rates and the run without
+    `<li>One machine, one client, idle load; E2 at one data size, E3 at two. Load levels, withdrawal rates and the run without
       supporting indexes are not measured.</li>` +
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>`;
 }
@@ -443,7 +454,7 @@ async function results() {
 /* Scale */
 async function scale() {
   const b = $("#s-run");
-  b.disabled = true; $("#s-status").textContent = "Counting…";
+  b.disabled = true; $("#s-status").textContent = "Countingâ€¦";
   try {
     const d = await getJSON("/api/live/scale");
     if (d.error) throw new Error(d.error);

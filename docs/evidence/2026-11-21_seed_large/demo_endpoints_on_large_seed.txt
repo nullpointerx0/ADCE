@@ -1,0 +1,38 @@
+200 0.009954 / <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="theme-color" con
+200 0.235902 /api/options {"purposes": ["LOAN_ASSESSMENT", "CROSS_SELL", "FRAUD_MONITORING", "NOT_A_PURPOSE", ""], "principals": {"active": "fixture-active@testcm (active, LOAN_ASSESSMEN
+200 0.080441 /api/panels {"principal": "fixture-active@testcm", "lineage": "bcb88634-48d1-4de2-892b-360e49853c6b", "at": "2026-11-21T06:13:34+00:00", "panels": {"loan": {"title": "Loan 
+200 0.011909 /api/results {"run": "20261121T004809Z", "commit": "c3b6bb4eaf04b29c5879005ec2dc4c979e063a3f", "seed": 20261005, "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)", "preliminar
+200 4.813357 /api/live/scale {"seed": "large", "totals": {"principals": 5208, "artefacts": 6162, "customer": 4962, "account": 10518, "txn": 274017, "loan_application": 1741, "database_mb": 
+200 0.295636 /api/query?purpose=LOAN_ASSESSMENT&principal=pop-active&query=join {"role": "adce_app", "purpose": "LOAN_ASSESSMENT", "sql": "SELECT c.full_name, a.account_type, count(t.txn_id) AS txns,\n       sum(t.amount) AS total\nFROM app
+200 0.277883 /api/query?purpose=LOAN_ASSESSMENT&principal=pop-superseded&query=txn {"role": "adce_app", "purpose": "LOAN_ASSESSMENT", "sql": "SELECT txn_id, txn_time::date AS day, amount, merchant_category\nFROM app.txn WHERE lineage_id = 'da3
+200 0.277539 /api/query?purpose=CROSS_SELL&principal=pop-no-loans&query=loan {"role": "adce_app", "purpose": "CROSS_SELL", "sql": "SELECT application_id, amount_requested, status\nFROM app.loan_application WHERE lineage_id = '6301bbfc-a0
+200 0.506961 /api/live/verifier?m=none {"mutation": null, "table": "app.txn", "clauses": [{"role": "adce_app", "command": "SELECT", "clause": "USING", "outcome": "FAITHFUL", "solver_ms": 7}, {"role":
+200 0.549506 /api/live/verifier?m=M1 {"mutation": {"id": "M1", "description": "drop the status_active conjunct", "policy": "txn_consent", "clause": "adce_app SELECT USING", "expected": "OVER_PERMIS
+200 0.481604 /api/live/ingest?case=accept {"case": "accept", "description": "a correctly signed artefact", "document": {"docType": "CONSENT_ARTEFACT", "artefactId": "aa5f630c-27c9-4124-b486-5701742c4d7e
+200 0.484492 /api/live/ingest?case=tamper {"case": "tamper", "description": "the same kind of artefact, signed, then one purpose changed after signing", "document": {"docType": "CONSENT_ARTEFACT", "arte
+200 0.635686 /api/live/withdraw {"artefact": "c4def023-5c17-4afc-b897-a342d08b06cc", "lineage": "c4def023-5c17-4afc-b897-a342d08b06cc", "principal": "withdraw-9eda09be8c@demo", "rows_written":
+200 0.801547 /api/live/withdraw?source=large {"artefact": "cc89cb85-b908-4b16-8396-51f42b85b32d", "lineage": "cc89cb85-b908-4b16-8396-51f42b85b32d", "principal": "pop-001683@testcm", "rows_written": 10185,
+200 0.469783 /api/attack/no-purpose {"role": "adce_app", "purpose": "(none declared)", "sql": "SELECT count(*) FROM app.txn", "result": "0 rows, no error"}
+200 0.053702 /api/attack/owner {"role": "adce_owner (owns app.txn)", "purpose": "(none)", "sql": "SELECT count(*) FROM app.txn", "result": "0 rows, no error"}
+200 0.062342 /api/attack/insert {"role": "adce_app", "purpose": "CROSS_SELL", "sql": "INSERT INTO app.txn (account_id, amount, txn_time, merchant_category,\n                     artefact_id, l
+200 0.038235 /api/attack/toggle {"role": "adce_app", "purpose": "LOAN_ASSESSMENT", "sql": "SELECT count(*) FROM app.txn\nWHERE set_config('app.purpose',\n        CASE current_setting('app.purp
+200 0.519771 /api/run/step2 {"command": "python -u demo/demo.py --only 2", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.942804 /api/run/step3 {"command": "python -u demo/demo.py --only 3", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.513700 /api/run/step4 {"command": "python -u demo/demo.py --only 4", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.628655 /api/run/step5 {"command": "python -u demo/demo.py --only 5", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.505381 /api/run/step6 {"command": "python -u demo/demo.py --only 6", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.530121 /api/run/step7 {"command": "python -u demo/demo.py --only 7", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.555863 /api/run/step8 {"command": "python -u demo/demo.py --only 8", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 1.179958 /api/run/step9 {"command": "python -u demo/demo.py --only 9", "exit": 0, "output": "ADCE demonstration. All data is synthetic.\n\n=============================================
+200 0.538297 /api/run/scenario-a {"command": "python -u demo/scenarios.py --only a", "exit": 0, "output": "ADCE scenarios. All data is synthetic.\n\n============================================
+200 0.483536 /api/run/scenario-f {"command": "python -u demo/scenarios.py --only f", "exit": 0, "output": "ADCE scenarios. All data is synthetic.\n\n============================================
+pop-004371@testcm 2167 {'stale_rows_after_erasure': 2167, 'new_rows_after_erasure': 0, 'physical_rows_after_erasure': 0} {'L1_exclusion_s': 0.026903, 'L3a_erasure_s': 0.102551, 'N': 1}
+old transaction (REPEATABLE READ, opened | first read; fixes its snapshot | 2167
+API | withdrawal committed (HTTP 202); excludedAt | None
+new transaction | read after the withdrawal commit | 0
+old transaction | read after the withdrawal commit | 2167
+erasure worker (adce_lifecycle) | deleted 2173 rows and committed | None
+new transaction | read after the erasure commit | 0
+old transaction | read after the erasure commit | 2167
+superuser (no row-level security) | rows left in app.txn for this lineage | 0
+same connection, new transaction | read after the old transaction ended | 0

@@ -64,6 +64,10 @@ from adce.verifier.mutate import COMPILER
 MUTATIONS = {m.id: m.description for m in COMPILER}
 INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
 RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
+# E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
+RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
+# E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
+RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
 
 
 def live(script, *args):
@@ -79,6 +83,10 @@ def results():
         return {"error": "no benchmark summary under docs/evidence/*_s4/"}
     data = json.loads(RESULTS[-1].read_text(encoding="utf-8"))
     data["path"] = str(RESULTS[-1].relative_to(ROOT)).replace("\\", "/")
+    if RESULTS_LARGE:
+        larger = json.loads(RESULTS_LARGE[-1].read_text(encoding="utf-8"))
+        larger["path"] = str(RESULTS_LARGE[-1].relative_to(ROOT)).replace("\\", "/")
+        data["larger"] = larger
     return data
 
 

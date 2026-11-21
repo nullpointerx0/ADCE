@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-11-21T06:09:43.634059+00:00",
+  "git_commit": "71cdc4ff59bbf45954645b403b878bed40c0c0bf",
+  "git_branch": "t2/seed-large",
+  "git_dirty": false,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005,
+    "min_free_disk_gb": 10,
+    "e2": {
+      "runs": 40,
+      "txn_rows_per_lineage": 20,
+      "stale_reader_hold_seconds": 2.0,
+      "poll_interval_seconds": 0.002
+    },
+    "e3": {
+      "repetitions": 50,
+      "warmup": 5,
+      "purpose": "LOAN_ASSESSMENT"
+    },
+    "cache_sim": {
+      "ttl_seconds": [
+        0.1,
+        1,
+        5,
+        30
+      ]
+    }
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "free_disk_gb_at_start": 31.6,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows",
+  "dataset": {
+    "name": "large",
+    "principals": 5208,
+    "large_principals": 5000,
+    "artefacts": 6162,
+    "txn_rows": 274017,
+    "database_bytes": 113456819,
+    "large_seed": 20261122
+  }
+}

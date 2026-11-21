@@ -20,7 +20,7 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | Large demonstration seed: the default seed unchanged plus 5,000 principals, 274,017 transactions, through signed ingestion; a Scale panel | **Built**: `make seed-large`, `docs/evidence/2026-11-21_seed_large/` |
 | Chain verification and group E attacks (M5); load levels and remaining experiments (M7); the five v2 features | **Not started** |
 
-First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup.
+First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup; on the large seed (274,017 transactions) that aggregate costs **43.36x** (`docs/evidence/2026-11-21_e3_large/`).
 
 ## Read in this order
 
@@ -93,9 +93,9 @@ The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what t
 
 - A superuser bypasses row-level security; the application never connects as one.
 - A transaction opened before a withdrawal keeps seeing the rows until it ends, even after erasure.
-- Aggregates over a whole governed table cost 13.70x the unenforced query in the preliminary run; a one-row lookup costs 1.00x. The cause: every row read pays one consent lookup.
+- Aggregates over a whole governed table cost 13.70x the unenforced query on the default seed (9,443 transactions) and 43.36x on the large seed (274,017); a three-table join 4.22x and 20.03x; a one-row lookup 1.00x and 1.12x. The cause: every row read pays one consent lookup, so the cost grows with the data.
 - The erasure role does not vacuum dead tuples, deliberately, and that time is not measured. Backups, replicas and the write-ahead log are not erased.
-- Every measurement is preliminary: one machine, one client, idle load, one data size. The cache comparison is simulated.
+- Every measurement is preliminary: one machine, one client, idle load; E2 at one data size, E3 at two. The cache comparison is simulated.
 
 ## The claim this project makes
 

@@ -59,7 +59,7 @@ docker compose build        # needs network, once
 make demo                   # 30 s
 ```
 
-Times measured on the development machine, with the images already built. With images built, starting the services takes about 8 s, migrating under 1 s, seeding under 1 s, and the full test suite about 19 s. Building the API image for the first time took about 29 s; that time depends on the network.
+Times measured on the development machine, with the images already built. With images built, starting the services takes about 7 s, migrating about 2 s, seeding about 13 s, and the full test suite about 43 s (clean-clone run, `docs/evidence/2026-11-21_cleanclone/`). Building the API image for the first time depends on the network.
 
 `make demo` leaves the database migrated and seeded, which is what every other command below expects.
 
@@ -94,7 +94,7 @@ Each step prints the role it connected as, the purpose it declared, the exact SQ
 
 What correct output looks like:
 - step 1 ends with `414 passed`;
-- step 2 returns 29 rows under LOAN_ASSESSMENT and 0 under CROSS_SELL;
+- step 2 returns 57 rows under LOAN_ASSESSMENT and 0 under CROSS_SELL;
 - steps 3 and 4 return 0 rows for no purpose and for the table owner, and every row for the superuser, which is stated on screen as a known limitation;
 - step 5 shows `unchanged: True` for every row;
 - steps 6 and 8 show a refusal with `SQLSTATE 42501`, PostgreSQL's code for "insufficient privilege", each next to a case that succeeds;
@@ -162,7 +162,7 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 ### What is on the page
 
-**The two applications.** The reference scenario from the project's requirements document (the PRD): a loan service declaring LOAN_ASSESSMENT and a marketing dashboard declaring CROSS_SELL, running the same SQL against the same database for the same principal. The loan service sees 29 rows and the marketing dashboard 0. After `make demo-withdraw` in a terminal and a click on **Refresh both**, both show 0.
+**The two applications.** The reference scenario from the project's requirements document (the PRD): a loan service declaring LOAN_ASSESSMENT and a marketing dashboard declaring CROSS_SELL, running the same SQL against the same database for the same principal. The loan service sees 57 rows and the marketing dashboard 0. After `make demo-withdraw` in a terminal and a click on **Refresh both**, both show 0.
 
 **Ask it yourself.** Pick a purpose, a principal and a query, then Run. The page shows the role, the declared purpose, the exact SQL, the row count and the first five rows. **Inserts, updates and deletes always roll back**, so nothing you run here changes the data.
 
@@ -221,7 +221,7 @@ When several reasons apply, the page shows only the first, checking in this orde
 | LOAN_ASSESSMENT | active | INSERT a customer row | covered | 1 row, rolled back |
 | CROSS_SELL | active | INSERT a customer row | not covered by this artefact | refused, SQLSTATE 42501 |
 | LOAN_ASSESSMENT | active | UPDATE app.customer | covered | 1 row, rolled back |
-| LOAN_ASSESSMENT | active | DELETE from app.txn | covered | 29 rows, rolled back |
+| LOAN_ASSESSMENT | active | DELETE from app.txn | covered | 57 rows, rolled back |
 | (blank) | active | INSERT a customer row | no purpose declared | refused, SQLSTATE 42501 |
 | LOAN_ASSESSMENT | no-loan-details | Join | covered | 2 rows |
 
