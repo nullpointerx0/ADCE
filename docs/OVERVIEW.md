@@ -1065,7 +1065,7 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 | M5 audit chain | **Partly done** | Hash trigger from the first event, one-row head, `UNIQUE (prev_hash)`, concurrency tested | Chain verification endpoint and command, head export, group E attacks, archive |
 | M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
 | M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
-| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E5's mutation table | Load levels, withdrawal-rate sweeps, E3 arms 3 and 4 and other data sizes, E1's matrix, E4 |
+| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E5's mutation table | Load levels, withdrawal-rate sweeps, E3 arms 3 and 4, E4 |
 | M8 write-up | **Not started** | | |
 
 ### The five v2 features: all design, no code

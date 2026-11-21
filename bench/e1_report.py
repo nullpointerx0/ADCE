@@ -9,6 +9,7 @@ the test's own pass or fail. Nothing in the output is typed by hand
 """
 
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -90,6 +91,9 @@ def render(data: dict) -> str:
 
 def main(argv: list[str]) -> int:
     xml_path, out_dir = Path(argv[0]), Path(argv[1])
+    # The junit report names the machine; it is not needed and is not published.
+    text = xml_path.read_text(encoding="utf-8")
+    xml_path.write_text(re.sub(r'hostname="[^"]*"', 'hostname=""', text), encoding="utf-8")
     found = cells(xml_path)
     if not found:
         print("no E1 cells in the report", file=sys.stderr)

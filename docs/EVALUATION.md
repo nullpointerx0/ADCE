@@ -2,7 +2,7 @@
 
 Five experiments. E2 is the one that is not in the prior work, so it gets the most care.
 
-**Status, 2026-11-21: E2 and E3 have a first, preliminary run; E1 and E4 are planned; E5 is partly done.** The harness is `bench/` (`make bench`, which runs `python -m bench.run --config bench/config.json` and reloads the seed when it finishes). Each section below carries its own status line.
+**Status, 2026-11-21: E2 and E3 have a first, preliminary run; E1 has a generated matrix; E4 is planned; E5 is partly done.** The harness is `bench/` (`make bench`, which runs `python -m bench.run --config bench/config.json` and reloads the seed when it finishes). Each section below carries its own status line.
 
 **Rules for every experiment**
 - Fixed seed, recorded. Exact versions of PostgreSQL, MongoDB and Python recorded with every result.
@@ -13,7 +13,7 @@ Five experiments. E2 is the one that is not in the prior work, so it gets the mo
 
 ## E1: Correctness under adversarial access
 
-**Status: planned.**
+**Status: built, 2026-11-21** (`docs/evidence/2026-11-21_e1/matrix.md`, `make e1`). 120 cells: eight read attacks (A1, A2, A3, A6, B1, B4, B7, D7) by three roles by the five fixture states, each cell one query against one fixture's lineage with expected and observed row counts recorded by the test itself and the matrix generated from the junit report at commit `52200a8`. 120 of 120 cells passed: `adce_app` saw rows only where the artefact covers the purpose (active and superseded under LOAN_ASSESSMENT), `adce_owner` saw nothing under any purpose (forced RLS, no policy for the owner), and the superuser saw every row in every cell, the documented limitation. Not in the matrix: the write attacks (group D9 to D11), the lifecycle role, and attacks that are not a row count (A5b, C3 to C6), which are covered by the adversarial suite rather than this table.
 
 **Question:** can enforcement be bypassed?
 
