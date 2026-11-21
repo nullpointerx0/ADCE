@@ -13,7 +13,7 @@ This document is written for a reader who has never seen the project. It assumes
 
 The project makes no claim of legal compliance, and neither does this document. It describes what the database enforces, not what any law requires of a deployment.
 
-> **Status banner, 2026-11-21 (sprint step S3).** Built since this document's last full revision: signed ingestion over HTTP with raw evidence in MongoDB (M2), the seed going through that ingestion (FIXES item 12), withdrawal, the erasure worker and the expiry and data-life sweep (M4), the `adce_ingest` role, and the audit hash chain from the first event (verification endpoints are still Tier 2). The signed format froze on 2026-11-21. Sections 2, 4, 7, 8, 13 and 16 still describe parts of the earlier state and are revised in full in sprint step S5; where they disagree with this banner, the banner and `docs/evidence/2026-11-21_phase3/` are current. The figures in sections 5, 12 and 15 below are the current ones.
+> **Status, 2026-11-21 (sprint steps S3 to S5).** Since the 2026-11-20 revision: signed ingestion over HTTP with raw evidence in MongoDB (M2); the seed going through that ingestion (FIXES item 12); withdrawal, the erasure worker and the expiry and data-life sweep (M4); the `adce_ingest` role; the audit hash chain from the first event (its verification endpoints are not built); the signed format frozen; a first, preliminary benchmark of the withdrawal path and the read path (`bench/`, `docs/evidence/2026-11-21_s4/`); and the demo merged into `main` with live verifier, ingestion and withdrawal panels. Sections 2, 4, 7, 8, 13, 14, 15 and 16 were revised for this; section 6, on enforcement itself, did not need to change. Evidence: `docs/evidence/2026-11-21_phase3/` and `docs/evidence/2026-11-21_s4/`.
 
 ## Contents
 
@@ -30,7 +30,7 @@ The project makes no claim of legal compliance, and neither does this document. 
 11. [Defects found and fixed](#11-defects-found-and-fixed)
 12. [Testing](#12-testing)
 13. [What is built and what is not](#13-what-is-built-and-what-is-not)
-14. [The demo branch](#14-the-demo-branch)
+14. [The demonstration](#14-the-demonstration)
 15. [Running it from a clean clone](#15-running-it-from-a-clean-clone)
 16. [Limitations](#16-limitations)
 17. [Glossary](#17-glossary)
@@ -95,15 +95,15 @@ PRD section 3 lists six capabilities.
 5. Record every consent event in a tamper-evident log.
 6. Measure the lifecycle: withdrawal to exclusion, withdrawal to erasure, and the query cost of enforcement.
 
-Of these, item 3 is built, with the verification half of item 2 (Phase 2, 2026-11-20) and the signature-verification library from item 1. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
+As of 2026-11-21: items 1, 3 and 4 are built, item 2 is built in its verification form (one generic policy per table, proved; see below), item 5 is half built (the hash chain is written from the first event; nothing verifies it yet), and item 6 has a first, preliminary measurement at one client and idle load. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
 
-### The two claimed contributions: the first is built, the second is not
+### The two claimed contributions: the first is built, the second is measured in a preliminary run
 
 The project claims two things that the prior work it cites does not do (PRD section 2, `README.md`).
 
 > **Contribution 1, built 2026-11-20: generated policies with machine-checked faithfulness.** An SMT solver, Z3, proves that every installed policy admits exactly the rows the specification permits. An SMT solver is a program that decides whether a logical formula can be satisfied. The proof covers reading and creating rows separately, plus the erasure role's policies, and is made on the policy text PostgreSQL stores, read back after installation. A mutation suite shows that the prover catches deliberately broken policies: all 18 implemented mutations are detected, and 5 more wait for unbuilt features. The policies are generic, one per table and command, rather than one per artefact, so the proof holds for every artefact the schema allows.
 >
-> **Contribution 2, not built: measurement of the withdrawal path.** How long from a withdrawal arriving until queries stop returning the data, and until the data is physically erased, under load. Prior work measures the cost of reading through consent checks; this would measure the cost and delay of revoking them.
+> **Contribution 2, measured in a preliminary run, 2026-11-21: the withdrawal path.** How long from a withdrawal arriving until queries stop returning the data, and until the data is physically erased. Prior work measures the cost of reading through consent checks; this measures the delay of revoking them. The first run (`docs/evidence/2026-11-21_s4/`, 39 warm runs, one client, idle load) gives a median of 0.0051 s from the withdrawal commit to the first new query returning zero rows, and 0.0297 s to the rows being deleted and committed. Its main finding is qualitative: erased means no transaction starting after the deletion can see the rows; a REPEATABLE READ transaction opened before the withdrawal still reads them until it ends, and did so in all 39 runs. The "under load" part of the question is not measured.
 
 What exists today, and what does not:
 
@@ -113,7 +113,7 @@ What exists today, and what does not:
 | `src/adce/compiler/install.py` | **Built.** Renders that definition into SQL and installs it as RLS policies |
 | `src/adce/verifier/` | **Built (Phase 2).** Parses the stored policy text, encodes it in SMT, proves it against `spec.py`, decodes counterexamples, runs the mutation suite |
 | Z3 | **Built in.** `z3-solver==5.3.3.0`, pinned in `pyproject.toml` |
-| Benchmark harness | **Not built.** No `bench/` directory exists yet (Phase 4) |
+| Benchmark harness | **Built (S4), preliminary results.** `bench/` (`make bench`): E2 withdrawal path and E3 read overhead at one client and idle load; load levels and the other EVALUATION.md arms are not measured |
 
 `make migrate` installs the policies, reads them back from `pg_policy`, proves them, and commits only if all are FAITHFUL. On 2026-11-20 it printed:
 
@@ -160,69 +160,74 @@ Those are the two contributions of [section 2](#2-what-adce-is), and neither is 
 
 ### Components
 
-The diagram shows every component in the design. Solid boxes exist in the repository today. Dashed boxes are designed and not built, with the milestone that would build them. **Milestones** are numbered M0 to M8; [section 13](#13-what-is-built-and-what-is-not) defines them.
+The diagram shows every component in the design. Solid boxes exist in the repository today; the dashed box is designed and not built, with the milestone that would build it. **Milestones** are numbered M0 to M8; [section 13](#13-what-is-built-and-what-is-not) defines them.
 
 ```mermaid
 flowchart LR
     CM["Consent Manager<br/>(simulated)"]
-    subgraph ING["Ingestion service, FastAPI"]
-        API["POST /v1/artefacts<br/>(M2, not built)"]
-        SIG["Signature verifier<br/>src/adce/ingest/signing.py<br/>(built, library only)"]
+    subgraph ING["Ingestion service, FastAPI, as adce_ingest"]
+        API["POST /v1/artefacts<br/>POST /v1/artefacts/{id}/withdraw"]
+        SIG["Signature verifier<br/>src/adce/ingest/signing.py"]
     end
-    MONGO[("MongoDB<br/>evidence store<br/>(running, empty)")]
+    MONGO[("MongoDB<br/>artefacts_raw, cm_messages")]
     subgraph PG["PostgreSQL 17"]
         CON["consent schema<br/>artefact state"]
         GOV["app schema<br/>governed tables"]
         POL["RLS policies<br/>24, forced"]
-        LIFE["Lifecycle jobs<br/>pg_cron (M4, not built)"]
-        AUD["Audit hash chain<br/>(M2/M5, not built)"]
+        AUD["Audit hash chain<br/>written from the first event"]
+        AVER["Chain verification<br/>(M5, not built)"]
     end
-    INST["Policy installer<br/>semantics.py + install.py<br/>(built)"]
-    VER["Z3 verifier<br/>reads pg_policy, proves vs spec<br/>(built)"]
+    WORK["Erasure worker<br/>Python, adce_lifecycle,<br/>pepper from the environment"]
+    SWEEP["Expiry and data-life sweep<br/>consent.lifecycle_sweep(),<br/>pg_cron or make sweep"]
+    INST["Policy installer<br/>semantics.py + install.py"]
+    VER["Z3 verifier<br/>reads pg_policy, proves vs spec"]
     APPS["Applications, reports,<br/>dashboards, psql"]
 
-    CM -- "signed JSON" --> API
+    CM -- "signed JSON over HTTP" --> API
     API --> SIG
-    SIG -- "raw document first" --> MONGO
+    SIG -- "raw bytes first" --> MONGO
     SIG -- "then projection" --> CON
+    CON -- "every event" --> AUD
     INST -- "CREATE POLICY at deploy time" --> POL
-    VER -. "would gate" .-> INST
+    VER -- "gates: installs only FAITHFUL" --> INST
     POL -- "filters every row of" --> GOV
     POL -- "reads" --> CON
-    LIFE -. "would DELETE through its own policy" .-> GOV
+    WORK -- "DELETE through its own policy" --> GOV
+    SWEEP -- "DELETE rows past expiry or data life" --> GOV
     APPS -- "SQL as adce_app,<br/>SET LOCAL app.purpose" --> GOV
 
     classDef notbuilt stroke-dasharray: 5 5
-    class API,LIFE,AUD notbuilt
+    class AVER notbuilt
 ```
 
 Read the diagram from the right. Applications connect **directly** to PostgreSQL, not through any ADCE service. This is the central architectural choice. `docs/ARCHITECTURE.md` section 7 rejects both a middleware proxy and an application-side consent library: a proxy can be bypassed by connecting directly, and a library would mask enforcement bugs.
 
-On every query, the RLS policies on the governed tables read the consent schema and filter rows. The policies themselves are installed once, at deployment time, by the installer.
+On every query, the RLS policies on the governed tables read the consent schema and filter rows. The policies themselves are installed once, at deployment time, by the installer, which proves them first.
 
-The left half of the diagram is the ingestion path, which does not exist yet:
+The left half of the diagram is the ingestion path, built in Phase 3 (2026-11-21):
 
-1. a Consent Manager posts a signed document;
-2. the verifier checks it;
+1. a Consent Manager posts a signed document over HTTP;
+2. the verifier checks it, before anything is stored;
 3. the raw bytes go to MongoDB first;
-4. the verified fields are then projected into the consent schema.
+4. the verified fields are then projected into the consent schema by the `adce_ingest` role, in one transaction with the audit event.
 
-Today the consent schema is filled by the seed loader, directly in SQL, as the superuser.
+The seed goes through the same route, in process (FIXES item 12). A withdrawal sets the artefact `WITHDRAWN`, records the event and queues an erasure task in one transaction; the Python erasure worker later deletes the lineage's governed rows. It is a separate process because it holds the erasure pepper, which is never stored in the database (decision D5).
 
 ### What each component is for
 
 | Component | Responsibility | Why here and not elsewhere | Status |
 |---|---|---|---|
-| Ingestion service | Receive, verify, store, project | Verification needs cryptography libraries and must fail before any database write | Verifier built as a library. No endpoint, no projection, no MongoDB write |
-| MongoDB `artefacts_raw` | Keep the exact signed bytes | The signature verifies only over the unaltered document, and the format will change when an official standard arrives | Service runs. No collection exists (`db.getCollectionNames()` returned `[]`) |
-| Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable | Built, 14 tables |
+| Ingestion service | Receive, verify, store, project | Verification needs cryptography libraries and must fail before any database write | Built (M2): artefact and withdrawal routes, raw-artefact read, health |
+| MongoDB `artefacts_raw`, `cm_messages` | Keep the exact signed bytes; keep refused documents for diagnosis | The signature verifies only over the unaltered document, and the format will change when an official standard arrives | Built. Refusals truncated to 16 KiB, at most 60 per minute per source |
+| Consent schema | Normalised artefact state | Enforcement predicates must be indexable and joinable | Built |
 | Governed schema | The personal data, tagged | The tag on the row is what the policy matches | Built, 4 tables |
 | `semantics.py` | The one definition of what an artefact authorises | If the compiler and verifier were written separately they could share a misunderstanding | Built |
 | `install.py` | Render, install and prove policies | Policies change only on deployment, not per artefact | Built; refuses any set that does not prove FAITHFUL |
 | Verifier (Z3) | Prove each policy matches the semantics | Generation without proof is unverified code generation | Built (Phase 2) |
 | RLS policies | Filter every query | The only enforcement point no access path can avoid | Built, 24 policies |
-| Lifecycle jobs | Expiry sweep and erasure | Expiry has no requester, so it must run on a schedule | Not built. The deletion *policy* exists; nothing invokes it (`SELECT count(*) FROM cron.job` returned 0) |
-| Audit chain | Tamper-evident history | To show afterwards what happened | Not built. `consent.consent_event` exists, has no trigger, and holds 0 rows |
+| Erasure worker | Delete a withdrawn lineage's governed rows, children first; pseudonymise the handle; record `ERASED` | Holds the pepper, which must not be in the database | Built (M4), `make worker` |
+| Expiry and data-life sweep | Delete rows past their artefact's window or data life | Expiry has no requester, so it must run on a schedule | Built (M4), `make sweep`; `make sweep-schedule` puts it on pg_cron as `adce_lifecycle`. The seed does not schedule it, because it would erase the seed's own expired fixtures |
+| Audit chain | Tamper-evident history | To show afterwards what happened | Half built: a trigger chains every `consent_event` by SHA-256 from the first event. Verifying the chain (endpoint and `make verify`) is M5, not built |
 
 ### Deployment
 
@@ -230,7 +235,9 @@ Today the consent schema is filled by the seed loader, directly in SQL, as the s
 
 - `postgres`: a custom image built from `postgres:17.2`, with pg_cron `1.6.8-1.pgdg12+2` and pgcrypto;
 - `mongo`: `mongo:7.0.14`;
-- `api`: built from `python:3.12.7-slim`, serving only `/v1/health`.
+- `api`: built from `python:3.12.7-slim`, serving health, artefact ingestion, withdrawal and artefact reads. The image was rebuilt on 2026-11-21 for the HTTP smoke test (`make smoke-http`, 7 of 7 checks passing, `demo/recordings/smoke_http.txt`).
+
+The postgres image is tagged `17.2`, but the running server reports 17.11: installing pg_cron from the PGDG repository upgrades the server package (DECISIONS.md, scope note on the server version).
 
 PostgreSQL runs with `log_statement=none`. This matters for a planned feature that would pass a secret in a `SET LOCAL` statement (decision D5).
 
@@ -373,7 +380,7 @@ The second departure is that each artefact exists twice:
 - the signed original in MongoDB, as evidence;
 - the projection in PostgreSQL, as working state.
 
-They are linked by `source_doc_id` and `content_digest`, so a projection can be checked against its original. That link is designed but not yet real: see the seed note in [section 13](#13-what-is-built-and-what-is-not).
+They are linked by `source_doc_id` and `content_digest`, so a projection can be checked against its original. Since the seed goes through ingestion (FIXES item 12, 2026-11-21), every seeded artefact has its signed original in MongoDB too.
 
 ### Measured contents after `make seed`
 
@@ -538,7 +545,7 @@ flowchart LR
 
 ### The five outcome labels on the demo page
 
-The demo branch's web page ([section 14](#14-the-demo-branch)) explains each result with one of five labels. They are produced by separate Python code (`demo/ui/query.py`, on `demo/presentation` only), which reads the consent tables the application role can see. **The labels explain; they do not decide.**
+The demonstration page ([section 14](#14-the-demonstration)) explains each result with one of five labels. They are produced by separate Python code (`demo/ui/query.py`), which reads the consent tables the application role can see. **The labels explain; they do not decide.**
 
 - The labels and the conditions do not map one to one. `COVERED` still hides rows past their data life (condition 5), and both condition 4 and condition 6 failures are labelled `NOT_COVERED`.
 - When several reasons apply, the page shows the first one in the order below.
@@ -590,19 +597,20 @@ The total is six policies per table and 24 in all. `SELECT count(*) FROM pg_poli
 
 ### The roles
 
-The database has four roles that matter. Three more are specified for features that are not built. `docs/FIXES.md` item 14 speaks of "five roles": `adce_owner`, `adce_app`, `adce_lifecycle`, `adce_fence` and `adce_auditor`. Two of those do not exist. The table shows every role in the design and whether `pg_roles` contains it.
+The database has five roles that matter. Three more are specified for features that are not built. `docs/FIXES.md` item 14 speaks of "five roles": `adce_owner`, `adce_app`, `adce_lifecycle`, `adce_fence` and `adce_auditor`. Two of those do not exist. The table shows every role in the design and whether `pg_roles` contains it.
 
 | Role | In the database | Superuser | Bypasses RLS | May | May not |
 |---|---|---|---|---|---|
 | `postgres` | yes | yes | yes, always | Bootstrap the container, load the seed, act as the superuser in tests | Be used by applications. It is unfiltered, which is why nothing in the design depends on it |
 | `adce_owner` | yes | no | no | Own both schemas and the database, run migrations, install policies. The only role holding `set_config` (needed to restore a `pg_dump`) and `UPDATE`/`DELETE` on the audit table | Read any governed row: it is filtered by forced RLS and no policy names it, so it sees zero rows. Never used by an application |
 | `adce_app` | yes | no | no | Connect, `SELECT` all consent tables, read and write governed rows through its four policies | Own anything; create functions, schemas or temporary objects; call `set_config`; turn RLS off; create or drop policies; change consent state; write, update or delete audit rows (`INSERT` revoked by migration 021); write the frozen columns below |
-| `adce_lifecycle` | yes | no | no | `DELETE` governed rows its erasable policy admits, reading only each row's key, `lineage_id` and `collected_at`; read the consent columns its predicate needs; use the pg_cron schema | Read any personal-data column; read `data_principal` or `table_category`; `INSERT` or `UPDATE` governed rows; see any row a purpose can still read |
+| `adce_lifecycle` | yes | no | no | `DELETE` governed rows its erasable policy admits, reading only each row's key, `lineage_id` and `collected_at`; read the consent columns its predicate needs; read `data_principal.principal_id` and `cm_handle` and update `cm_handle`, to pseudonymise it (decision D5, amended 2026-11-21); run `consent.lifecycle_sweep()`; use the pg_cron schema | Read any personal-data column or any other `data_principal` column; read `table_category` or the audit log; `INSERT` or `UPDATE` governed rows; see any row a purpose can still read; run VACUUM (it neither owns nor maintains the tables, deliberately) |
+| `adce_ingest` | yes | no | no | Read the signing registry and reference data; read and insert principals, artefacts and their purpose and category rows; update only `consent_artefact.status`; insert audit events and erasure tasks (migration 022) | Touch schema `app`; update anything else; call `set_config`; read or change the audit log beyond inserting |
 | `adce_fence` | **no**, feature F1 | | | Designed to cancel or terminate sessions whose snapshot predates a withdrawal | |
 | `adce_auditor` | **no**, feature F5 | | | Designed to read as of a past instant, read-only | |
 | `adce_constraint` | **no**, feature F2 | | | Designed to own sealed-constraint trigger functions | |
 
-The four existing roles were measured with `SELECT rolname, rolsuper, rolbypassrls FROM pg_roles`: only `postgres` has either flag. `adce_owner` has `CREATEROLE`, given by the bootstrap so that migrations can create the runtime roles.
+The five existing roles were measured with `SELECT rolname, rolsuper, rolbypassrls FROM pg_roles`: only `postgres` has either flag. `adce_owner` has `CREATEROLE`, given by the bootstrap so that migrations can create the runtime roles.
 
 ```mermaid
 flowchart LR
@@ -621,7 +629,7 @@ Table-level grants are replaced by column grants in three places. Each closes a 
 | `adce_app` cannot `UPDATE` `artefact_id`, `lineage_id` or `collected_at` | 009 | Moving tags would rewrite the evidence of what authorised collection. Moving `collected_at` forward would revive rows past their data life, and the `WITH CHECK` would pass because the row is visible under the new value |
 | `adce_app` cannot `INSERT` `collected_at`: the column default always applies | 018 | A future `collected_at` would keep a row inside its data life for as long as the application liked |
 | `adce_lifecycle` may `SELECT` only each governed table's primary key, `lineage_id` and `collected_at` | 010 | PostgreSQL applies `SELECT` policies to a `DELETE` whose `WHERE` reads a column, so the erasure role needs some read access. With only these columns, even a wrong `SELECT` policy exposes no personal data |
-| `adce_lifecycle` may read only six columns of `consent_artefact`, plus `artefact_purpose`, `artefact_category` and `erasure_task`; nothing on `data_principal` (migration 012) or `table_category` (019) | 012, 019 | What the role does not need it does not hold. `data_principal.cm_handle` is a personal identifier |
+| `adce_lifecycle` may read only six columns of `consent_artefact`, plus `artefact_purpose`, `artefact_category` and `erasure_task`; on `data_principal` only `principal_id` and `cm_handle` (and update `cm_handle`); nothing on `table_category` | 012, 019, 024 | What the role does not need it does not hold. It needs the handle only to replace it with a keyed digest at erasure; invariant tests pin the exact column list |
 
 Invariant check 12 tests the `adce_app` freezes. The lifecycle column scopes are tested by `test_lifecycle_reads_only_targeting_columns`, `test_lifecycle_reads_only_its_predicate_inputs_in_consent` and `test_lifecycle_has_no_access_to_principals`.
 
@@ -633,16 +641,16 @@ Invariant check 12 tests the `adce_app` freezes. The lifecycle column scopes are
 
 ### States
 
-The enum `consent.artefact_status` has four values. The diagram also shows where erasure fits, though **erasure is not a status**. Under decision D5, erasure deletes the governed rows and would record an `ERASED` event. The artefact row itself is kept as evidence.
+The enum `consent.artefact_status` has four values. The diagram also shows where erasure fits, though **erasure is not a status**. Under decision D5, erasure deletes the governed rows and records an `ERASED` event. The artefact row itself is kept as evidence.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ACTIVE : verified and projected, M2. Today only the seed or direct SQL
+    [*] --> ACTIVE : verified and projected by ingestion (M2)
     ACTIVE --> SUPERSEDED : a successor in the same lineage becomes ACTIVE
-    ACTIVE --> WITHDRAWN : signed withdrawal, M4. Today direct SQL
-    ACTIVE --> EXPIRED : expiry sweep, M4. Nothing sets it today
-    WITHDRAWN --> RowsErased : erasure job, M4
-    EXPIRED --> RowsErased : erasure job, M4
+    ACTIVE --> WITHDRAWN : signed withdrawal over HTTP (M4)
+    ACTIVE --> EXPIRED : not set by anything; time alone excludes it
+    WITHDRAWN --> RowsErased : erasure worker (M4)
+    ACTIVE --> RowsErased : sweep, rows past expiry or data life (M4)
     RowsErased : governed rows deleted, artefact row kept
     note right of ACTIVE
         Excluded from reads by time alone once
@@ -653,11 +661,11 @@ stateDiagram-v2
 
 | State | What it means for reads | How it is reached today |
 |---|---|---|
-| `ACTIVE` ("granted") | Its lineage's rows are visible under its purposes, inside its window and data life | Seed or direct SQL. Ingestion is milestone M2 |
-| `SUPERSEDED` | Replaced by a newer artefact in the same lineage. Its rows stay readable under the *successor's* purposes | Seed or direct SQL |
-| `WITHDRAWN` | Nothing in its lineage is readable. Its rows become erasable | Direct SQL. The demo branch's `make demo-withdraw` runs one such `UPDATE` as the superuser |
-| `EXPIRED` | Same effect as an ended window | Never set by anything. Expiry is enforced by condition 3 reading the clock, so an artefact past its window stops authorising reads at the next row evaluation with status still `ACTIVE` (fixture `fixture-expired@testcm`, attack D3) |
-| erased | Not a status: the rows are gone | Not built. The deletion policy exists and is tested; nothing invokes it |
+| `ACTIVE` ("granted") | Its lineage's rows are visible under its purposes, inside its window and data life | A verified artefact posted to `POST /v1/artefacts`; the seed posts its artefacts the same way, in process |
+| `SUPERSEDED` | Replaced by a newer artefact in the same lineage. Its rows stay readable under the *successor's* purposes | A verified artefact whose `supersedes` names an `ACTIVE` artefact of the same Consent Manager |
+| `WITHDRAWN` | Nothing in its lineage is readable. Its rows become erasable | A verified `CONSENT_WITHDRAWAL` posted to `POST /v1/artefacts/{id}/withdraw`. The demo's `make demo-withdraw` and withdrawal panel use this route |
+| `EXPIRED` | Same effect as an ended window | Never set. Expiry is enforced by condition 3 reading the clock, so an artefact past its window stops authorising reads at the next row evaluation with status still `ACTIVE` (fixture `fixture-expired@testcm`, attack D3); the sweep deletes its rows |
+| erased | Not a status: the rows are gone | The erasure worker (withdrawal) or the sweep (expiry, data life) deletes them and records an `ERASED` event with counts and keyed digests only |
 
 ### How lineage lets supersession narrow access
 
@@ -680,30 +688,27 @@ Supersession is restricted to the same Consent Manager: an artefact may only sup
 ```mermaid
 sequenceDiagram
     participant CM as Consent Manager
-    participant API as Ingestion API
+    participant API as Ingestion API, adce_ingest
     participant V as signing.verify
     participant PG as PostgreSQL
-    participant Job as lifecycle job as adce_lifecycle
-    CM->>API: POST signed CONSENT_WITHDRAWAL (M2/M4, not built)
-    API->>V: verify steps 1 to 8b (built, library)
+    participant W as erasure worker, adce_lifecycle
+    CM->>API: POST signed CONSENT_WITHDRAWAL
+    API->>V: verify steps 1 to 8b
     V-->>API: verified, issuer matches the target artefact (step 7)
-    API->>PG: one transaction, status WITHDRAWN, WITHDRAWN event, erasure task (M4, not built)
-    Note over PG: Today this step is a direct UPDATE as owner or superuser
-    PG-->>API: commit
-    Note over PG: Exclusion is immediate from here (built). The next statement evaluates condition 2 and sees WITHDRAWN.
-    Job->>PG: DELETE governed rows of the lineage (job is M4, not built)
-    Note over Job,PG: The erasable policy admits only rows no purpose can read (built, tested by attack D9)
-    Job->>PG: ERASED event, handle pseudonymised, minimal processing record (M4, not built)
+    API->>PG: one transaction: status WITHDRAWN, WITHDRAWN event, erasure task
+    PG-->>API: commit; excludedAt read just before it
+    API-->>CM: 202 with excludedAt and the erasure task
+    Note over PG: Exclusion from here. The next statement evaluates condition 2 and sees WITHDRAWN.
+    W->>PG: claim the task, DELETE the lineage's governed rows, children first
+    Note over W,PG: The erasable policy admits only rows no purpose can read (attack D9)
+    W->>PG: ERASED event with keyed digests, handle pseudonymised, task DONE
 ```
 
-What exists today:
+Built since 2026-11-21: every step above. The erasure worker deletes children before parents and keeps a parent whose children it may not delete (an unclosed foreign-key graph), recording what it kept. The handle becomes `erased:` followed by a keyed digest; the key (the pepper) comes from the environment and is never stored in the database.
 
-- **Exclusion on the next statement.** No cache sits in the decision path, and nothing needs invalidating (ARCHITECTURE section 4).
-- **The deletion policy.** Test D9 shows that `adce_lifecycle` deleting an `ACTIVE` lineage affects zero rows, and deleting a withdrawn lineage removes every row.
+**What "erased" means, measured.** Erased means no transaction starting after the deletion can see the rows. An older open transaction still can: a REPEATABLE READ transaction whose snapshot predates the withdrawal keeps reading the rows until it ends, even after the deletion has committed. The preliminary benchmark saw this in all 39 warm runs, and the demo's withdrawal panel shows it live (DECISIONS.md G2-11, amended; attack D2). Dead tuples are not vacuumed by the erasure role, deliberately: VACUUM needs ownership or the MAINTAIN privilege, which the role is kept without, so that time (L3b) is not measured.
 
-What does not exist: the withdrawal endpoint, the erasure queue being written, the job, the audit events, and the pseudonymisation of the principal's handle that decision D5 specifies.
-
-There is one caveat on "immediate". A transaction under `REPEATABLE READ` whose snapshot was taken before the withdrawal committed keeps seeing the artefact as `ACTIVE`, for as long as it stays open ([section 16](#16-limitations)).
+First measurements (`docs/evidence/2026-11-21_s4/`, preliminary: one client, idle load, 39 warm runs, medians with min and max): withdrawal commit to the first new query returning zero rows, median 0.0051 s (min 0.0013, max 0.0082); withdrawal commit to the rows deleted and committed with the worker started at once, median 0.0297 s (min 0.0264, max 0.0498). In a deployment the worker's polling interval adds to the second figure.
 
 ---
 
@@ -746,7 +751,7 @@ Each step protects the next. Nothing is written anywhere before step 9:
 8. For a superseding artefact, check that the superseded artefact's issuer is this issuer: `CROSS_ISSUER_SUPERSESSION`.
 
    8b. Check every purpose and category is registered: `UNKNOWN_PURPOSE`, `UNKNOWN_CATEGORY`. This comes after the signature, so only an authenticated issuer learns what the organisation registers.
-9. Only now store the evidence and project it. *(M2, not built.)*
+9. Only now store the evidence and project it. *(Built in M2, 2026-11-21.)*
 
 ### The three attacks the design closes
 
@@ -812,7 +817,7 @@ The format **has not frozen yet**. SIGNING.md section 6a says it freezes when th
 - **Chosen.** Delete governed rows, and replace the handle with a peppered HMAC at erasure. The pepper is a secret held outside the database. Literals are stripped from query fingerprints. The evidence is retained, and the retention is stated plainly.
 - **Rejected.** Doing nothing beyond row deletion, and crypto-shredding, which is feature F3 and belongs in v2.
 - **Also fixes.** The M0 literature log and the rule for acting on its findings.
-- **Status.** Planned for milestone M4, not built.
+- **Status.** Built in M4 (2026-11-21): the erasure worker deletes the rows and rewrites the handle with a peppered HMAC; the pepper comes from the environment and is never stored in the database. Amended 2026-11-21 to grant the erasure role exactly `principal_id` and `cm_handle` on `data_principal`. Measured meaning: no transaction starting after the deletion sees the rows; an older open one still can (G2-11).
 
 ### Decision D6: the cache comparison arm
 
@@ -820,7 +825,7 @@ The format **has not frozen yet**. SIGNING.md section 6a says it freezes when th
 - **Chosen.** A standalone trace simulator outside `src/adce/`, with every figure labelled "simulated".
 - **Rejected.** Dropping the arm, and a real cache behind a flag.
 - **Why.** The comparison is worth keeping, and the invariant is worth more.
-- **Status.** Not built.
+- **Status.** Built (S4) as `bench/sim/cache_sim.py`, a worst-case model applied to the read rate E2 measured; its output is labelled SIMULATED. Invariant check 11 enforces that nothing under `src/adce/` imports it.
 
 ### Decision D7: which time function
 
@@ -938,7 +943,7 @@ Each entry gives the attack, the fix and the test that now catches it. The first
 
 ### What the suite contains
 
-`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 2, on 2026-11-20, it printed `473 passed, 1 warning`. After S3, on 2026-11-21, it printed `520 passed, 1 warning` (198 unit, 191 adversarial, 131 integration; `docs/evidence/2026-11-21_phase3/test_summary.txt`). The warning is a deprecation notice from the `httpx`/Starlette test client.
+`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 2, on 2026-11-20, it printed `473 passed, 1 warning`. After S3, on 2026-11-21, it printed `520 passed, 1 warning` (198 unit, 191 adversarial, 131 integration; `docs/evidence/2026-11-21_phase3/test_summary.txt`). After S4, with invariant check 11, it printed `522 passed, 1 warning`. The warning is a deprecation notice from the `httpx`/Starlette test client.
 
 | Suite | Tests passed (2026-11-20) | What it covers |
 |---|---|---|
@@ -985,7 +990,7 @@ These run against the live schema in `tests/adversarial/test_invariants.py`. The
 | 7 | `consent_event` is append-only for every role but the owner. 7b: its owner is `adce_owner`. 7c (2026-11-20): `adce_app` cannot insert into it either | yes |
 | 8 | Every forced-RLS table in `app` has a category | yes, with a test showing it fails |
 | 9, 10 | Constraint sealing (feature F2) | no: feature not built |
-| 11 | Nothing in `src/adce/` imports from `bench/` | no: `bench/` does not exist |
+| 11 | Nothing in `src/adce/` imports from `bench/` | yes (S4), with a test showing it is not vacuous |
 | 12 | `adce_app` cannot update the tags or `collected_at`, or insert `collected_at` | yes |
 | 13 | Runtime roles cannot create functions or temporary objects, and no function sets the purpose | yes, with tests showing it fails |
 
@@ -1042,25 +1047,25 @@ flowchart LR
     classDef done fill:#d4edda,stroke:#2e7d32,color:#1b5e20
     classDef partial fill:#fff3cd,stroke:#b8860b,color:#5d4300
     classDef todo fill:#f8d7da,stroke:#b71c1c,color:#7f0000
-    class M1,G done
-    class M3 partial
-    class M0,M2,M4,M5,M6b,M7,M8 todo
+    class M1,G,M2,M4,M6 done
+    class M3,M5,M7 partial
+    class M0,M6b,M8 todo
 ```
 
-Green is done, amber is partly done, red is not started.
+Green is done, amber is partly done, red is not started. Status as of 2026-11-21.
 
 | Milestone | Status | What exists | What does not |
 |---|---|---|---|
 | M0 literature check | **Not done** | Prior work as summarised in the PRD | The search, the dated log `docs/M0_GAP_LOG.md`, the positioning paragraph |
-| M1 foundation | **Done, except CI** | Docker services, migrations, role split, forced RLS, session helper, deterministic seed, invariant checks | An observed CI run |
-| Decision gate | **Done, except items 7 and 15** | FIXES items 1 to 6 and 13 | Item 7 (audit hash trigger, moved into M2), item 15 (observe CI) |
-| M2 ingestion and evidence | **Not started**, apart from the signing library | Signature verification and its 47 vectors, replay classification (`src/adce/ingest/replay.py`), JSON Schemas | `POST /v1/artefacts`, MongoDB writes, projection, format adapter, compile queue, reconciliation, seed through ingestion (FIXES item 12) |
-| M3 enforcement completion | **Partly done** | Category condition, write policies, lifecycle policies, A4, A5b, group C, B10, checks 2, 8, 12, 13, index-only artefact lookup (decision D7's `EXPLAIN` note) | A5, most of group B, a pool reset hook |
-| M4 lifecycle | **Not started**, apart from the deletion policy | `adce_lifecycle` and its tested policies, `erasure_task` and `processing_log` tables | Withdrawal endpoint, erasure job, expiry sweep, pg_cron jobs, handle pseudonymisation, attacks D1, D2, D5, D6 |
-| M5 audit chain | **Not started** | `consent_event` table and its append-only grants | Hash trigger, verification, head export, group E, archive |
+| M1 foundation | **Done** | Docker services, migrations, role split, forced RLS, session helper, deterministic seed, invariant checks, CI observed green on every merge | |
+| Decision gate | **Done** | FIXES items 1 to 6 and 13; item 7 (audit hash trigger) landed with M2; item 15 (CI observed) | |
+| M2 ingestion and evidence | **Done (Phase 3, 2026-11-21)** | `POST /v1/artefacts`, withdrawal route, raw evidence in MongoDB before projection, projection as `adce_ingest`, reconciliation (`python -m adce.ingest.service reconcile`), seed through ingestion (FIXES item 12), signed format frozen | A format adapter for an official standard, which does not exist yet; a compile queue, which the generic policies make unnecessary |
+| M3 enforcement completion | **Partly done** | Category condition, write policies, lifecycle policies, A4, A5b, group C, B10, checks 2, 8, 11, 12, 13, index-only artefact lookup | A5, most of group B, a pool reset hook |
+| M4 lifecycle | **Done (Phase 3, 2026-11-21)** | Withdrawal in one transaction, Python erasure worker (children first, peppered digests, handle pseudonymised), `consent.lifecycle_sweep()` schedulable on pg_cron as `adce_lifecycle`, attacks D1, D2, D5, D6 | Vacuuming of erased rows by the erasure role, deliberately not granted |
+| M5 audit chain | **Partly done** | Hash trigger from the first event, one-row head, `UNIQUE (prev_hash)`, concurrency tested | Chain verification endpoint and command, head export, group E attacks, archive |
 | M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
 | M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
-| M7 evaluation | **Not started** | Specifications in `docs/EVALUATION.md` and `EVALUATION_V2.md` | `bench/`, every experiment, every measurement |
+| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E5's mutation table | Load levels, withdrawal-rate sweeps, E3 arms 3 and 4 and other data sizes, E1's matrix, E4 |
 | M8 write-up | **Not started** | | |
 
 ### The five v2 features: all design, no code
@@ -1105,44 +1110,21 @@ These are the places, found while writing this document, where a document says s
 
 ---
 
-## 14. The demo branch
+## 14. The demonstration
 
-The branch `demo/presentation` is a presentation layer for a talk on 2026-11-02. It is built over the commit of `main` tagged `demo-2026-11-02` (`ff9e6af`), and **it never merges into `main`**.
+The demonstration lives under `demo/` on `main` since 2026-11-21 (sprint step S5). It began on the branch `demo/presentation` for a talk on 2026-11-02 and was merged as its own commit; the branch keeps its history.
 
-It adds:
+**It changes no source.** Nothing under `demo/` edits `src`, `migrations` or `tests`, and `make demo-catalog` shows `git diff --stat` for those directories live. The system being demonstrated is the code the test suite covers.
 
-- a `demo/` directory: scripts, a local web page, recordings and a run sheet;
-- Makefile targets: `demo`, `demo-record`, `demo-controls`, `demo-catalog`, `demo-psql`, `demo-ui`, `demo-withdraw`, `demo-scenarios`;
-- a copy of this document, identical to the one on `main`.
+What it shows:
 
-**The branch changes no source.** `git diff --stat main -- src migrations tests` prints nothing on the branch, and `make demo-catalog` runs that command live, so anyone watching can check it. The system being demonstrated is therefore exactly the code on `main` that the test suite covers.
+- a nine-step scripted run (`make demo`). **Step 1 runs `docker compose down -v`, which deletes both database volumes**, then rebuilds and reseeds; all data is synthetic, but anything else in those volumes is lost;
+- seven **negative controls** (`make demo-controls`). Since the verifier, the three policy controls are refused at install and never reach the tables; the code controls and the lifecycle control show their tests failing, then everything is restored;
+- a read-only catalog of the live database, a `psql` prompt as `adce_app`, and six scenarios;
+- a local page (`make demo-ui`, http://127.0.0.1:8765) with: the two applications side by side; **a live withdrawal** that leads with the stale-reader finding and shows the old transaction still reading rows after the erasure committed; **signed ingestion** accepted and refused over HTTP; **the verifier** proving the installed policy or a chosen mutation, with its counterexample; **the measured results**, read from the benchmark's `summary.json`; the query bar, attack console and scripted steps;
+- one real HTTP smoke test against the running API container (`make smoke-http`).
 
-Scenario state, such as a supersession or an extra withdrawal, is created by SQL under `demo/` while the demo runs, and cleaned up afterwards. It never touches the seed, the migrations or test fixtures.
-
-```mermaid
-flowchart LR
-    subgraph main
-        A["27ae2e8"] --> B["46eb210"] --> C["ff9e6af<br/>tag demo-2026-11-02"] --> D["this document"]
-    end
-    subgraph demo["demo/presentation, never merged"]
-        E["eac5540 ... d4876e6<br/>demo/ and Makefile only"] --> F["copy of this document"]
-    end
-    C --> E
-    E -. "source diff against main is empty" .-> D
-```
-
-What the demonstration shows:
-
-- a nine-step scripted run, from empty volumes to the full test suite;
-- seven **negative controls**, which deliberately break one protection, show that a named test then fails, and restore it;
-- a read-only catalog of the live database;
-- a `psql` prompt connected as `adce_app`;
-- six scenarios;
-- a local web page that puts the reference scenario's two applications side by side (a loan service and a marketing dashboard), with a query bar that labels each result as described in [section 6](#6-how-enforcement-works).
-
-Every connection the page makes is as `adce_app`, with role, purpose and SQL displayed. The one exception is a single owner-role attack. Withdrawal and reset stay terminal commands.
-
-**How to run it, and everything about it,** is in `demo/README.md` on the `demo/presentation` branch. That README is not on `main`, so check out the branch to read it. It covers prerequisites, a first run, every command, the page, the principals, troubleshooting, and what the demonstration does not show.
+How to run it, and everything about it, is in `demo/README.md`, with the presenter's run sheet in `demo/RUNSHEET.md`.
 
 ---
 
@@ -1165,10 +1147,10 @@ What you should see:
 
 - `make migrate` prints one `applied NNN_...sql` line per migration on an empty database, then an `installed policies on app.<table>` line for each of the four tables and `verified 24 policies FAITHFUL with z3 5.3.3`. If any policy did not prove faithful it would print `install refused:` with the clause and verdict, and leave the policies already in force.
 - `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `23e5968bb2e04e3238f210b78d3bffd1e0a58aec9e399a50338b58f9bbfa1c83`.
-- `make test` ends with `520 passed`.
+- `make test` ends with `522 passed`.
 - `curl localhost:8000/v1/health` returns `"status":"ok"` with `"verifiedPolicies":24,"unverifiedPolicies":0,"failedVerifications":0`.
 
-**Wall-clock durations observed while writing this.** These were taken on 2026-11-01 on one Windows 11 machine with Docker Desktop and all images already built, so they are not clean-clone or cold-cache figures. They are for orientation only, not performance measurements; the project's rule is that measurements come from `make bench`, which does not exist yet.
+**Wall-clock durations observed while writing this.** These were taken on 2026-11-01 on one Windows 11 machine with Docker Desktop and all images already built, so they are not clean-clone or cold-cache figures. They are for orientation only, not performance measurements; the project's rule is that measurements come from `make bench`.
 
 | Command | Time |
 |---|---|
@@ -1185,7 +1167,9 @@ A first `make up` on a new machine also builds two images, which was not timed h
 - **The PostgreSQL bootstrap runs only on an empty data volume.** It creates `adce_owner`, installs pg_cron and pgcrypto, and revokes `set_config`. After changing it, or after pulling a commit that changed it, run `make reset` (which deletes both volumes; all data is synthetic), then `make up`, `make migrate` and `make seed`. Migrations 010 and 011 refuse to run on a stale volume, with messages that say exactly this.
 - **`make keys` refuses to overwrite existing keys.** Without keys, `make seed` stops and points at `make keys`.
 - **A checkout from commits `d414ec9` to `afb2bf7`** that ran `make migrate` will see `applied migration 007_lineage_key.sql has been edited`. Run `make reset` (decision D8).
-- **`make bench` and `make verify` do not work.** They call modules that do not exist.
+- **`make bench` reloads the seed when it finishes**, because the harness ingests and erases its own lineages. It stops if free disk falls under 10 GB.
+- **`make worker` without a task filter erases the seed's withdrawn fixtures.** That is what it is for; run `make seed` afterwards to get them back.
+- **`make demo` step 1 deletes the database volumes** (see [section 14](#14-the-demonstration)). `make demo-ui` and `python -u demo/demo.py --from 2` do not.
 
 ---
 
@@ -1195,11 +1179,11 @@ These are the limits of the system as built. A few are of the design itself.
 
 **1. A superuser bypasses everything.** PostgreSQL superusers ignore row-level security, forced or not (attack C2, `test_c2_superuser_is_not_filtered_documented_limitation`). ADCE is a control against application error and ordinary access, not against a compromised administrator. The design keeps every ADCE role a non-superuser, and the table owner is filtered (attack C1), but the bootstrap `postgres` role exists and is unfiltered.
 
-**2. Backups, replicas and the write-ahead log are not erased.** The design deletes governed rows. Deleted rows remain in the write-ahead log, in any base backup and on any replica. PRD section 7 puts erasure from backups out of scope and says so. Feature F3 (crypto-shredding) is the designed answer, and it is not built. Today erasure itself is not built either.
+**2. Backups, replicas and the write-ahead log are not erased.** The design deletes governed rows. Deleted rows remain in the write-ahead log, in any base backup and on any replica. PRD section 7 puts erasure from backups out of scope and says so. Feature F3 (crypto-shredding) is the designed answer, and it is not built. Erasure of the live rows is built (the erasure worker and the sweep).
 
 **3. Snapshot staleness under `REPEATABLE READ` is unbounded.** A transaction whose snapshot was taken before a withdrawal committed keeps seeing the artefact as `ACTIVE`, and keeps reading the rows, for as long as it stays open. The policy's own lookup of `consent_artefact` is served from that same old snapshot, so it cannot notice. The choice of `clock_timestamp()` (decision D7) does not help, because this is MVCC visibility, not clock choice.
 
-Under `READ COMMITTED`, each statement takes a fresh snapshot and sees the withdrawal. This behaviour is documented in DECISIONS D7 and TESTING attack D2, but **not measured**: there is no attack-D2 test, and the latency experiments (E2, E2b) do not exist. Feature F1 is the designed bound, and it is not built.
+Under `READ COMMITTED`, each statement takes a fresh snapshot and sees the withdrawal. Both are now tested (attack D2) and measured in the preliminary benchmark: a REPEATABLE READ transaction opened before the withdrawal kept reading the rows for its whole 2-second hold in 39 of 39 warm runs, and kept reading them after the erasure had deleted and committed them. So **erased means no transaction starting after the deletion can see the rows; an older open transaction still can** (DECISIONS.md G2-11, amended). ADCE cannot shorten that window; a deployment bounds it by limiting transaction length. Feature F1 is the designed bound, and it is not built.
 
 **4. Granularity is the table, not the column.** Each governed table has one data category (decision D2). An artefact covering some but not all attributes of a category, for example a phone number but not a name, is approximated by the whole table. Per-column categories were considered and named as the natural extension. They would need column privileges alongside RLS, and a proof covering both.
 
@@ -1232,9 +1216,9 @@ A related edge case: a role may preset a purpose for its own future sessions wit
 
 **10. Consent metadata is not governed.** The consent tables have no RLS, and `adce_app` can read all of them, including every principal's handle.
 
-**11. The audit log is not tamper-evident yet.** There is no hash trigger, so the owner and the lifecycle role, which may insert events, could insert rows with arbitrary hash values. `adce_app` can no longer insert at all (migration 021). When built, a hash chain detects edits but cannot detect truncation of its tail. That is why the design exports the head hash for external anchoring.
+**11. The audit log is chained but nothing verifies it yet.** A trigger computes every event's hash from the previous one, overriding any hash an inserter supplies, and `UNIQUE (prev_hash)` refuses a fork. The verification endpoint and command (M5) are not built, so tampering would be detectable by recomputation but nothing recomputes. A hash chain also cannot detect truncation of its tail, which is why the design exports the head hash for external anchoring (not built).
 
-**12. Seeded data bypasses ingestion.** Artefacts in the seeded database have no signed evidence in MongoDB and no verified signature.
+**12. Read overhead grows with the rows a query reads.** The policy is checked once per row read, and each check is an index lookup of the row's lineage in the consent tables. In the preliminary benchmark (`docs/evidence/2026-11-21_s4/`, N = 50 per cell, one client, idle load), a one-row lookup cost 1.00x the unenforced query, one account's transactions 1.69x, a three-table join 4.22x, and an aggregate over all 9,443 transactions **13.70x**, with 9,443 consent lookups. Arm 3 (no supporting indexes) and larger data sizes are not measured.
 
 **13. Policy installation is not an online operation.** It takes `ACCESS EXCLUSIVE` locks on every governed table. It is meant for deployment time only.
 
@@ -1242,13 +1226,17 @@ A related edge case: a role may preset a purpose for its own future sessions wit
 
 **15. Timestamps must be second-precision.** The reference format requires it, and a Consent Manager's milliseconds cannot be normalised after signing. An official format would need its own adapter with its own canonicalisation.
 
-**16. Scale and setting.** Everything runs on a single node with synthetic data at a modest scale. The API has no authentication. Authenticity comes from document signatures, not the transport.
+**16. Scale and setting.** Everything runs on a single node with synthetic data at a modest scale. The API has no authentication. Authenticity comes from document signatures, not the transport. Every measurement so far is preliminary: one machine, one client, idle load.
+
+**17. Dead tuples are not vacuumed by the erasure role, deliberately.** VACUUM needs ownership or the MAINTAIN privilege; the erasure role is kept without either, so that it cannot alter or maintain the governed tables. Erased rows therefore remain as dead tuples until autovacuum or an owner's VACUUM removes them, and VACUUM cannot remove tuples an older open snapshot can still see. That time (L3b) is not measured.
+
+**18. The cache comparison is simulated.** EVALUATION.md's comparison with a caching enforcement approach is a model applied to the measured read rate, not a measured system, and is labelled SIMULATED wherever it appears (decision D6).
 
 ---
 
 ## 17. Glossary
 
-The first eleven entries are reused from the guide written for the demo branch (`demo/README.md` there), adapted where this document's terms are more exact. The remainder are added for this document.
+The first eleven entries are reused from the demonstration guide (`demo/README.md`), adapted where this document's terms are more exact. The remainder are added for this document.
 
 | Term | Meaning |
 |---|---|
@@ -1277,7 +1265,7 @@ The first eleven entries are reused from the guide written for the demo branch (
 | **Read predicate, create predicate, erasable** | `authorises_read` is conditions 1 to 6. `authorises_create` adds condition 7, for inserts only. `erasable` means no purpose can read the row, used by the lifecycle role |
 | **Supersede** | Replace an artefact with a newer one in the same lineage, narrowing or widening what it covers |
 | **Withdrawal** | The principal revoking an artefact. It sets status `WITHDRAWN` and makes the lineage's rows erasable |
-| **Erasure** | Physical deletion of governed rows. Not a status flag (CLAUDE.md invariant 8). Not built |
+| **Erasure** | Physical deletion of governed rows. Not a status flag (CLAUDE.md invariant 8). Built: the erasure worker and the sweep |
 | **MVCC, snapshot** | Multi-version concurrency control: each transaction reads from a snapshot of committed data. Under `REPEATABLE READ` the snapshot is fixed at the first statement |
 | **JCS** | RFC 8785, the JSON Canonicalization Scheme: one byte encoding per JSON document |
 | **Signing input** | `"adce-v1:" + docType + ":" + JCS(document without signature)`, the bytes the signature covers |

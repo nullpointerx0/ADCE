@@ -12,7 +12,7 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 
 ## Repository layout
 
-What exists today. Later phases add `audit/` and `bench/`, and update this list when they do.
+What exists today. A later phase adds `audit/`, and updates this list when it does.
 
 ```
 adce/
@@ -33,6 +33,8 @@ adce/
     integration/
     vectors/             RFC 8785 vectors and the committed signing vectors
   seed/                  README; keys/ is generated locally by make keys and never committed
+  bench/                 E2 and E3 harness (make bench), sim/cache_sim.py (SIMULATED); results/ is git-ignored
+  demo/                  demonstration scripts, live panels and the local page; never edits src, migrations or tests
 ```
 
 ## Invariants that must never be broken
@@ -74,7 +76,7 @@ make sweep       run the expiry and data-life sweep once; make sweep-schedule pu
 make verify      prove the installed policies, run the mutation tests, write docs/evidence/
 ```
 
-`make bench` is declared in the Makefile but does not work yet: `bench.run` is not built. `make verify` does not yet check the audit chain, which arrives with M5.
+`make bench` writes `bench/results/<timestamp>/` and reloads the seed when it finishes; results quoted in documents are copied to `docs/evidence/`. `make verify` does not yet check the audit chain, which arrives with M5. Demonstration: `make demo-ui`, `make smoke-http` (needs the API container current); `make demo` step 1 deletes the database volumes.
 
 ## What not to do
 

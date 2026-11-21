@@ -6,13 +6,20 @@ A DBMS Experiential Learning project. Consent to process personal data is enforc
 
 ## What this repository is right now
 
-Built and tested on `main`: Docker services, 21 forward-only migrations, the role split, forced row-level security on the four governed tables with 24 policies rendered from one definition (`src/adce/compiler/semantics.py`) and installed by `src/adce/compiler/install.py`, the purpose-scoped session helper, signature verification per `docs/SIGNING.md` with 47 committed test vectors, the deterministic seed generator, and the adversarial and invariant test suites.
+Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` section 13 has the milestone detail.
 
-Built in Phase 2 (2026-11-20): the faithfulness verifier (M6). `make migrate` reads every policy back from `pg_policy`, proves it against the specification with Z3, and installs nothing that does not prove FAITHFUL; 18 implemented mutations of the policies and artefacts are all detected (`make verify`).
+| Item | Status |
+|---|---|
+| Forced RLS on four governed tables, 24 policies rendered from one definition (`src/adce/compiler/semantics.py`) | **Built** |
+| Faithfulness verifier (M6): every installed policy proved against the specification with Z3 before commit; 18 of 18 implemented mutations detected (`make verify`) | **Built** (Phase 2) |
+| Signed ingestion over HTTP, raw evidence in MongoDB, projection as `adce_ingest`, seed through ingestion; signed format frozen (M2) | **Built** (Phase 3) |
+| Withdrawal, erasure worker (peppered, children first), expiry and data-life sweep on pg_cron (M4) | **Built** (Phase 3) |
+| Audit hash chain from the first event (M5) | **Half built**: written by a trigger; nothing verifies it yet |
+| Benchmark harness: E2 withdrawal path, E3 read overhead (M7) | **Built, preliminary results** (S4): one machine, one client, idle load |
+| Demonstration with live verifier, ingestion and withdrawal panels; one real HTTP smoke test | **Built** (S5): `make demo-ui`, `make smoke-http` |
+| Chain verification and group E attacks (M5); load levels and remaining experiments (M7); the five v2 features | **Not started** |
 
-Built in Phase 3 (2026-11-21): signed ingestion over HTTP with the raw documents kept in MongoDB (M2), the seed going through that ingestion (FIXES item 12), withdrawal, the erasure worker and the expiry and data-life sweep (M4), and the audit hash chain from the first event. The signed format froze on 2026-11-21.
-
-Designed and not built yet: audit chain verification and the group E attacks (M5), the measurement harness (M7) and the five v2 features. `docs/OVERVIEW.md` is the single reference, and its section 13 says exactly what is built.
+First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup.
 
 ## Read in this order
 
@@ -46,6 +53,7 @@ make up
 make migrate
 make seed
 make test
+make demo-ui      # the demonstration page, http://127.0.0.1:8765
 ```
 
 The PostgreSQL bootstrap (role `adce_owner`, `pg_cron`, `pgcrypto`) runs only on an empty data volume. After changing it, run `make reset` before `make up`.
@@ -65,18 +73,29 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 | `postgres` | yes | container bootstrap, the seed loader, and the superuser cases in the adversarial suite |
 | `adce_owner` | no | owns the schemas and runs migrations; bound by forced RLS like any other role |
 | `adce_app` | no | the only role applications connect as; owns nothing |
-| `adce_lifecycle` | no | erases governed rows no purpose can read, and runs the pg_cron lifecycle jobs (M4); can read only the key, `lineage_id` and `collected_at` of a governed row, only the consent state its predicate needs, and nothing about principals; owns nothing |
+| `adce_lifecycle` | no | erases governed rows no purpose can read, and runs the sweep on pg_cron (M4); can read only the key, `lineage_id` and `collected_at` of a governed row, only the consent state its predicate needs, and of principals only `principal_id` and `cm_handle`, to pseudonymise the handle; cannot run VACUUM, deliberately; owns nothing |
+| `adce_ingest` | no | ingestion: reads the signing registry, inserts principals, artefacts and audit events, updates only artefact status; no access to schema `app` |
 
 `adce_owner` is deliberately not the image's `POSTGRES_USER`, because that role is a superuser and superusers bypass row-level security even when it is forced.
 
-`make migrate` sets the passwords of `adce_app` and `adce_lifecycle` from `APP_PASSWORD` and `LIFECYCLE_PASSWORD` (see `.env.example`).
+`make migrate` sets the passwords of `adce_app`, `adce_lifecycle` and `adce_ingest` from `APP_PASSWORD`, `LIFECYCLE_PASSWORD` and `INGEST_PASSWORD` (see `.env.example`). The erasure worker reads its pepper from `ERASURE_PEPPER`; it is never stored in the database.
 
 **`set_config` is revoked from runtime roles.** The bootstrap revokes EXECUTE on `pg_catalog.set_config` from PUBLIC and grants it to `adce_owner` only, so a purpose can change only between statements (TESTING.md A5b). A data volume created before that makes migration 011 stop with `set_config is executable by a runtime role`; run `make reset`. Applications declare purposes with `SET LOCAL app.purpose = '<CODE>'`, which `adce.db.session` does for you.
 
 **pg_cron requirement.** The lifecycle jobs (M4) run under pg_cron as `adce_lifecycle`, which needs `USAGE` on schema `cron`. That schema belongs to the bootstrap superuser, so the bootstrap grants it to `adce_owner` `WITH GRANT OPTION` and migration 010 passes it on. A data volume created before that bootstrap change makes migration 010 stop with `adce_owner cannot grant USAGE on schema cron`; run `make reset`, then `make up`, `make migrate` and `make seed`.
 
+## Limitations
+
+The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what the results mean:
+
+- A superuser bypasses row-level security; the application never connects as one.
+- A transaction opened before a withdrawal keeps seeing the rows until it ends, even after erasure.
+- Aggregates over a whole governed table cost 13.70x the unenforced query in the preliminary run; a one-row lookup costs 1.00x. The cause: every row read pays one consent lookup.
+- The erasure role does not vacuum dead tuples, deliberately, and that time is not measured. Backups, replicas and the write-ahead log are not erased.
+- Every measurement is preliminary: one machine, one client, idle load, one data size. The cache comparison is simulated.
+
 ## The claim this project makes
 
-Prior work enforces consent inside databases and measures what it costs to read data through such checks. ADCE adds two things: policies generated from signed artefacts with machine-checked faithfulness, and measurement of the withdrawal path, meaning how long from a withdrawal arriving to queries no longer returning the data and to physical erasure.
+Prior work enforces consent inside databases and measures what it costs to read data through such checks. ADCE adds two things: policies generated from signed artefacts with machine-checked faithfulness (built), and measurement of the withdrawal path, meaning how long from a withdrawal arriving to queries no longer returning the data and to physical erasure (measured in a preliminary run, without load).
 
 See `docs/PRD.md` section 2 for the prior work this builds on. Do not claim novelty beyond what is stated there.
