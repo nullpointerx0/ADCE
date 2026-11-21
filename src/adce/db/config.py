@@ -1,6 +1,6 @@
 """Connection settings, read from the environment with local Docker defaults.
 
-Seven PostgreSQL identities exist and are kept apart deliberately:
+Eight PostgreSQL identities exist and are kept apart deliberately:
 
 - app: ``adce_app``, the only role applications use. Owns nothing.
 - lifecycle: ``adce_lifecycle``, erases rows no purpose can read. Owns nothing.
@@ -9,6 +9,7 @@ Seven PostgreSQL identities exist and are kept apart deliberately:
 - fence: ``adce_fence``, signals ``adce_app`` sessions whose snapshot predates a
   withdrawal (F1). Reads no governed or consent table; holds pg_signal_backend.
 - auditor: ``adce_auditor``, SELECT only; evaluates the read predicate as of an instant it declares (F5).
+- demo: ``adce_demo``, a member of ``adce_app`` that cannot SET ROLE to it: runs the demo page's "Ask it yourself" box.
 - owner: ``adce_owner``, owns the schema and runs migrations.
 - superuser: the bootstrap ``postgres`` role. Used by the seed loader and by
   the adversarial cases that document the superuser bypass (TESTING.md C2).
@@ -48,6 +49,11 @@ def fence_dsn() -> str:
 def auditor_dsn() -> str:
     """``adce_auditor``: reads the past (F5). SELECT only; its policy evaluates the predicate at app.as_of."""
     return os.environ.get("PG_AUDITOR_DSN") or _dsn("adce_auditor", "AUDITOR_PASSWORD", "devauditor")
+
+
+def demo_dsn() -> str:
+    """``adce_demo``: adce_app's grants and policies for statements a visitor typed (migration 033)."""
+    return os.environ.get("PG_DEMO_DSN") or _dsn("adce_demo", "DEMO_PASSWORD", "devdemo")
 
 
 def owner_dsn() -> str:

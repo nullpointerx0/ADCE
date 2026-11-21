@@ -101,6 +101,22 @@ def seeded() -> dict[str, dict]:
 ANCHOR_TEST_DB = "adce_anchor_test"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _tests_never_write_the_real_anchor_store():
+    """Point the default anchor database at the test one for the whole run.
+
+    The signed anchors of the real store are evidence of the real log. Several tests (ingestion, erasure,
+    the audit demonstration) add log entries and rewind the log afterwards; an anchor taken while those
+    entries exist, in the real store, would outlive the rewind and the live chain would then verify BROKEN
+    (CHAIN_SHORTER_THAN_ANCHOR) on a database nobody tampered with. Found 2026-11-21 by a test of the demo
+    page's audit panel. This sets only an environment variable; it opens no connection.
+    """
+    mp = pytest.MonkeyPatch()
+    mp.setenv("ANCHOR_DATABASE", ANCHOR_TEST_DB)
+    yield
+    mp.undo()
+
+
 @pytest.fixture(scope="session")
 def anchor_store() -> dict:
     """The anchor store (a second, authenticated MongoDB), test database, roles provisioned.

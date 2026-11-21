@@ -140,6 +140,8 @@ PostgreSQL roles that exist (checked against `pg_roles` on 2026-11-20):
 
 Roles built with the v2 features (2026-11-21): `adce_fence` (F1), `adce_auditor` (F5). `adce_constraint` (F2) was not needed: the schema has no global unique constraint for the class 3 trigger it was designed for (DECISIONS D10). F3 uses a service user of the key store, not a PostgreSQL role (D12).
 
+Role added for the demonstration page (migration 033, 2026-11-21): `adce_demo`, a member of `adce_app` with INHERIT and without SET, so it has `adce_app`'s privileges and falls under the same policies, cannot switch role, and owns nothing. It runs the page's "Ask it yourself" SQL box, one statement at a time, rolled back unless applied. Nothing the application does uses it. It can still call functions PUBLIC may call (for example `pg_terminate_backend` on `adce_app` sessions, as `adce_app` itself can); narrowing that is Part B's work, before any public exposure.
+
 ## 7. What is deliberately not in the architecture
 
 - No middleware proxy between applications and the database. A proxy can be bypassed by connecting directly, which is the weakness this design exists to avoid.

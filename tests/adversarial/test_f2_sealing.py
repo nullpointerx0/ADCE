@@ -303,7 +303,10 @@ def test_f2_the_analyser_classifies_each_constraint_of_the_governed_tables(app_c
 def test_f2_7_a_unique_constraint_that_is_not_lineage_prefixed_or_registered_fails_the_build(super_conn):
     with super_conn.transaction(force_rollback=True):
         assert analyser.check9(super_conn) == []
-        super_conn.execute("ALTER TABLE app.customer ADD CONSTRAINT f2_probe_unique UNIQUE (phone)")
+        # (phone, customer_id), not (phone): a unique index on phone alone cannot be built while two customers share
+        # a phone, and the demo scripts and several tests insert customers with one fixed phone. The analyser
+        # classifies by the constraint's columns, so this probe is the same class and cannot fail on data.
+        super_conn.execute("ALTER TABLE app.customer ADD CONSTRAINT f2_probe_unique UNIQUE (phone, customer_id)")
         problems = analyser.check9(super_conn)
         assert any("f2_probe_unique" in p for p in problems), problems
         assert analyser.main_exit_code(super_conn) == 1

@@ -10,7 +10,11 @@ SQL and a different declared purpose. The one exception is the attack button
 that shows the table owner is filtered too, which connects as adce_owner and
 only reads. The scenario buttons run the command-line scripts in a separate
 process, exactly as on the command line, including the superuser setup some
-of those scripts do; the page itself holds no such connection. The live
+of those scripts do. The page server itself holds two kinds of connection beyond adce_app, both
+from fixed code in dbtools.py: a read-only superuser connection for the live state strip and the
+data browser (fixed queries over an allowlist, nothing typed by the browser), and adce_demo for the
+"Ask it yourself" box (one statement, rolled back unless applied). The routes refuse a Host or
+Origin that is not this server's own address. The live
 panels (verifier, signed ingestion, withdrawal) also run in separate
 processes: demo/live_*.py. Ingestion and withdrawal go to the running API
 over HTTP, signed by this clone's test Consent Manager key, so consent state
@@ -21,6 +25,7 @@ All data is synthetic.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,9 +42,12 @@ from adce.db.session import purpose_session
 from adce.seed.generate import FIXTURE_ACTIVE
 
 PORT = 8765
+HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+MAX_BODY = 20000
 PAGE = Path(__file__).with_name("index.html")
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
+import dbtools
 import query
 
 # The buttons run the command-line scripts, unchanged, in a separate process:
@@ -54,6 +62,21 @@ def run_script(name):
                           capture_output=True, text=True, timeout=120)
     return {"command": "python -u " + " ".join(SCRIPTS[name]),
             "exit": proc.returncode, "output": proc.stdout + proc.stderr}
+
+
+RESET = [[sys.executable, "-u", "-m", "adce.seed.generate", "--seed", os.environ.get("SEED", "20261005")]]
+
+
+def reset_demo_data():
+    """The same command as make seed: the default seed, replacing what the page changed."""
+    outputs = []
+    for command in RESET:
+        proc = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True, timeout=900)
+        outputs.append({"command": " ".join(command[1:]), "exit": proc.returncode,
+                        "output": (proc.stdout + proc.stderr)[-2000:]})
+        if proc.returncode:
+            break
+    return {"exit": outputs[-1]["exit"], "steps": outputs}
 
 
 # Live panels (S5): each runs a demo/live_*.py script in a separate process and
@@ -114,7 +137,8 @@ def options():
     return {"purposes": query.PURPOSES,
             "principals": {k: f"{h} ({d})" for k, (h, d) in query.principals().items()},
             "queries": {k: v[0] for k, v in query.QUERIES.items()},
-            "scripts": list(SCRIPTS), "mutations": MUTATIONS, "ingest": INGEST_CASES}
+            "scripts": list(SCRIPTS), "mutations": MUTATIONS, "ingest": INGEST_CASES,
+            "tables": list(dbtools.TABLES), "examples": dbtools.examples()}
 
 PANEL_SQL = """SELECT txn_id, txn_time::date AS day, amount, merchant_category
 FROM app.txn
@@ -239,7 +263,55 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def local_only(self):
+        """Refuse a request whose Host is not this server's own address (DNS rebinding) or whose Origin is
+        another site, so a page open in the same browser cannot drive the page server."""
+        if self.headers.get("Host") not in HOSTS:
+            self.send(403, json.dumps({"error": "this server answers only on 127.0.0.1"}), "application/json")
+            return False
+        origin = self.headers.get("Origin")
+        if origin is not None and urlsplit(origin).netloc not in HOSTS:
+            self.send(403, json.dumps({"error": "cross-site request refused"}), "application/json")
+            return False
+        return True
+
+    def do_POST(self):
+        """Statements that change data go by POST with a JSON body, never by a link."""
+        if not self.local_only():
+            return
+        url = urlsplit(self.path)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY:
+                # Read (and drop) a bounded amount first: answering and closing while the client is still
+                # sending makes some clients see a connection reset instead of the 413.
+                self.rfile.read(min(length, 1_000_000))
+                self.send(413, json.dumps({"error": "request body too large"}), "application/json")
+                return
+            if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                self.send(415, json.dumps({"error": "send application/json"}), "application/json")
+                return
+            body = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("the body is not a JSON object")
+            if url.path == "/api/sql":
+                self.send(200, json.dumps(dbtools.run_sql(body.get("sql", ""), body.get("purpose", ""),
+                                                          body.get("apply") is True)), "application/json")
+            elif url.path == "/api/reset":
+                if body.get("confirm") is not True:
+                    self.send(400, json.dumps({"error": "confirmation missing"}), "application/json")
+                    return
+                self.send(200, json.dumps(reset_demo_data()), "application/json")
+            else:
+                self.send(404, json.dumps({"error": "not found"}), "application/json")
+        except (ValueError, TypeError) as exc:
+            self.send(400, json.dumps({"error": str(exc)}), "application/json")
+        except (psycopg.Error, OSError, subprocess.TimeoutExpired) as exc:
+            self.send(500, json.dumps({"error": f"{type(exc).__name__}: {exc}"}), "application/json")
+
     def do_GET(self):
+        if not self.local_only():
+            return
         url = urlsplit(self.path)
         args = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
         try:
@@ -278,6 +350,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, json.dumps(live("live_stale.py")), "application/json")
             elif url.path == "/api/live/audit":
                 self.send(200, json.dumps(live("live_audit.py")), "application/json")
+            elif url.path == "/api/state":
+                self.send(200, json.dumps(dbtools.live_state()), "application/json")
+            elif url.path == "/api/browse":
+                page = args.get("page", "0")
+                if not page.isdigit() or len(page) > 6:
+                    self.send(400, json.dumps({"error": "page is not a number"}), "application/json")
+                    return
+                self.send(200, json.dumps(dbtools.browse(args.get("table", ""), args.get("purpose", ""), int(page))),
+                          "application/json")
             elif url.path == "/api/e1":
                 self.send(200, json.dumps(e1()), "application/json")
             elif url.path == "/api/live/scale":

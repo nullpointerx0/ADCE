@@ -81,7 +81,7 @@ def _ensure_ledger(conn: psycopg.Connection) -> None:
 def migrate(
     dsn: str, directory: Path, app_password: str | None, lifecycle_password: str | None = None,
     ingest_password: str | None = None, fence_password: str | None = None,
-    auditor_password: str | None = None,
+    auditor_password: str | None = None, demo_password: str | None = None,
 ) -> list[str]:
     migrations = discover(directory)
     applied_now = []
@@ -101,7 +101,7 @@ def migrate(
 
         for role, password in (("adce_app", app_password), ("adce_lifecycle", lifecycle_password),
                                ("adce_ingest", ingest_password), ("adce_fence", fence_password),
-                               ("adce_auditor", auditor_password)):
+                               ("adce_auditor", auditor_password), ("adce_demo", demo_password)):
             exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
             if password and exists:
                 # ALTER ROLE takes no bind parameters, so the literal is quoted client side.
@@ -128,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             os.environ.get("INGEST_PASSWORD", "devingest"),
             os.environ.get("FENCE_PASSWORD", "devfence"),
             os.environ.get("AUDITOR_PASSWORD", "devauditor"),
+            os.environ.get("DEMO_PASSWORD", "devdemo"),
         )
     except MigrationError as exc:
         print(f"migration refused: {exc}", file=sys.stderr)

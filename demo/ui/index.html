@@ -174,6 +174,40 @@
   ul.limits li { margin: 0 0 8px; }
   .warn { background: var(--refused-bg); color: var(--refused); padding: 8px 12px; border-radius: 6px; font-weight: 600; }
 
+  /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in docs/evidence). */
+  .src { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
+         border: 1px solid var(--rule); background: var(--surface); color: var(--muted); white-space: nowrap; }
+  .src.live { border-color: var(--action); color: var(--action-dark); }
+
+  /* The live state strip. */
+  .strip { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; margin: 0 0 22px; }
+  .strip-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
+  .strip-head h2 { font-size: 18px; margin: 0; }
+  .strip-head button { margin-left: auto; }
+  .strip dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 22px; margin: 0; }
+  .strip dt { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .strip dd { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .strip dd .num { font-weight: 800; }
+
+  /* Controls that change data other people share carry this mark; public mode hides them with one rule. */
+  .mutates::after { content: "changes data"; margin-left: 8px; font-size: 11.5px; font-weight: 700; padding: 0 6px;
+                    border: 1px solid currentColor; border-radius: 8px; vertical-align: 1px; }
+
+  /* Ask it yourself: the SQL box. */
+  .sqlbox textarea { width: 100%; min-height: 110px; font: 15px/1.45 var(--mono); padding: 10px 12px; border: 1px solid var(--rule);
+                     border-radius: 6px; background: var(--surface); color: var(--ink); resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { font-size: 14px; padding: 4px 10px; }
+  fieldset.mode { border: 0; margin: 0; padding: 0; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  fieldset.mode legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0; margin-bottom: 4px; }
+  .rowcap { font-size: 14px; color: var(--muted); }
+
+  /* The data browser. */
+  .browser-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .browser-pair h4 { margin: 0 0 4px; font-size: 16px; }
+  .browser-pair .scroll { max-height: 420px; overflow: auto; }
+  .browser-pair td, .browser-pair th { font-size: 13.5px; white-space: nowrap; }
+
   /* Narrow screens: a compact icon-first bar that scrolls sideways inside itself. */
   @media (max-width: 900px) {
     :root { --bar: 58px; }
@@ -191,13 +225,13 @@
     main { padding: 20px 16px 60px; }
     h1 { font-size: 31px; }
     section.panel { padding: 16px 14px 14px; }
-    .result.apps, .pair { grid-template-columns: minmax(0, 1fr); }
+    .result.apps, .pair, .browser-pair { grid-template-columns: minmax(0, 1fr); }
     .legend { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol><symbol id="i-apps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol><symbol id="i-withdraw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol><symbol id="i-ingest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 16c1.5-2.5 2.5-2.5 3 0s1.5 2.5 3 0"/></symbol><symbol id="i-verifier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-ask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol><symbol id="i-attacks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.4"/></symbol><symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3" height="8"/><rect x="10.5" y="6" width="3" height="14"/><rect x="16" y="9" width="3" height="11"/></symbol><symbol id="i-audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="7" height="6" rx="1.5"/><rect x="14.5" y="9" width="7" height="6" rx="1.5"/><path d="M9.5 12h5"/></symbol><symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/></symbol><symbol id="i-reference" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.5M4.5 12h.5M4.5 18h.5"/></symbol><symbol id="i-status" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></symbol><symbol id="i-try" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5l10 6.5-10 6.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></symbol><symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4 10-10"/></symbol><symbol id="i-refused" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7L7 17"/></symbol><symbol id="i-zero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/></symbol><symbol id="i-stale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.3"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol><symbol id="i-apps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol><symbol id="i-withdraw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol><symbol id="i-ingest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 16c1.5-2.5 2.5-2.5 3 0s1.5 2.5 3 0"/></symbol><symbol id="i-verifier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-ask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol><symbol id="i-attacks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 16.8v.4"/></symbol><symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3" height="8"/><rect x="10.5" y="6" width="3" height="14"/><rect x="16" y="9" width="3" height="11"/></symbol><symbol id="i-audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="7" height="6" rx="1.5"/><rect x="14.5" y="9" width="7" height="6" rx="1.5"/><path d="M9.5 12h5"/></symbol><symbol id="i-browse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol><symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/></symbol><symbol id="i-reference" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.5M4.5 12h.5M4.5 18h.5"/></symbol><symbol id="i-status" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></symbol><symbol id="i-try" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5l10 6.5-10 6.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-evidence" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></symbol><symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4 10-10"/></symbol><symbol id="i-refused" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7L7 17"/></symbol><symbol id="i-zero" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/></symbol><symbol id="i-stale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.3"/></symbol></svg>
 <a class="skip" href="#top">Skip to the demonstration</a>
 <div class="synthetic"><strong>All data on this page is synthetic.</strong> Generated by the seed and by the
   live panels; no real person, account or transaction.</div>
@@ -217,6 +251,7 @@
 <li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
 <li><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>The verifier</span></a></li>
 <li><a href="#ask"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg><span>Ask it yourself</span></a></li>
+<li><a href="#browse"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-browse"/></svg><span>Data browser</span></a></li>
 <li><a href="#attacks"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg><span>Attacks</span></a></li>
 <li><a href="#scale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg><span>Scale</span></a></li>
 <li><a href="#audit"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg><span>The audit chain</span></a></li>
@@ -264,9 +299,15 @@
     </nav>
   </header>
 
+  <section id="state" class="strip" aria-labelledby="state-h">
+    <div class="strip-head"><h2 id="state-h">Live database state</h2><span class="src live" id="state-when">LIVE, not read yet</span>
+      <button class="quiet" id="state-refresh">Refresh</button></div>
+    <div id="state-out" aria-live="polite"></div>
+  </section>
+
   <h2 class="part" id="part-understand">Understand</h2>
 
-  <section id="apps" class="panel">
+  <section id="apps" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg>Two applications, the same SQL</h3></div><p class="shows"><b>What this shows.</b> Both connect as <code translate='no'>adce_app</code>, declare a purpose, and run the identical statement for one person's data. Only the declared purpose differs.</p><p class="todo"><b>What to do.</b> Press <i>Run both again</i> to query the database now.</p>
     <div class="row"><button id="refresh">Run both again</button><span class="small" id="when" aria-live="polite">Not run yet.</span></div>
     <div class="result apps" id="panels" data-label="Result"></div>
@@ -274,9 +315,9 @@
 
   <h2 class="part" id="part-try">Try it</h2>
 
-  <section id="withdraw" class="panel lead">
+  <section id="withdraw" class="panel lead" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg>Withdraw consent, live</h3></div><p class="shows"><b>What this shows.</b> Erased means no transaction starting after the deletion can see the rows. An older open transaction still can.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw and erase</i>. With the large seed loaded, <i>Withdraw the heaviest large-seed person</i> withdraws the existing person with the most transactions instead.</p>
-    <div class="row"><button id="wd-run">Withdraw and erase</button><button id="wd-large" class="quiet">Withdraw the heaviest large-seed person</button><span class="small" id="wd-status" aria-live="polite"></span></div>
+    <div class="row"><button id="wd-run" class="mutates" data-mutates>Withdraw and erase</button><button id="wd-large" class="quiet mutates" data-mutates>Withdraw the heaviest large-seed person</button><span class="small" id="wd-status" aria-live="polite"></span></div>
     <div class="result" id="wd-box" data-label="Result"><div class="scroll"><div id="wd-lanes"></div></div>
       <p id="wd-summary" class="say" aria-live="polite"></p>
       <div class="timing" id="wd-timing"></div></div>
@@ -288,9 +329,9 @@
       transaction length.</p></details>
   </section>
 
-  <section id="stale" class="panel">
+  <section id="stale" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>Stale readers: the bound and the fence worker</h3></div><p class="shows"><b>What this shows.</b> A transaction that began before a withdrawal keeps its old snapshot. The predicate refuses a session older than its bound, and a worker outside the data path ends sessions whose snapshot predates the withdrawal.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw with two stale readers</i>.</p>
-    <div class="row"><button id="st-run">Withdraw with two stale readers</button><span class="small" id="st-status" aria-live="polite"></span></div>
+    <div class="row"><button id="st-run" class="mutates" data-mutates>Withdraw with two stale readers</button><span class="small" id="st-status" aria-live="polite"></span></div>
     <div class="result" id="st-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API and opens two REPEATABLE READ
       sessions as the application role. Reader A declares a 2 second bound; reader B raises its own bound to 3600 seconds.
@@ -300,9 +341,9 @@
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
   </section>
 
-  <section id="shred" class="panel">
+  <section id="shred" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>Shredding a key: what a backup can still read</h3></div><p class="shows"><b>What this shows.</b> A sensitive column is stored encrypted under a per-person key that lives outside PostgreSQL. When the person withdraws, the key is destroyed, so a backup of the database holds ciphertext and nothing that decrypts it.</p><p class="todo"><b>What to do.</b> Press <i>Encrypt, back up, withdraw</i>.</p>
-    <div class="row"><button id="sh-run">Encrypt, back up, withdraw</button><span class="small" id="sh-status" aria-live="polite"></span></div>
+    <div class="row"><button id="sh-run" class="mutates" data-mutates>Encrypt, back up, withdraw</button><span class="small" id="sh-status" aria-live="polite"></span></div>
     <div class="result" id="sh-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh artefact, stores a synthetic national identifier encrypted
       with AES-GCM under a key for that person, and takes a copy of everything PostgreSQL holds about them. The key, wrapped under a deployment key from
@@ -313,9 +354,9 @@
       withdrawal destroys a key.</p></details>
   </section>
 
-  <section id="asof" class="panel">
+  <section id="asof" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>The past, judged: was that access authorised then?</h3></div><p class="shows"><b>What this shows.</b> The system keeps a history of artefact state. An auditor can name an instant and the same enforcement predicate answers as of then: allowed before a withdrawal, refused after it. The application role cannot do this.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw, then judge two instants</i>, then pick an instant and press <i>Replay</i>.</p>
-    <div class="row"><button id="as-run">Withdraw, then judge two instants</button><span class="small" id="as-status" aria-live="polite"></span></div>
+    <div class="row"><button id="as-run" class="mutates" data-mutates>Withdraw, then judge two instants</button><span class="small" id="as-status" aria-live="polite"></span></div>
     <div class="result" id="as-out" aria-live="polite" data-label="Result"></div>
     <div class="row" id="as-replay-row" hidden><label for="as-at">Replay the query as of</label><select id="as-at"></select><button id="as-replay">Replay</button></div>
     <div class="result" id="as-replay-out" aria-live="polite" data-label="Replay"></div>
@@ -328,7 +369,7 @@
       application role is not logged, because PostgreSQL has no hook on SET; a replay request made as another role is recorded.</p></details>
   </section>
 
-  <section id="seal" class="panel">
+  <section id="seal" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Constraint probes: asking about a row you may not read</h3></div><p class="shows"><b>What this shows.</b> A duplicate key or a foreign key that holds can say that a row exists even when row security hides it. Sealing makes those answers the same whether the row exists or not; one bit is left, and shown.</p><p class="todo"><b>What to do.</b> Press <i>Probe for a hidden row</i>.</p>
     <div class="row"><button id="sl-run">Probe for a hidden row</button><span class="small" id="sl-status" aria-live="polite"></span></div>
     <div class="result" id="sl-out" aria-live="polite" data-label="Result"></div>
@@ -340,7 +381,7 @@
       read: referential integrity has to be global, so that one bit stays. Timing is not covered.</p></details>
   </section>
 
-  <section id="ingest" class="panel">
+  <section id="ingest" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg>Signed ingestion: accepted and refused</h3></div><p class="shows"><b>What this shows.</b> Signatures are checked before anything is stored. A refused document never reaches PostgreSQL.</p><p class="todo"><b>What to do.</b> Press one of the buttons to send that document.</p>
     <div class="row" id="ingest-buttons"></div>
     <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
@@ -348,7 +389,7 @@
       Consent Manager key.</p></details>
   </section>
 
-  <section id="verifier" class="panel">
+  <section id="verifier" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>The verifier: prove the policy, then break it</h3></div><p class="shows"><b>What this shows.</b> The verifier reads the installed policy text back from PostgreSQL and proves it equal to the specification with the Z3 solver.</p><p class="todo"><b>What to do.</b> Pick a policy (as installed, or a mutation), then press <i>Prove</i>.</p>
     <div class="row form">
       <div class="field"><label for="v-mutation">Policy</label><select id="v-mutation" name="mutation"></select></div>
@@ -359,7 +400,7 @@
       verifier should object and produce a counterexample.</p></details>
   </section>
 
-  <section id="ask" class="panel">
+  <section id="ask" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg>Ask it yourself</h3></div><p class="shows"><b>What this shows.</b> It runs as <code translate='no'>adce_app</code>; writes are always rolled back. The label beside the result explains it; the database result is what counts.</p><p class="todo"><b>What to do.</b> Pick a purpose, a person and a query, then press <i>Run query</i>.</p>
     <div class="row form">
       <div class="field"><label for="q-purpose">Purpose</label><select id="q-purpose" name="purpose"></select></div>
@@ -368,9 +409,47 @@
       <button id="q-run">Run query</button>
     </div>
     <div class="result" id="q-out" aria-live="polite" data-label="Result"></div>
+
+    <h4 id="x-h">Or type your own SQL</h4>
+    <p class="small">One statement, run as <code translate="no">adce_demo</code>, which has <code translate="no">adce_app</code>'s privileges and the same row
+      security and cannot switch role or call <code translate="no">set_config</code>. Local only. A statement stops after 10 seconds; at most 50 rows are shown, with the
+      total.</p>
+    <div class="sqlbox" role="group" aria-labelledby="x-h">
+      <div class="row form">
+        <div class="field"><label for="x-purpose">Purpose</label><select id="x-purpose" name="x-purpose"></select></div>
+        <fieldset class="mode"><legend>Mode</legend>
+          <label for="x-mode-preview"><input type="radio" id="x-mode-preview" name="x-mode" value="preview" checked> Preview, rolled back (default)</label>
+          <label for="x-mode-apply"><input type="radio" id="x-mode-apply" name="x-mode" value="apply"> Apply for real</label>
+        </fieldset>
+      </div>
+      <label for="x-sql">SQL, one statement</label>
+      <textarea id="x-sql" name="x-sql" rows="5" spellcheck="false" autocomplete="off" translate="no"></textarea>
+      <div class="chips" id="x-chips" role="group" aria-label="Example statements"></div>
+      <div class="row">
+        <button id="x-run">Run in preview</button>
+        <button id="x-reset" class="quiet mutates" data-mutates>Reset demo data</button>
+        <span class="small" id="x-status" aria-live="polite"></span>
+      </div>
+      <div class="result" id="x-out" aria-live="polite" data-label="Result"></div>
+    </div>
   </section>
 
-  <section id="attacks" class="panel">
+  <section id="browse" class="panel" data-source="live">
+    <div class="sec-head"><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-browse"/></svg>Data browser</h3></div>
+    <p class="shows">The first rows of a table twice: as the superuser, which row security does not apply to, and as <code translate="no">adce_app</code> with a
+      purpose declared. Read only. Any other tool (pgAdmin, Adminer, DBeaver, psql) can be pointed at the same database locally; a superuser connection bypasses row
+      security there too.</p>
+    <div class="row form">
+      <div class="field"><label for="b-table">Table</label><select id="b-table" name="b-table"></select></div>
+      <div class="field"><label for="b-purpose">Purpose</label><select id="b-purpose" name="b-purpose"></select></div>
+      <button id="b-run">Show</button>
+      <button class="quiet" id="b-prev">Previous page</button><button class="quiet" id="b-next">Next page</button>
+      <span class="small" id="b-status" aria-live="polite"></span>
+    </div>
+    <div class="result" id="b-out" aria-live="polite" data-label="Result"></div>
+  </section>
+
+  <section id="attacks" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Attacks</h3></div><p class="shows"><b>What this shows.</b> Each button runs one statement and shows the role, the declared purpose, the SQL and what the database returned.</p><p class="todo"><b>What to do.</b> Press an attack.</p>
     <div class="row">
       <button class="quiet" data-attack="no-purpose">No purpose declared</button>
@@ -382,15 +461,15 @@
     <div class="result" id="attack" aria-live="polite" data-label="Result"></div>
   </section>
 
-  <section id="scale" class="panel">
+  <section id="scale" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Scale: who is in each state, and what each purpose sees</h3></div><p class="shows"><b>What this shows.</b> Counts of people by the state of their current consent, read as the superuser, which row-level security does not filter. Then the same statement, <code translate='no'>SELECT count(*) FROM app.txn</code>, as <code translate='no'>adce_app</code> under each declared purpose: rows visible beside rows that exist.</p><p class="todo"><b>What to do.</b> Press <i>Count again</i>. Meant for the large seed (<code translate='no'>make seed-large</code>); works on either.</p>
     <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
     <div class="result" id="s-out" aria-live="polite" data-label="Result"></div>
   </section>
 
-  <section id="audit" class="panel">
+  <section id="audit" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg>The audit chain: verify it, then tamper with it</h3></div><p class="shows"><b>What this shows.</b> Every consent event is hashed onto the one before it. Verification finds an edited or deleted entry at that entry. By itself the chain cannot see a rewrite from an edit onward or a cut tail; the signed anchors, kept in a separate store, can, up to the last anchor.</p><p class="todo"><b>What to do.</b> Press <i>Verify and tamper</i>.</p>
-    <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
+    <div class="row"><button id="a-run" class="mutates" data-mutates>Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
     <div class="result" id="a-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
       always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
@@ -403,7 +482,7 @@
 
   <h2 class="part" id="part-evidence">Evidence</h2>
 
-  <section id="results" class="evidence">
+  <section id="results" class="evidence" data-source="recorded">
     <div class="sec-head"><span class="tag ev"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-evidence"/></svg>Evidence, read only</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-results"/></svg>Measured results</h3></div><p class="shows"><b>What this shows.</b> Preliminary measurements and the E1 matrix, read from the committed files under <code translate='no'>docs/evidence/</code>; nothing here is typed by hand.</p>
     <p class="say" id="r-intro" aria-live="polite">Loading the latest benchmark summary…</p>
     <div id="r-out"></div>
@@ -413,13 +492,13 @@
 
   <h2 class="part" id="part-reference">Reference</h2>
 
-  <section id="scripts" class="panel">
+  <section id="scripts" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-reference"/></svg>Scripted steps and scenarios</h3></div><p class="shows"><b>What this shows.</b> Each button runs the command-line script unchanged and shows its output. Step 1 rebuilds the database, so it stays on the command line.</p><p class="todo"><b>What to do.</b> Press a step or a scenario. Reset everything with <code translate='no'>make seed</code>.</p>
     <div class="row" id="script-buttons"></div>
     <div class="result" id="script-out" aria-live="polite" data-label="Output"></div>
   </section>
 
-  <section id="status" class="evidence">
+  <section id="status" class="evidence" data-source="file">
     <div class="sec-head"><span class="tag ref"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reference"/></svg>Reference</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg>Status page</h3></div><p class="shows"><b>What this shows.</b> What is built, what is measured and what is not, as the repository's README states it.</p>
     <p class="say"><a href="/status">Open the status table</a> (the README, served by this page's own server).</p>
   </section>
@@ -434,9 +513,18 @@ const badge = (kind, text) => `<span class="badge ${kind}"><svg class="ic" aria-
 const verdict = (ok, text) => badge(ok ? "ok" : "refused", text);
 const fmt = (x, d = 4) => (x === null || x === undefined) ? "n/a" : Number(x).toFixed(d);
 
+// Actions that can change what the database holds; the live strip is read again after each of them.
+const CHANGES = /^\/api\/(live\/(withdraw|ingest|shred|stale|asof|audit|seal)|run\/|attack\/)/;
+async function postJSON(url, body) {
+  const res = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), cache: "no-store"});
+  const d = await res.json();
+  if (d && d.error && typeof d.error === "string" && d.sqlstate === undefined && !("badge" in d)) throw new Error(d.error);
+  return d;
+}
 async function getJSON(url) {
   const res = await fetch(url, {cache: "no-store"});
   const d = await res.json();
+  if (CHANGES.test(url)) setTimeout(refreshState, 0);
   if (d && d.error && d.case === undefined) throw new Error(Array.isArray(d.error) ? d.error.join(" ") : d.error);
   return d;
 }
@@ -452,6 +540,107 @@ async function busy(button, out, work) {
 function who(d) {
   return `<dl class="who"><dt>role</dt><dd translate="no">${esc(d.role)}</dd><dt>purpose</dt><dd translate="no">${esc(d.purpose)}</dd></dl>` +
          `<pre translate="no">${esc(d.sql)}</pre>`;
+}
+
+/* Live database state */
+// Every section says where its numbers come from: LIVE (read from the database when you press the button, or
+// when the strip refreshes), RECORDED (a file under docs/evidence, with its date and commit) or the README file.
+function tagSources() {
+  const text = {live: "LIVE: runs against the database when you press the button", recorded: "RECORDED: files under docs/evidence",
+                file: "FILE: the README, read when you open it"};
+  document.querySelectorAll("section[data-source]").forEach((s) => {
+    const head = s.querySelector(".sec-head"); if (!head || head.querySelector(".src")) return;
+    const k = s.dataset.source;
+    head.insertAdjacentHTML("beforeend", `<span class="src ${k === "live" ? "live" : ""}" data-src-for="${esc(s.id)}">${esc(text[k])}</span>`);
+  });
+}
+function tagRecorded(id, path, commit) {
+  const el = document.querySelector(`[data-src-for="${id}"]`); if (!el) return;
+  const date = (path.match(/(\d{4}-\d{2}-\d{2})_/) || [])[1] || "undated";
+  el.textContent = `RECORDED ${date}` + (commit ? `, commit ${commit.slice(0, 7)}` : "") + `: ${path.replace(/\/[^/]*$/, "")}`;
+}
+const live = (when) => `LIVE, read ${when.slice(11, 19)} UTC`;
+const short = (h) => h ? `${h.slice(0, 10)}…` : "none";
+async function refreshState() {
+  const b = $("#state-refresh"); b.disabled = true;
+  try {
+    const d = await getJSON("/api/state");
+    const r = d.rows, p = d.principals, a = d.anchors;
+    const anchorText = a.status === "unavailable" ? badge("info", "anchors unavailable") + ` <span class="small">${esc(a.detail || "")}</span>`
+      : a.status === "ok" ? badge("ok", a.anchored ? "anchors agree" : "no anchor yet") + (a.lastAnchor ? ` last at entry ${a.lastAnchor.chainPosition}; ${a.entriesAfterLastAnchor} after it` : "")
+      : badge("refused", "anchors FAILED") + ` <span class="small">${esc(a.failure)}: ${esc(a.reason || "")}</span>`;
+    const chainText = d.chainValid ? badge("ok", "chain VALID") : badge("refused", "chain BROKEN") + ` <span class="small">at event ${esc(d.chainFailure.firstBadEventId)}: ${esc(d.chainFailure.reason)}</span>`;
+    $("#state-out").innerHTML = `<dl>
+      <div><dt>Rows in governed tables</dt><dd>customer <span class="num">${r["app.customer"].toLocaleString("en")}</span>, account <span class="num">${r["app.account"].toLocaleString("en")}</span>,
+        txn <span class="num">${r["app.txn"].toLocaleString("en")}</span>, loan application <span class="num">${r["app.loan_application"].toLocaleString("en")}</span></dd></div>
+      <div><dt>People by consent state</dt><dd><span class="num">${p.total.toLocaleString("en")}</span> in all: active <span class="num">${p.ACTIVE.toLocaleString("en")}</span>,
+        withdrawn <span class="num">${p.WITHDRAWN.toLocaleString("en")}</span>, expired <span class="num">${p.EXPIRED.toLocaleString("en")}</span></dd></div>
+      <div><dt>Audit log</dt><dd><span class="num">${d.auditEntries.toLocaleString("en")}</span> entries. ${chainText}<br>head <code translate="no">${esc(short(d.latestHash))}</code> (event ${esc(d.latestEventId)})</dd></div>
+      <div><dt>Signed anchors, checked apart from the chain</dt><dd>${anchorText}</dd></div></dl>`;
+    $("#state-when").textContent = live(d.read_at);
+  } catch (e) { $("#state-out").innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`; $("#state-when").textContent = "LIVE, could not read"; }
+  finally { b.disabled = false; }
+}
+
+/* Ask it yourself: the SQL box */
+let examples = [];
+function boxMode() { return document.querySelector('input[name="x-mode"]:checked').value; }
+function boxSync() {
+  const apply = boxMode() === "apply", b = $("#x-run");
+  b.textContent = apply ? "Run and keep the change" : "Run in preview";
+  b.classList.toggle("mutates", apply); if (apply) b.setAttribute("data-mutates", ""); else b.removeAttribute("data-mutates");
+}
+async function runBox() {
+  const apply = boxMode() === "apply", out = $("#x-out");
+  if (apply && !confirm("Apply for real: this statement commits and changes the demo database other panels read. Continue?")) return;
+  const b = $("#x-run"); b.disabled = true; $("#x-status").textContent = "Running…";
+  try {
+    const d = await postJSON("/api/sql", {sql: $("#x-sql").value, purpose: $("#x-purpose").value, apply});
+    const kind = {REFUSED: "refused", ERROR: "refused", TIMEOUT: "stale", ROWS: "ok", PREVIEW: "info", APPLIED: "ok"}[d.badge] || "info";
+    const word = {REFUSED: "REFUSED", ERROR: "ERROR", TIMEOUT: "TIMED OUT", ROWS: "ROWS", PREVIEW: "PREVIEW, ROLLED BACK", APPLIED: "APPLIED"}[d.badge] || d.badge;
+    let body;
+    if (d.error) body = `<p class="err"><strong>SQLSTATE ${esc(d.error.sqlstate)}</strong>: ${esc(d.error.message)}</p>` + (d.error.detail ? `<p class="small">${esc(d.error.detail)}</p>` : "") + (d.error.hint ? `<p class="small">Hint: ${esc(d.error.hint)}</p>` : "");
+    else if (d.columns.length) {
+      body = `<div class="count ${d.totalRows ? "some" : "zero"}">${d.totalRows.toLocaleString("en")} rows</div>` +
+        (d.rows.length ? `<div class="scroll"><table><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${d.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>` : "") +
+        (d.truncated ? `<p class="rowcap">First ${d.rowCap} of ${d.totalRows.toLocaleString("en")} rows.</p>` : "");
+    } else body = `<div class="count ${d.rowsAffected ? "some" : "zero"}">${d.rowsAffected ?? 0} rows affected</div><p class="small">${apply ? "Committed." : "Rolled back; nothing was kept."}</p>`;
+    out.innerHTML = `<dl class="who"><dt>role</dt><dd translate="no">${esc(d.role || "adce_demo")}</dd><dt>purpose</dt><dd translate="no">${esc(d.purpose)}</dd><dt>mode</dt><dd>${esc(d.mode)}</dd></dl>` +
+      `<pre translate="no">${esc(d.sql)}</pre><p>${badge(kind, word)} <span class="small">${d.elapsedMs} ms, ${live(d.ran_at)}</span></p>` + body;
+    $("#x-status").textContent = "";
+    if (apply && !d.error) refreshState();
+  } catch (e) { out.innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`; $("#x-status").textContent = ""; }
+  finally { b.disabled = false; }
+}
+async function resetBox() {
+  if (!confirm("Reset demo data: this reloads the default seed (the same as make seed) and replaces everything the page changed. " +
+               "A large seed is replaced too and takes about six minutes to load again. Continue?")) return;
+  const b = $("#x-reset"); b.disabled = true; $("#x-status").textContent = "Reloading the seed…";
+  try {
+    const d = await postJSON("/api/reset", {confirm: true});
+    $("#x-out").innerHTML = `<p>${verdict(d.exit === 0, d.exit === 0 ? "RESET" : `FAILED (exit ${d.exit})`)}</p><pre translate="no">${esc(d.steps.map((s) => `$ ${s.command}   (exit ${s.exit})\n${s.output}`).join("\n"))}</pre>`;
+    $("#x-status").textContent = "";
+    refreshState(); refresh();
+  } catch (e) { $("#x-out").innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`; $("#x-status").textContent = ""; }
+  finally { b.disabled = false; }
+}
+
+/* Data browser */
+let browsePage = 0;
+async function browse(page) {
+  browsePage = Math.max(0, page);
+  const params = new URLSearchParams({table: $("#b-table").value, purpose: $("#b-purpose").value, page: browsePage});
+  await busy($("#b-run"), $("#b-out"), async () => {
+    const d = await getJSON(`/api/browse?${params}`);
+    const table = (side) => `<div class="scroll"><table><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` +
+      (side.rows.length ? side.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${d.columns.length}">no rows</td></tr>`) + `</table></div>`;
+    const of = (side) => `${side.total.toLocaleString("en")} rows`;
+    $("#b-out").innerHTML = `<div class="browser-pair">
+      <div><h4>As superuser (row security does not apply)</h4><p>${badge("info", of(d.superuser))}</p>${table(d.superuser)}</div>
+      <div><h4>As <span translate="no">${esc(d.app.role)}</span>, purpose <span translate="no">${esc(d.purpose)}</span></h4><p>${d.app.total ? badge("ok", of(d.app)) : badge("zero", of(d.app))}</p>${table(d.app)}</div></div>
+      <p class="small">Page ${d.page + 1}, ${d.pageSize} rows a page. ${live(d.read_at)}</p>`;
+    $("#b-status").textContent = "";
+  });
 }
 
 /* 1. Two applications */
@@ -498,7 +687,7 @@ function lanes(d) {
 }
 function benchLine(key) {
   const m = bench && bench.e2 && bench.e2[key];
-  return m ? `Benchmark, N = ${m.n} warm runs: median ${fmt(m.median)} s, min ${fmt(m.min)} s, max ${fmt(m.max)} s.`
+  return m ? `RECORDED benchmark, N = ${m.n} warm runs: median ${fmt(m.median)} s, min ${fmt(m.min)} s, max ${fmt(m.max)} s.`
            : "Benchmark summary not available.";
 }
 async function withdraw(source) {
@@ -661,6 +850,7 @@ async function results() {
     bench = await getJSON("/api/results");
   } catch (e) { $("#r-intro").innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
   const e2 = bench.e2, e3 = bench.e3;
+  tagRecorded("results", bench.path, bench.commit);
   $("#r-intro").innerHTML = `First benchmark run, preliminary: ${esc(bench.conditions)}, PostgreSQL ${esc(bench.postgresql)}, seed ${esc(bench.seed)},
     commit <code translate="no">${esc(bench.commit.slice(0, 7))}</code>. Medians with min and max; no percentiles at this N.
     Source: <code translate="no">${esc(bench.path.replace("summary.json", "summary.md"))}</code>.`;
@@ -779,14 +969,14 @@ async function audit() {
     const chainBadge = (x) => x.valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
     $("#a-out").innerHTML =
       `<p class="small">Verification: ${esc(d.via ? d.via.verify : "")}. Tampering: ${esc(d.via ? d.via.tamper : "")}.</p>` +
-      `<p>${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head of the chain (the value that is anchored):
+      `<p><span class="src live">LIVE chain</span> ${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head of the chain (the value that is anchored):
         <code translate="no">${esc(v.latestHash)}</code> (event ${esc(v.latestEventId)}).</p>` +
-      `<p>${chainBadge(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
+      `<p><span class="src">TAMPERED COPY, rolled back</span> ${chainBadge(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
         verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.
         ${esc(e.result.reason || "")}.</p>` +
-      `<p>${chainBadge(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
+      `<p><span class="src">TAMPERED COPY, rolled back</span> ${chainBadge(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
         <strong>${esc(r.result.firstBadEventId)}</strong>, the entry after it (${esc(r.next_event_id)}).</p>` +
-      `<p>${chainBadge(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact.</p>` +
+      `<p><span class="src live">LIVE chain</span> ${chainBadge(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact. BROKEN above is the verifier catching an edit on a copy that was then discarded; the database was not changed.</p>` +
       anchorBlock(d) +
       `<p class="small">${esc(d.limits)}</p>`;
     $("#a-status").textContent = "";
@@ -889,20 +1079,38 @@ async function runScript(name, button) {
 }
 
 async function init() {
+  tagSources();
   const o = await getJSON("/api/options");
   fill($("#q-purpose"), o.purposes.map((p) => [p, p || "(blank: no purpose)"]));
   fill($("#q-principal"), Object.entries(o.principals));
   fill($("#q-query"), Object.entries(o.queries));
+  fill($("#x-purpose"), o.purposes.map((p) => [p, p || "(blank: no purpose)"]));
+  fill($("#b-purpose"), o.purposes.map((p) => [p, p || "(blank: no purpose)"]));
+  fill($("#b-table"), o.tables.map((t) => [t, t]));
+  examples = o.examples;
+  $("#x-chips").innerHTML = examples.map((e) => `<button type="button" class="quiet" data-example="${esc(e.id)}">${esc(e.label)}</button>`).join("");
+  document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("click", () => {
+    const e = examples.find((x) => x.id === b.dataset.example);
+    $("#x-sql").value = e.sql; $("#x-purpose").value = e.purpose;
+  }));
+  $("#x-sql").value = examples[0].sql;
   fill($("#v-mutation"), [["none", "As installed"], ...Object.entries(o.mutations).map(([k, v]) => [k, `${k}: ${v}`])]);
   $("#ingest-buttons").innerHTML = o.ingest.map((k) =>
-    `<button class="${k === "accept" ? "" : "quiet"}" data-ingest="${esc(k)}">${esc(INGEST_LABELS[k] || k)}</button>`).join("");
+    `<button class="${k === "accept" ? "" : "quiet"} mutates" data-mutates data-ingest="${esc(k)}">${esc(INGEST_LABELS[k] || k)}</button>`).join("");
   document.querySelectorAll("[data-ingest]").forEach((b) => b.addEventListener("click", () => ingest(b.dataset.ingest, b)));
   const names = (s) => s.startsWith("step") ? `Step ${s.slice(4)}` : `Scenario ${s.slice(9)}`;
-  $("#script-buttons").innerHTML = o.scripts.map((s) => `<button class="quiet" data-script="${esc(s)}">${esc(names(s))}</button>`).join("");
+  $("#script-buttons").innerHTML = o.scripts.map((s) => `<button class="quiet mutates" data-mutates data-script="${esc(s)}">${esc(names(s))}</button>`).join("");
   document.querySelectorAll("[data-script]").forEach((b) => b.addEventListener("click", () => runScript(b.dataset.script, b)));
 }
 
 $("#refresh").addEventListener("click", refresh);
+$("#state-refresh").addEventListener("click", refreshState);
+$("#x-run").addEventListener("click", runBox);
+$("#x-reset").addEventListener("click", resetBox);
+document.querySelectorAll('input[name="x-mode"]').forEach((r) => r.addEventListener("change", boxSync));
+$("#b-run").addEventListener("click", () => browse(0));
+$("#b-prev").addEventListener("click", () => browse(browsePage - 1));
+$("#b-next").addEventListener("click", () => browse(browsePage + 1));
 $("#wd-run").addEventListener("click", () => withdraw());
 // Destructive: it erases one existing person's rows from the large seed, restored by make seed-large.
 $("#wd-large").addEventListener("click", () => {
@@ -928,6 +1136,8 @@ async function autorun() {
     if (what === "withdraw") await withdraw(arg);
     if (what === "scale") await scale();
     if (what === "audit") await audit();
+    if (what === "browse") { await browse(0); }
+    if (what === "sql") { $("#x-run").click(); }
     if (what === "stale") await stale();
     if (what === "seal") await seal();
     if (what === "asof") await asof();
@@ -957,6 +1167,7 @@ if ("IntersectionObserver" in window) {
   targets.forEach((t) => spy.observe(t));
 }
 refresh();
+refreshState();
 scale();
 results().then(async () => { const el = $("#r-e1"); if (el) el.innerHTML = await e1(); })
   .then(() => init()).then(autorun)
