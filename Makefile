@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -81,6 +81,13 @@ integration:
 # test or CI, which load only the default seed.
 test-large:
 	pytest tests/large -v
+
+# E1: the attack catalogue by role by state, generated from the test run's own
+# junit report (bench/e1_report.py). Copy the output to docs/evidence/ to quote it.
+E1_OUT ?= bench/results/e1
+e1:
+	pytest tests/adversarial/test_e1_matrix.py -q -p no:cacheprovider -o junit_family=legacy --junitxml=$(E1_OUT)/junit.xml
+	python -m bench.e1_report $(E1_OUT)/junit.xml $(E1_OUT)
 
 # Writes bench/results/<timestamp>/ and reloads the seed when it finishes.
 bench:
