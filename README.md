@@ -21,7 +21,10 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | E1 correctness matrix: eight read attacks by three roles by five artefact states, generated from the test run | **Built**: 120 of 120 cells, `docs/evidence/2026-11-21_e1/` (`make e1`) |
 | E3 arm 3 (no supporting indexes); E4 storage overhead at two data sizes; E5 verifier repetitions (N = 10) | **Measured, preliminary**: `docs/evidence/2026-11-21_t2d/` |
 | E2 under load: idle, moderate and saturated, at 6, 30 and 120 withdrawals per minute (N = 6 to 120) | **Measured, preliminary**: `docs/evidence/2026-11-21_e2_load/`; L1 and L3a did not move with load or rate |
-| E3 arm 4, the E5 complexity sweep (M7); the five v2 features | **Not started** (E3 arm 4 and the E5 sweep are CUT unless time remains at the very end) |
+| FIXES item 8, the compile queue (M2) | **CUT** (unless time remains at the very end). Reason: policies are compiled and proved when `make migrate` installs them, so no worker exists that would claim a queued task |
+| E3 arm 4, per-artefact specialisation (M7) | **CUT** (unless time remains at the very end). Reason: it compares an alternative design, and what the project claims does not depend on it |
+| The E5 complexity sweep (M7) | **CUT** (unless time remains at the very end). Reason: it bounds how elaborate a policy the verifier can handle; the E5 repetitions and the mutation table are measured and carry the claim |
+| The five v2 features | **Not started** |
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup; on the large seed (274,017 transactions) that aggregate costs **43.36x** (`docs/evidence/2026-11-21_e3_large/`).
 

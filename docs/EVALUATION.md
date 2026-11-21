@@ -71,7 +71,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 1. Baseline: no RLS, no tags.
 2. ADCE: forced RLS with the generated policy.
 3. ADCE without policy-supporting indexes, to demonstrate that indexing is what makes it viable.
-4. Optional: per-artefact specialised policies rather than the generic policy.
+4. Optional: per-artefact specialised policies rather than the generic policy. **CUT** (2026-11-21, unless time remains at the very end): an alternative design the claim does not depend on.
 
 **Workload:** point lookups, range scans, joins across two and three governed tables, and aggregates. Report per query type; a single average hides the interesting variation.
 
@@ -101,7 +101,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 **Reported as:** a table of mutation, expected outcome, detected or missed, solver time, plus the count of `UNKNOWN` outcomes and the timeout used. Missed mutations are reported, not fixed and forgotten.
 
-**Also report** verification time as a function of predicate complexity, since this bounds how elaborate a policy the approach can handle.
+**Also report** verification time as a function of predicate complexity, since this bounds how elaborate a policy the approach can handle. **CUT** (2026-11-21, unless time remains at the very end): the repetitions and the mutation table are measured and carry the claim; the sweep is not.
 
 ## Reporting format
 

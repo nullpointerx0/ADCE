@@ -142,7 +142,7 @@ The contribution. Protect this time.
 
 If time runs short, cut in this order:
 
-1. Per-artefact specialisation experiment (E3 arm 4).
+1. Per-artefact specialisation experiment (E3 arm 4). **CUT** 2026-11-21 (unless time remains at the very end): an alternative design the claim does not depend on.
 2. Audit anchors in MongoDB (built 2026-11-21).
 3. The Sieve-style caching comparison arm in E2, replaced by the TTL simulation.
 4. The consent portability extension, which was never in the core scope.

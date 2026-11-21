@@ -615,6 +615,8 @@ function loadTable(d, warm) {
 }
 
 /* The audit chain */
+const WHY = {CHAIN_INVALID: "the chain itself breaks", ANCHOR_HASH_MISMATCH: "an anchored entry's hash is different",
+  CHAIN_SHORTER_THAN_ANCHOR: "the chain is shorter than an anchor records", CONFLICTING_ANCHORS: "two signed anchors disagree"};
 function anchorBlock(d) {
   const A = d.anchoring;
   if (!A || !A.available) {
@@ -633,7 +635,7 @@ function anchorBlock(d) {
     ["Delete the last three entries", d.cut_tail],
   ].filter(([, x]) => x && x.anchored).map(([what, x]) =>
     `<tr><td>${esc(what)}</td><td>${cell(x.result)}</td><td>${cell(x.anchored)}</td>` +
-    `<td>${x.anchored.failure ? esc(x.anchored.failure) : ""}</td></tr>`).join("");
+    `<td>${esc(WHY[x.anchored.failure] || "")}</td></tr>`).join("");
   return `<p class="small">${anchored} The store holds ${esc(A.count)} signed anchor${A.count === 1 ? "" : "s"}.</p>` +
     `<div class="scroll"><table><caption>The same tamperings, judged by the chain alone and against the anchors (each rolled back)</caption>` +
     `<tr><th>Tampering</th><th>Chain alone</th><th>Against the anchors</th><th>Why</th></tr>${rows}</table></div>`;
@@ -649,7 +651,7 @@ async function audit() {
     const chainBadge = (x) => x.valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
     $("#a-out").innerHTML =
       `<p class="small">Verification: ${esc(d.via ? d.via.verify : "")}. Tampering: ${esc(d.via ? d.via.tamper : "")}.</p>` +
-      `<p>${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head to anchor outside the database:
+      `<p>${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head of the chain (the value that is anchored):
         <code translate="no">${esc(v.latestHash)}</code> (event ${esc(v.latestEventId)}).</p>` +
       `<p>${chainBadge(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
         verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.
