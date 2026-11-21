@@ -81,6 +81,10 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 **Expected shape, to be confirmed or refuted:** arm 3 degrades sharply because the predicate forces repeated scans of the consent tables. If it does not, that is a more interesting result and must be investigated rather than dropped.
 
+## S1: a per-statement clock in the read predicate (scaling experiment)
+
+**Status: measured, 2026-11-21, a negative result** (`docs/evidence/2026-11-21_s1/`, `python -m bench.s1_statement_time`, commit `0fa77aec3c4a`). Replacing `clock_timestamp()` with `statement_timestamp()` in every installed policy did not change the plan on either seed: the consent lookup still runs once per row read (the default seed's full count 22,421 times in both arms, the large seed's 679,887), with no semi-join or hash join; the latency differences (11.33x against 11.55x for the default seed's aggregate, 27.36x against 27.51x for the large seed's) are within the spread of one run per arm. The verifier calls all 28 clauses of the changed policies OVER_PERMISSIVE, because it reads `statement_timestamp()` as the transaction's instant and the specification judges expiry at each row's evaluation instant; the installer refuses it; with the change in the code the suite has 15 failures. Decision D7 is unchanged. If it were adopted, expiry would be judged per statement rather than per row mid-statement, which needs a specification and verifier change. Not adopted, awaiting the gate decision (G2). The ratios of this harness (one transaction, both arms) are not comparable with the 13.70x and 43.36x of `bench.run`; why they differ is not established.
+
 ## E4: Storage overhead
 
 **Status: measured at two data sizes, 2026-11-21** (`docs/evidence/2026-11-21_t2d/`, `python -m bench.e4`). On `app.txn` the consent tag columns and the indexes that include them are 49.8% of the table's bytes on the default seed and 49.6% on the large seed (an upper bound: some of those indexes also serve the foreign keys); MongoDB evidence is 1,247 and 1,237 bytes per document; the audit log 739,057 bytes per thousand events at 7,881 events. The literature comparison is not done.

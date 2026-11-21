@@ -587,7 +587,7 @@ async function results() {
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>` +
     `<h4>Scaling</h4><p class="say">The policy runs one consent lookup for every row a query reads, so the cost of a query that reads
       many rows grows with the number of rows read: ${f ? fmt(f.ratio, 2) + "x" : "n/a"} on the default seed${LF ? ` and ${fmt(LF.ratio, 2)}x on the large seed` : ""}
-      for an aggregate over every transaction. Ways to reduce that cost are future work. None is built or measured.</p>`;
+      for an aggregate over every transaction. One way was tried (S1, a per-statement clock): it left the plan and the cost unchanged and failed the verifier, so it is not used. Other ways are future work; none is built or measured.</p>`;
 }
 
 function loadTable(d, warm) {
