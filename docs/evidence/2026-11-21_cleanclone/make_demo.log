@@ -1,0 +1,384 @@
++ cd /c/My_projects_1/DBMS_proj_cleancheck
++ export COMPOSE_PROJECT_NAME=adce_cleancheck
++ COMPOSE_PROJECT_NAME=adce_cleancheck
++ df -h /c
++ tail -1
+C:              952G  921G   31G  97% /c
++ python -m venv .venv
++ . .venv/Scripts/activate
++ which python
+/c/My_projects_1/DBMS_proj_cleancheck/.venv/Scripts/python
++ make install
+
+real	7m32.574s
+user	0m0.015s
+sys	0m0.016s
++ echo install=0
+install=0
++ make keys
+python -m adce.seed.keys
+wrote C:\My_projects_1\DBMS_proj_cleancheck\seed\keys\test_cm_private.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck\seed\keys\test_cm_public.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck\seed\keys\test_cm2_es256_private.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck\seed\keys\test_cm2_es256_public.pem
+
+real	0m1.199s
+user	0m0.015s
+sys	0m0.015s
++ echo keys=0
+keys=0
++ make up
+docker compose up -d --build --wait
+ Image adce_cleancheck-api Building 
+ Image adce-postgres:17.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.03kB done
+#1 DONE 0.0s
+
+#2 [postgres internal] load build definition from Dockerfile
+#2 transferring dockerfile: 430B done
+#2 DONE 0.0s
+
+#3 [api internal] load build definition from Dockerfile
+#3 transferring dockerfile: 817B done
+#3 DONE 0.0s
+
+#4 [postgres internal] load metadata for docker.io/library/postgres:17.2
+#4 DONE 1.7s
+
+#5 [api internal] load metadata for docker.io/library/python:3.12.7-slim
+#5 DONE 1.7s
+
+#6 [postgres internal] load .dockerignore
+#6 transferring context: 2B done
+#6 DONE 0.0s
+
+#7 [api internal] load .dockerignore
+#7 transferring context: 248B done
+#7 DONE 0.0s
+
+#8 [postgres 1/3] FROM docker.io/library/postgres:17.2@sha256:3267c505060a0052e5aa6e5175a7b41ab6b04da2f8c4540fc6e98a37210aa2d3
+#8 resolve docker.io/library/postgres:17.2@sha256:3267c505060a0052e5aa6e5175a7b41ab6b04da2f8c4540fc6e98a37210aa2d3 0.0s done
+#8 DONE 0.0s
+
+#9 [postgres internal] load build context
+#9 transferring context: 1.93kB done
+#9 DONE 0.0s
+
+#10 [postgres 2/3] RUN apt-get update  && apt-get install -y --no-install-recommends "postgresql-17-cron=1.6.8-1.pgdg12+2"  && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [postgres 3/3] COPY initdb/ /docker-entrypoint-initdb.d/
+#11 CACHED
+
+#12 [api 1/6] FROM docker.io/library/python:3.12.7-slim@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
+#12 resolve docker.io/library/python:3.12.7-slim@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d 0.0s done
+#12 DONE 0.0s
+
+#13 [postgres] exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:5ccde665439426e70dd0b19898731074129004b01465c81c24a05ae238826dc8 0.0s done
+#13 exporting config sha256:4e67d40696db10f4225d8b2cd8b75432d3cb3c646ad572f88f8705e602db5f01 0.0s done
+#13 exporting attestation manifest sha256:094f988ef315b84b32513ab26e7bf4cf65db7cae3e0f588678aaf8f2b4660bae
+#13 exporting attestation manifest sha256:094f988ef315b84b32513ab26e7bf4cf65db7cae3e0f588678aaf8f2b4660bae 0.0s done
+#13 exporting manifest list sha256:bb823d9ec10f095f388a0a1fd905dd058eadba2a4e8792287054451d0fb74a5e 0.0s done
+#13 naming to docker.io/library/adce-postgres:17.2 done
+#13 unpacking to docker.io/library/adce-postgres:17.2 done
+#13 DONE 0.1s
+
+#14 [api internal] load build context
+#14 transferring context: 200.00kB 0.0s done
+#14 DONE 0.0s
+
+#15 [api 3/6] COPY pyproject.toml ./
+#15 CACHED
+
+#16 [api 2/6] WORKDIR /srv
+#16 CACHED
+
+#17 [api 4/6] RUN python -c "import tomllib; p = tomllib.load(open('pyproject.toml', 'rb')); print('\n'.join(p['build-system']['requires'] + p['project']['dependencies']))" > /tmp/requirements.txt  && pip install --no-cache-dir -r /tmp/requirements.txt
+#17 CACHED
+
+#18 [api 5/6] COPY src/ src/
+#18 DONE 0.0s
+
+#19 [postgres] resolving provenance for metadata file
+#19 DONE 0.0s
+
+#20 [api 6/6] RUN pip install --no-cache-dir --no-index --no-deps --no-build-isolation .
+#20 0.874 Processing /srv
+#20 0.876   Preparing metadata (pyproject.toml): started
+#20 1.101   Preparing metadata (pyproject.toml): finished with status 'done'
+#20 1.103 Building wheels for collected packages: adce
+#20 1.105   Building wheel for adce (pyproject.toml): started
+#20 1.279   Building wheel for adce (pyproject.toml): finished with status 'done'
+#20 1.280   Created wheel for adce: filename=adce-0.1.0-py3-none-any.whl size=71044 sha256=b641ed076a7f33c2946e88ff16092170aff80cb34e15c03d6bf9e86593e5d18b
+#20 1.280   Stored in directory: /tmp/pip-ephem-wheel-cache-bk9zen1w/wheels/6a/79/8d/96fbcd80441b457a24021176110198bf26c1844764981f0664
+#20 1.283 Successfully built adce
+#20 1.283 Installing collected packages: adce
+#20 1.341 Successfully installed adce-0.1.0
+#20 1.341 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#20 DONE 1.4s
+
+#21 [api] exporting to image
+#21 exporting layers 0.1s done
+#21 exporting manifest sha256:ff2fd2ee1cbb66b3fbaca748b07b4683ef32f0f05f2c5f71ae7ce2b76f61dcae done
+#21 exporting config sha256:5389fc05fddff2290525c0f534d43920a06ab02a3b19ec5edbf5b95d6badb5c6
+#21 exporting config sha256:5389fc05fddff2290525c0f534d43920a06ab02a3b19ec5edbf5b95d6badb5c6 0.0s done
+#21 exporting attestation manifest sha256:2c111b9bba1d517ed57efdab92369d1f5c1888f68e45dab4770d36511ef8c99c 0.0s done
+#21 exporting manifest list sha256:9c778311491c32b546af3b0f7725e5fe338ec08fe9e08b9996b8b1afa5303a75 done
+#21 naming to docker.io/library/adce_cleancheck-api:latest done
+#21 unpacking to docker.io/library/adce_cleancheck-api:latest 0.0s done
+#21 DONE 0.2s
+
+#22 [api] resolving provenance for metadata file
+#22 DONE 0.0s
+ Image adce-postgres:17.2 Built 
+ Image adce_cleancheck-api Built 
+ Network adce_cleancheck_default Creating 
+ Network adce_cleancheck_default Created 
+ Volume adce_cleancheck_pgdata Creating 
+ Volume adce_cleancheck_pgdata Created 
+ Volume adce_cleancheck_mongodata Creating 
+ Volume adce_cleancheck_mongodata Created 
+ Container adce_cleancheck-mongo-1 Creating 
+ Container adce_cleancheck-postgres-1 Creating 
+ Container adce_cleancheck-mongo-1 Created 
+ Container adce_cleancheck-postgres-1 Created 
+ Container adce_cleancheck-api-1 Creating 
+ Container adce_cleancheck-api-1 Created 
+ Container adce_cleancheck-mongo-1 Starting 
+ Container adce_cleancheck-postgres-1 Starting 
+ Container adce_cleancheck-postgres-1 Started 
+ Container adce_cleancheck-mongo-1 Started 
+ Container adce_cleancheck-postgres-1 Waiting 
+ Container adce_cleancheck-mongo-1 Waiting 
+ Container adce_cleancheck-mongo-1 Healthy 
+ Container adce_cleancheck-postgres-1 Healthy 
+ Container adce_cleancheck-api-1 Starting 
+ Container adce_cleancheck-api-1 Started 
+ Container adce_cleancheck-mongo-1 Waiting 
+ Container adce_cleancheck-api-1 Waiting 
+ Container adce_cleancheck-postgres-1 Waiting 
+ Container adce_cleancheck-mongo-1 Healthy 
+ Container adce_cleancheck-api-1 Healthy 
+ Container adce_cleancheck-postgres-1 Healthy 
+
+real	0m11.302s
+user	0m0.000s
+sys	0m0.015s
++ echo up=0
+up=0
++ df -h /c
++ tail -1
+C:              952G  922G   31G  97% /c
++ make demo
+python -u demo/demo.py
+ADCE demonstration. All data is synthetic.
+
+==============================================================================
+STEP 1. From empty volumes: reset, up, migrate, seed, test
+==============================================================================
+  Images are prebuilt; --no-build means no network is needed.
+
+  $ docker compose down -v
+    ok, 1.4s
+  $ docker compose up -d --no-build --wait
+    ok, 6.9s
+  $ make migrate
+    ok, 1.6s
+  $ make seed
+    ok, 13.2s
+  $ python -m pytest tests/unit tests/adversarial tests/integration -q -p no:cacheprovider
+    ok, 43.4s
+  522 passed, 1 warning in 42.19s
+
+==============================================================================
+STEP 2. Same SQL, two purposes
+==============================================================================
+  Principal fixture-active@testcm: consent for LOAN_ASSESSMENT only.
+  lineage = bcb88634-48d1-4de2-892b-360e49853c6b
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=57 first_txn=1 total=1432461.11
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=0 first_txn=None total=None
+
+
+==============================================================================
+STEP 3. No purpose declared: zero rows, no error
+==============================================================================
+  role:    adce_app
+  purpose: none declared (current_setting returns None)
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows of the whole table, no error: fail closed
+
+
+==============================================================================
+STEP 4. The table owner is filtered too; the superuser is not
+==============================================================================
+  app.txn is owned by adce_owner; relforcerowsecurity = True
+  role:    adce_owner
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows: the owner's exemption is removed by FORCE
+
+  role:    postgres
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  9443 rows. rolsuper = True: a superuser bypasses row-level security.
+           Known limitation, stated in the report; the application never connects as one.
+
+
+==============================================================================
+STEP 5. Supersession narrows purposes without rewriting a row
+==============================================================================
+  The two artefacts are written directly by the superuser, standing in for the
+  Consent Manager, so this step needs only the database (signed ingestion over HTTP
+  is the page's ingestion panel and make smoke-http). The governed rows are written once.
+
+  artefact 1 = dc1b31b6-3af9-4ab9-8efe-a797e0b4c5eb: LOAN_ASSESSMENT + CROSS_SELL
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  artefact 2 = a4afe2ab-3091-4c29-8ec6-da8c79ce2e2b: supersedes artefact 1, LOAN_ASSESSMENT only
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  0 rows
+
+  txn_id  xmin before -> after   ctid before -> after   artefact_id tag
+  9510      8290 -> 8290       (151,1) -> (151,1)    dc1b31b6-3af9-4ab9-8efe-a797e0b4c5eb
+  9511      8291 -> 8291       (151,2) -> (151,2)    dc1b31b6-3af9-4ab9-8efe-a797e0b4c5eb
+  9512      8292 -> 8292       (151,3) -> (151,3)    dc1b31b6-3af9-4ab9-8efe-a797e0b4c5eb
+
+  unchanged: True. No row was rewritten; the rows still name artefact 1,
+  and the policy follows the lineage to its ACTIVE artefact.
+
+==============================================================================
+STEP 6. Insert into a lineage that does not cover the declared purpose
+==============================================================================
+  fixture-active@testcm's lineage covers LOAN_ASSESSMENT only. account = 1
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', 'bcb88634-48d1-4de2-892b-360e49853c6b', 'bcb88634-48d1-4de2-892b-360e49853c6b')
+  result:  REFUSED, SQLSTATE 42501: new row violates row-level security policy for table "txn"
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', 'bcb88634-48d1-4de2-892b-360e49853c6b', 'bcb88634-48d1-4de2-892b-360e49853c6b')
+  result:  inserted 1 row (the non-vacuity check; rolled back)
+
+
+==============================================================================
+STEP 7. The lifecycle role: erases withdrawn data only, reads no personal data
+==============================================================================
+  withdrawn lineage bebe8225-35f9-4024-9e7c-98de1a0e3504 (fixture-withdrawn@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 12, 'loan_application': 0, 'account': 1, 'customer': 1}  (rolled back, so the demo can be rerun)
+
+  active lineage bcb88634-48d1-4de2-892b-360e49853c6b (fixture-active@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 0, 'loan_application': 0, 'account': 0, 'customer': 0}  (rolled back, so the demo can be rerun)
+
+  role:    adce_lifecycle
+  purpose: none
+  sql:     SELECT full_name, phone FROM app.customer LIMIT 1
+  result:  REFUSED, SQLSTATE 42501: permission denied for table customer
+
+
+==============================================================================
+STEP 8. A5b: switching purpose row by row inside one statement
+==============================================================================
+  LOAN_ASSESSMENT-only lineage bcb88634-48d1-4de2-892b-360e49853c6b
+  CROSS_SELL-only lineage      082998e9-9d6a-4916-8dc6-94ba261d2f6d
+  The statement flips app.purpose on every row it evaluates.
+
+  BEFORE the fix: set_config granted back, inside a rolled-back transaction
+  role:    adce_app (+ set_config)
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  reached ['cross-sell lineage', 'loan lineage']: one statement, rows under two purposes
+
+  AFTER the fix, as deployed: runtime roles cannot execute set_config
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  REFUSED, SQLSTATE 42501: permission denied for function set_config
+
+
+==============================================================================
+STEP 9. The policy's artefact lookup: index-only scan, zero heap fetches
+==============================================================================
+  VACUUM (ANALYZE) first, so the visibility map is current: the best case,
+  stated as such (EVALUATION_V2.md). No timings are claimed here.
+
+  role: adce_app   purpose: LOAN_ASSESSMENT
+  sql:  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF) SELECT count(*) FROM app.txn
+
+     Aggregate (actual rows=1 loops=1)
+       ->  Seq Scan on txn (actual rows=4020 loops=1)
+             Filter: EXISTS(SubPlan 1)
+             Rows Removed by Filter: 5423
+             SubPlan 1
+               ->  Nested Loop (actual rows=0 loops=9443)
+                     Join Filter: (ap.artefact_id = a.artefact_id)
+                     ->  Nested Loop (actual rows=1 loops=9443)
+  >>                       ->  Index Only Scan using consent_artefact_one_active_per_lineage on consent_artefact a (actual rows=1 loops=9443)
+                                 Index Cond: (lineage_id = txn.lineage_id)
+                                 Filter: ((clock_timestamp() >= consent_start) AND (clock_timestamp() < consent_expiry) AND ((txn.collected_at + make_interval(0, 0, 0, data_life_days, 0, 0, '0'::double precision)) > clock_timestamp()))
+                                 Rows Removed by Filter: 0
+  >>                             Heap Fetches: 0
+  >>                       ->  Index Only Scan using artefact_category_pkey on artefact_category ac (actual rows=1 loops=6489)
+                                 Index Cond: ((artefact_id = a.artefact_id) AND (category_code = 'BANK_TRANSACTIONS'::text))
+  >>                             Heap Fetches: 0
+  >>                 ->  Index Only Scan using artefact_purpose_pkey on artefact_purpose ap (actual rows=1 loops=6489)
+                           Index Cond: ((artefact_id = ac.artefact_id) AND (purpose_code = current_setting('app.purpose'::text, true)))
+  >>                       Heap Fetches: 0
+
+==============================================================================
+Done: steps 1 to 9 in 67s
+
+real	1m7.715s
+user	0m0.000s
+sys	0m0.015s
++ echo demo=0
+demo=0
++ df -h /c
++ tail -1
+C:              952G  922G   30G  97% /c
