@@ -261,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/live/withdraw":
                 extra = ["--large"] if args.get("source") == "large" else []
                 self.send(200, json.dumps(live("live_withdraw.py", *extra)), "application/json")
+            elif url.path == "/api/live/stale":
+                self.send(200, json.dumps(live("live_stale.py")), "application/json")
             elif url.path == "/api/live/audit":
                 self.send(200, json.dumps(live("live_audit.py")), "application/json")
             elif url.path == "/api/e1":

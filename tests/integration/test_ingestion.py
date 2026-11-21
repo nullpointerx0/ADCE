@@ -62,6 +62,7 @@ def world():
         su.execute("DELETE FROM consent.consent_event WHERE event_id > %s", (last_event,))
         su.execute("UPDATE consent.audit_chain_head SET hash = %s, event_id = %s", head)
         su.execute("DELETE FROM consent.erasure_task WHERE artefact_id = ANY(%s)", (artefacts,))
+        su.execute("DELETE FROM consent.withdrawal_fence WHERE artefact_id = ANY(%s)", (artefacts,))
         su.execute("UPDATE consent.consent_artefact SET supersedes_id = NULL WHERE artefact_id = ANY(%s)"
                    " AND false", (artefacts,))  # supersedes_id is immutable; deletion order handles it
         su.execute("ALTER TABLE consent.consent_artefact DISABLE TRIGGER consent_artefact_lineage")

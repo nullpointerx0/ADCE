@@ -52,7 +52,7 @@ Every fixture must now pass through real ingestion with a real signature, per FI
 
 Specified in FEATURES_V2.md per feature. Collected here as a checklist, with the ones that must not be cut marked.
 
-**Group G, F1 bounded staleness:** F1.1 to F1.8. **Required: F1.1, F1.2, F1.5, F1.7.** F1.2 asserts the limitation still exists inside the bound, and a suite that omits it is claiming more than the system does. F1.7 is the degenerate case and the one most likely to fail open.
+**Group G, F1 bounded staleness** (built 2026-11-21: `tests/adversarial/test_f1_staleness.py`, 31 tests, the eight cases below plus the access-path and limit tests; M11 detected): F1.1 to F1.8. **Required: F1.1, F1.2, F1.5, F1.7.** F1.2 asserts the limitation still exists inside the bound, and a suite that omits it is claiming more than the system does. F1.7 is the degenerate case and the one most likely to fail open.
 
 **Group H, F2 constraint sealing:** F2.1 to F2.8. **Required: F2.2, F2.5, F2.6, F2.8.** F2.5 asserts the residual one-bit leak rather than denying it. F2.8 is the regression test, and sealing that opens a read path would be a worse bug than the channel it closed.
 

@@ -21,7 +21,7 @@ adce/
   docker/postgres/       PostgreSQL image (pg_cron) and the bootstrap script
   src/adce/
     ingest/              signature verification, JSON Schemas, ingestion service, MongoDB evidence store
-    lifecycle/           erasure worker (holds the pepper) and the expiry and data-life sweep
+    lifecycle/           erasure worker (holds the pepper), the expiry and data-life sweep, and the F1 fence worker
     compiler/            semantics.py (the one predicate definition) and the policy installer
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
     audit/               audit chain verification and head export; signed anchors in a second MongoDB (M5)
@@ -74,6 +74,7 @@ make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration
 make worker      run the erasure worker once (needs ERASURE_PEPPER in the environment)
 make sweep       run the expiry and data-life sweep once; make sweep-schedule puts it on pg_cron
+make fence       run the F1 fence worker once (FENCE_ACTION=cancel|terminate); make fence-watch loops
 make verify      prove the installed policies, run the mutation tests, write docs/evidence/
 ```
 

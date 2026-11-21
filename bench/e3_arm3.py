@@ -66,6 +66,8 @@ def measure(conn, arm, n, warmup, params, plans_dir) -> list[dict]:
             if i >= warmup:
                 samples.append(ms)
             rows = len(result)
+        if name == "point" and rows != 1:
+            raise RuntimeError(f"the point query returned {rows} rows: the arm timed the zero-row path")
         plan = conn.execute(f"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {sql}", params).fetchone()[0]
         (plans_dir / f"e3_{name}_{arm}.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
         results.append({"query": name, "description": description, "arm": arm, "rows_returned": rows,
@@ -80,6 +82,9 @@ def run_arm(arm, n, warmup, plans_dir):
         dropped = drop_supporting_indexes(conn) if arm == "arm3" else []
         conn.execute("SET LOCAL ROLE adce_app")
         conn.execute(f"SET LOCAL app.purpose = '{PURPOSE}'")
+        # One long transaction per arm: F1's staleness bound (5 s by default) must not end it, or the
+        # arm would time the zero-row path. The point query below is the guard.
+        conn.execute("SET LOCAL app.max_stale_seconds = '86400'")
         txn, account = conn.execute("SELECT txn_id, account_id FROM app.txn ORDER BY txn_id LIMIT 1").fetchone()
         return measure(conn, arm, n, warmup, {"txn": txn, "account": account}, plans_dir), dropped
 

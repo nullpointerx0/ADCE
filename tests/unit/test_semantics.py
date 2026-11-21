@@ -73,9 +73,29 @@ def test_unknown_command_is_rejected():
 def test_erasable_is_the_negated_purpose_free_read_predicate():
     from adce.compiler.semantics import ERASE_CONDITIONS, erasable_sql
 
-    assert ERASE_CONDITIONS == tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
+    assert ERASE_CONDITIONS == tuple(
+        c for c in READ_CONDITIONS if c not in (Condition.PURPOSE_IN_SET, Condition.WITHIN_STALE_BOUND))
     assert erasable_sql("app.txn", CAT) == "NOT " + authorised_sql("app.txn", CAT, ERASE_CONDITIONS)
     assert DECLARED_PURPOSE not in erasable_sql("app.txn", CAT)
+    # The erasure role's rows are those no purpose can read, whatever the age of its transaction (F1).
+    assert "transaction_timestamp" not in erasable_sql("app.txn", CAT)
+
+
+def test_the_stale_bound_is_a_session_condition_outside_the_exists_and_first():
+    from adce.compiler.semantics import (
+        STALE_BOUND_SETTING,
+        STALE_DEFAULT_SECONDS,
+        authorises_read_sql,
+    )
+
+    for command in ALL_COMMANDS:
+        assert Condition.WITHIN_STALE_BOUND in conditions_for(command)
+    rendered = conjunct_sql(Condition.WITHIN_STALE_BOUND, "app.txn", CAT)
+    assert STALE_BOUND_SETTING in rendered and str(STALE_DEFAULT_SECONDS) in rendered
+    assert "clock_timestamp() - transaction_timestamp() <" in rendered     # strict: a zero bound admits nothing
+    read = authorises_read_sql("app.txn", CAT)
+    assert read.startswith(f"({rendered}) AND EXISTS (")                   # first, and outside the lookup
+    assert rendered not in read.split(" AND EXISTS (", 1)[1]               # and not repeated inside it
 
 
 def test_category_condition_applies_to_every_command():

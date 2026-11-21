@@ -22,6 +22,12 @@ and may be created under ``a`` when also
 
 7. ``id(a) = r.artefact``.
 
+A session (the read and create properties, not erasure) must also be within its staleness bound, F1:
+
+8. ``t - t_begin < bound``, where ``bound`` is the integer in the session's ``app.max_stale_seconds``
+   if it is set and not empty, 5 if it is unset or empty. A value that is not a non-negative integer
+   within 32 bits raises in PostgreSQL, so admits nothing; zero admits nothing.
+
 A row is erasable when no artefact satisfies conditions 1, 2, 3, 5 and 6.
 """
 
@@ -30,6 +36,18 @@ import z3
 from adce.verifier.encode import World
 
 DAY = 86400
+STALE_SETTING = "app.max_stale_seconds"
+STALE_DEFAULT = 5   # deliberately written here and not imported from the compiler (see the module docstring)
+INT4_MAX = 2147483647
+
+
+def _stale_ok(world: World):                                                       # 8
+    declared = world.setting(STALE_SETTING)
+    unset = z3.Or(declared.null, declared.expr == z3.StringVal(""))
+    n = z3.StrToInt(declared.expr)
+    age = world.t - world.t_tx
+    return z3.Or(z3.And(unset, age < STALE_DEFAULT),
+                 z3.And(z3.Not(unset), n >= 0, n <= INT4_MAX, age < n))
 
 
 def _artefact(world: World, name: str):
@@ -56,6 +74,8 @@ def _conditions(world: World, a, category: str, *, purpose: bool, evidence: bool
                                             ap_field("purpose_code") == world.purpose)))
     if evidence:
         conds.append(art("artefact_id") == world.row("artefact_id").expr)          # 7
+    if purpose:
+        conds.append(_stale_ok(world))                                             # 8
     return conds
 
 

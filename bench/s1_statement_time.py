@@ -115,6 +115,7 @@ def run_arm(arm, n, warmup, plans_dir) -> dict:
                 verdicts[clause["outcome"]] = verdicts.get(clause["outcome"], 0) + 1
         conn.execute("SET LOCAL ROLE adce_app")
         conn.execute(f"SET LOCAL app.purpose = '{PURPOSE}'")
+        conn.execute("SET LOCAL app.max_stale_seconds = '86400'")  # F1: one long transaction per arm
         txn, account = conn.execute("SELECT txn_id, account_id FROM app.txn ORDER BY txn_id LIMIT 1").fetchone()
         params = {"txn": txn, "account": account}
         queries = []
@@ -123,6 +124,8 @@ def run_arm(arm, n, warmup, plans_dir) -> dict:
             base, base_rows = _time(conn, sql, params, n, warmup)
             conn.execute("SET LOCAL ROLE adce_app")
             adce, adce_rows = _time(conn, sql, params, n, warmup)
+            if name == "point" and adce_rows != 1:
+                raise RuntimeError(f"the point query returned {adce_rows} rows: the arm timed the zero-row path")
             plan = conn.execute(f"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {sql}", params).fetchone()[0]
             (plans_dir / f"s1_{arm}_{name}.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
             queries.append({

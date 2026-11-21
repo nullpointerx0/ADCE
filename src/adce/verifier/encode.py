@@ -19,6 +19,13 @@ Modelling choices, each stated because the proof is only as good as them:
 - A column is NULL only if the catalog says it is nullable. The purpose
   setting is NULL when never declared and '' after a transaction-local
   setting ends; both are modelled (NULL as a flag, '' as a string).
+- ``NULLIF``, ``COALESCE`` and a cast of text to an integer are modelled for the staleness bound
+  (F1). The cast reads the digits (``str.to_int``). A text that is not a non-negative integer within
+  32 bits is an *error* in PostgreSQL (the statement raises and returns nothing), not a NULL, so the
+  encoder collects the conditions under which evaluation raises and the whole expression is then
+  neither TRUE nor FALSE. That is exact where the raising operand is evaluated first, as the
+  staleness conjunct is, and conservative elsewhere. (A negative integer is read as an error here; in
+  PostgreSQL it is a valid number that no age is below, so it admits nothing either way.)
 - Anything outside these cases raises ``Unsupported``, which the verifier
   reports as a failure rather than guessing a meaning.
 """
@@ -151,13 +158,19 @@ class World:
 
 def encode(expr, world: World) -> tuple[z3.BoolRef, z3.BoolRef]:
     """``(T, F)`` for a boolean expression evaluated against one governed row."""
-    return _Encoder(world).boolean(expr, scope={})
+    encoder = _Encoder(world)
+    true, false = encoder.boolean(expr, scope={})
+    if encoder.errors:
+        raises = z3.Or(*encoder.errors)
+        return z3.And(true, z3.Not(raises)), z3.And(false, z3.Not(raises))
+    return true, false
 
 
 class _Encoder:
     def __init__(self, world: World):
         self.w = world
         self.fresh = 0
+        self.errors: list = []  # conditions under which evaluation raises (see the module docstring)
 
     # --- booleans in three-valued logic
     def boolean(self, e, scope):
@@ -292,6 +305,11 @@ class _Encoder:
         raise Unsupported(f"literal {e.value!r} of type {e.type}")
 
     def cast(self, v: Value, type_name: str) -> Value:
+        if type_name in INT_TYPES and v.kind == "text":
+            n = z3.StrToInt(v.expr)
+            ok = z3.And(n >= 0, n <= 2147483647)
+            self.errors.append(z3.And(z3.Not(v.null), z3.Not(ok)))
+            return Value(n, v.null, "int")
         if type_name in INT_TYPES and v.kind == "int":
             return v
         if type_name in REAL_TYPES and v.kind in ("int", "real"):
@@ -314,12 +332,26 @@ class _Encoder:
             if not missing_ok:
                 raise Unsupported("current_setting without missing_ok raises when unset")
             return self.w.setting(name.value)
+        if e.name == "nullif" and len(e.args) == 2:
+            a, b = self.value(e.args[0], scope), self.value(e.args[1], scope)
+            if a.kind != b.kind:
+                raise Unsupported(f"nullif of {a.kind} and {b.kind}")
+            same = z3.And(z3.Not(a.null), z3.Not(b.null), a.expr == b.expr)
+            return Value(a.expr, z3.Or(a.null, same), a.kind)
+        if e.name == "coalesce" and len(e.args) == 2:
+            a, b = self.value(e.args[0], scope), self.value(e.args[1], scope)
+            if a.kind != b.kind:
+                raise Unsupported(f"coalesce of {a.kind} and {b.kind}")
+            return Value(z3.If(a.null, b.expr, a.expr), z3.And(a.null, b.null), a.kind)
         if e.name == "make_interval" and not e.args:
             total, null = z3.IntVal(0), z3.BoolVal(False)
             for unit, arg in e.named:
                 if unit not in SECONDS:
                     raise Unsupported(f"make_interval unit {unit}")
                 v = self.value(arg, scope)
+                if unit == "secs" and v.kind == "real":
+                    # secs is a double precision parameter; the policy's seconds are whole numbers.
+                    v = Value(z3.ToInt(v.expr), v.null, "int")
                 if v.kind != "int":
                     raise Unsupported(f"make_interval({unit} => {v.kind})")
                 total, null = total + v.expr * SECONDS[unit], z3.Or(null, v.null)

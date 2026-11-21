@@ -41,6 +41,19 @@ from enum import Enum
 # withdrawal still shows the artefact as ACTIVE, whatever the clock says.
 NOW = "clock_timestamp()"
 
+# F1 (FEATURES_V2.md), mechanism 1: a session may read governed rows only while its transaction is
+# younger than a bound. The snapshot of an older REPEATABLE READ transaction may predate a
+# withdrawal, and the policy's own lookup of the artefact is served from that snapshot, so the
+# predicate cannot see the withdrawal; it can refuse to serve from a snapshot that has grown too old.
+# The bound is declared per session in app.max_stale_seconds, like the purpose, and is 5 seconds when
+# the setting is unset or empty (what a pooled connection holds after a transaction-local SET ended).
+# Zero or a negative bound admits nothing, and a value that is not an integer raises, so no
+# malformed value reads more. A session can raise its own bound: the fence worker (mechanism 2) is
+# the bound that does not depend on the session. The age is clock_timestamp() minus
+# transaction_timestamp(), at each evaluation, as for every time in this module (DECISIONS.md D7).
+STALE_BOUND_SETTING = "app.max_stale_seconds"
+STALE_DEFAULT_SECONDS = 5
+
 # p: the declared session purpose. NULL when never set and '' after a
 # transaction-local setting has ended; neither equals any purpose code
 # (consent.purpose forbids ''), so an undeclared purpose admits nothing.
@@ -61,6 +74,7 @@ class Condition(Enum):
     WITHIN_DATA_LIFE = 5  # r.collected_at + a.data_life_days > t
     CATEGORY_COVERED = 6  # category(table of r) in categories(a) (DECISIONS.md D2)
     EVIDENCE_IS_ACTIVE = 7  # r.artefact_id = a.artefact_id (DECISIONS.md D1, 2026-11-01)
+    WITHIN_STALE_BOUND = 8  # t - t_begin < the session's declared bound (F1); about the session, not the row
 
 
 @dataclass(frozen=True)
@@ -70,6 +84,7 @@ class Conjunct:
 
 
 CONJUNCTS: tuple[Conjunct, ...] = (
+    Conjunct(Condition.WITHIN_STALE_BOUND),
     Conjunct(Condition.LINEAGE),
     Conjunct(Condition.STATUS_ACTIVE),
     Conjunct(Condition.WITHIN_WINDOW),
@@ -119,6 +134,12 @@ def conjunct_sql(condition: Condition, row: str, category: str) -> str:
                 " WHERE ac.artefact_id = a.artefact_id"
                 f" AND ac.category_code = {_category_literal(category)})"
             )
+        case Condition.WITHIN_STALE_BOUND:
+            return (
+                f"{NOW} - transaction_timestamp() < make_interval(secs => COALESCE("
+                f"NULLIF(current_setting('{STALE_BOUND_SETTING}', true), '')::integer, "
+                f"{STALE_DEFAULT_SECONDS})::double precision)"
+            )
         case Condition.EVIDENCE_IS_ACTIVE:
             # With LINEAGE and STATUS_ACTIVE, a is the lineage's one ACTIVE artefact.
             return f"a.artefact_id = {row}.artefact_id"
@@ -131,8 +152,15 @@ def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -
     joins = ""
     if Condition.PURPOSE_IN_SET in conditions:
         joins = " JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id"
-    where = " AND ".join(f"({conjunct_sql(c, row, category)})" for c in conditions)
-    return f"EXISTS (SELECT 1 FROM consent.consent_artefact a{joins} WHERE {where})"
+    # The session condition reads nothing of the row or the artefact, so it stands outside the
+    # EXISTS and, first in the AND, a session past its bound skips the per-row lookups.
+    outer = [c for c in conditions if c is Condition.WITHIN_STALE_BOUND]
+    inner = [c for c in conditions if c is not Condition.WITHIN_STALE_BOUND]
+    where = " AND ".join(f"({conjunct_sql(c, row, category)})" for c in inner)
+    found = f"EXISTS (SELECT 1 FROM consent.consent_artefact a{joins} WHERE {where})"
+    if not outer:
+        return found
+    return " AND ".join(f"({conjunct_sql(c, row, category)})" for c in outer) + f" AND {found}"
 
 
 def authorises_read_sql(row: str, category: str) -> str:
@@ -143,7 +171,9 @@ def authorises_create_sql(row: str, category: str) -> str:
     return authorised_sql(row, category, CREATE_CONDITIONS)
 
 
-ERASE_CONDITIONS = tuple(c for c in READ_CONDITIONS if c is not Condition.PURPOSE_IN_SET)
+# The erasure role's rows are those no purpose can read, whatever the age of its transaction.
+ERASE_CONDITIONS = tuple(c for c in READ_CONDITIONS
+                         if c not in (Condition.PURPOSE_IN_SET, Condition.WITHIN_STALE_BOUND))
 
 
 def erasable_sql(row: str, category: str) -> str:

@@ -151,6 +151,11 @@ def drop_principal(conn: psycopg.Connection, principal_id) -> None:
         (principal_id,),
     )
     conn.execute("DELETE FROM app.customer WHERE principal_id = %s", (principal_id,))
+    conn.execute(
+        "DELETE FROM consent.withdrawal_fence WHERE artefact_id IN"
+        " (SELECT artefact_id FROM consent.consent_artefact WHERE principal_id = %s)",
+        (principal_id,),
+    )
     # successors before the artefacts they supersede
     conn.execute(
         "DELETE FROM consent.consent_artefact"

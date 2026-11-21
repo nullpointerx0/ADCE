@@ -427,7 +427,7 @@ def build_dataset(
 TRUNCATE = """
 TRUNCATE app.txn, app.loan_application, app.account, app.customer,
          consent.verification_result, consent.policy_version, consent.processing_log,
-         consent.erasure_task, consent.consent_event, consent.artefact_category,
+         consent.erasure_task, consent.consent_event, consent.withdrawal_fence, consent.artefact_category,
          consent.artefact_purpose, consent.consent_artefact, consent.data_principal,
          consent.data_fiduciary, consent.consent_manager, consent.purpose
 RESTART IDENTITY

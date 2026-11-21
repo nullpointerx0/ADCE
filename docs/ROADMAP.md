@@ -104,7 +104,7 @@ The contribution. Protect this time.
 - [x] Both directions checked: over-permissive and under-permissive, reported separately.
 - [x] Counterexample decoding including `reproSql` (`test_counterexample_reproduces_against_the_seed`).
 - [x] Round-trip check: re-parse rendered SQL and confirm it matches the verified IR before installing. Built as the proof itself: P is parsed from `pg_policy`.
-- [x] Mutation harness with all compiler and artefact mutations from `docs/POLICY_COMPILER.md` section 7. All 18 implemented ones detected; M11 to M15 deferred to Tier 3 with their features.
+- [x] Mutation harness with all compiler and artefact mutations from `docs/POLICY_COMPILER.md` section 7. All 19 implemented ones detected (M11 with F1, 2026-11-21); M12 to M15 deferred to Tier 3 with their features.
 - [ ] `POST /v1/policies/compile`, `GET /v1/policies/{id}/verification`. Not built: verification runs at installation and from `make verify`.
 
 **Done when:** the generated policy replaces the hand-written one with no change in adversarial outcomes, and every mutation in the table is either detected or reported as missed.

@@ -13,8 +13,8 @@ and the verdict on the target clause is compared with the expected one.
 are caught by signature verification, the document schema or the database,
 not by the proof, and each is exercised by the mechanism that catches it.
 
-M11 to M15 test features F1, F4 and F5, which are not built; they stay in
-the table as deferred (gate decision G2-2, 2026-11-20).
+M11 tests feature F1 and is built. M12 to M15 test features F4 and F5, which are not built;
+they stay in the table as deferred (gate decision G2-2, 2026-11-20).
 
     python -m adce.verifier.mutate            print the table
     python -m adce.verifier.mutate --report   also write docs/evidence/
@@ -54,6 +54,7 @@ DATA_LIFE = f"({semantics.conjunct_sql(semantics.Condition.WITHIN_DATA_LIFE, ROW
 LINEAGE = f"({semantics.conjunct_sql(semantics.Condition.LINEAGE, ROW, CATEGORY)})"
 STATUS = f" AND ({semantics.conjunct_sql(semantics.Condition.STATUS_ACTIVE, ROW, CATEGORY)})"
 WINDOW_START = WINDOW.split(" AND ")[0] + ")"
+STALE = f"({semantics.conjunct_sql(semantics.Condition.WITHIN_STALE_BOUND, ROW, CATEGORY)}) AND "
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,8 @@ COMPILER = [
     CompilerMutation("M10", "data life in hours rather than days", "txn_consent", SELECT,
                      verifier.UNDER,
                      _using(lambda t: _swap(t, "days =>", "hours =>"))),
+    CompilerMutation("M11", "drop the within_stale_bound conjunct (F1)", "txn_consent", SELECT, verifier.OVER,
+                     _using(lambda t: _swap(t, STALE, ""))),
     CompilerMutation("M16", "drop the evidence conjunct (condition 7) from create", "txn_app_insert",
                      ("adce_app", "INSERT", "WITH CHECK"), verifier.OVER, _check(lambda t: READ)),
     CompilerMutation("M17", "apply the evidence conjunct to UPDATE as well", "txn_app_update",
@@ -105,7 +108,6 @@ COMPILER = [
 ]
 
 DEFERRED = [
-    ("M11", "drop the within_stale_bound conjunct", "OVER_PERMISSIVE", "F1"),
     ("M12", "drop the retention NOT EXISTS", "OVER_PERMISSIVE", "F4"),
     ("M13", "intersect purposes across issuers instead of union", "UNDER_PERMISSIVE", "F4"),
     ("M14", "retention maximum instead of minimum", "OVER_PERMISSIVE", "F4"),

@@ -210,6 +210,7 @@
 </ul></div>
 <div class="group"><p class="gname" id="g-try-it">Try it</p><ul aria-labelledby="g-try-it">
 <li><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdraw, live</span></a></li>
+<li><a href="#stale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>Stale readers</span></a></li>
 <li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
 <li><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>The verifier</span></a></li>
 <li><a href="#ask"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg><span>Ask it yourself</span></a></li>
@@ -240,7 +241,7 @@
         long until they are deleted; preliminary measurements.</li>
     </ul>
     <p class="status-line"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span><b>Status.</b> Enforcement, the verifier, signed ingestion,
-      withdrawal and erasure, and audit chain verification with signed anchors are built and tested; the five v2
+      withdrawal and erasure, and audit chain verification with signed anchors are built and tested, as is the first v2 feature, bounded staleness (F1); the other four v2
       features are not built. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
     <div class="legend" role="note" aria-label="How to read this page">
       <span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><span>Panels with a filled button: press it and the result
@@ -280,8 +281,20 @@
       a REPEATABLE READ transaction that reads them and stays open. Then it sends a signed withdrawal to the API,
       runs the erasure worker for that one task, and reads from both sides after each step.</p>
     <p class="say">The old transaction is ordinary MVCC: its snapshot predates the withdrawal, so PostgreSQL keeps
-      showing it the rows until it ends. ADCE cannot shorten that window; a deployment bounds it by limiting
+      showing it the rows until it ends. The predicate's staleness bound and the fence worker (the next panel) bound that window; the bound is declared per session, so a session can raise its own. Without them a deployment bounds it only by limiting
       transaction length.</p></details>
+  </section>
+
+  <section id="stale" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>Stale readers: the bound and the fence worker</h3></div><p class="shows"><b>What this shows.</b> A transaction that began before a withdrawal keeps its old snapshot. The predicate refuses a session older than its bound, and a worker outside the data path ends sessions whose snapshot predates the withdrawal.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw with two stale readers</i>.</p>
+    <div class="row"><button id="st-run">Withdraw with two stale readers</button><span class="small" id="st-status" aria-live="polite"></span></div>
+    <div class="result" id="st-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API and opens two REPEATABLE READ
+      sessions as the application role. Reader A declares a 2 second bound; reader B raises its own bound to 3600 seconds.
+      A withdrawal is then sent to the API, which leaves a fence row. Both sessions read again at once, A reads again after
+      its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B's connection is ended.</p>
+      <p class="say">The worker's default action, cancel, does not end a session that is idle in a transaction. It may also end
+      sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
   </section>
 
   <section id="ingest" class="panel">
@@ -466,6 +479,22 @@ async function withdraw(source) {
   finally { b.disabled = false; }
 }
 
+/* Stale readers */
+async function stale() {
+  const b = $("#st-run"), out = $("#st-out");
+  await busy(b, out, async () => {
+    const d = await getJSON("/api/live/stale");
+    if (d.error) throw new Error(d.error);
+    const rowsBadge = (r) => r === null || r === undefined ? "" : r > 0 ? badge("stale", `${r} rows`) : badge("zero", "0 rows");
+    const rows = d.steps.map((s) => `<tr><td>${esc(s.actor)}</td><td>${esc(s.what)}</td><td>${rowsBadge(s.rows)}</td><td>${esc(s.note)}</td></tr>`).join("");
+    out.innerHTML = `<div class="scroll"><table><caption>One run, N = 1: ${d.rows_written} transactions of a fresh artefact</caption>` +
+      `<tr><th>Who</th><th>What</th><th>Rows read</th><th>Note</th></tr>${rows}</table></div>` +
+      `<p>${d.fence.reader_b_ended ? badge("ok", "SESSION ENDED") : badge("refused", "STILL OPEN")} The fence worker found ${d.fence.seen}
+        stale session(s), ended ${d.fence.actioned}, and wrote ${d.fence.fenced_events} FENCED event(s) to the audit log.</p>` +
+      `<p class="small">${esc(d.limits)}</p>`;
+  });
+}
+
 /* 3. Ingestion */
 const INGEST_LABELS = {"accept": "Send a signed artefact", "tamper": "Send one altered after signing",
                        "wrong-key": "Send one signed with the wrong key", "replay": "Send the same artefact twice"};
@@ -578,7 +607,7 @@ async function results() {
       every row read pays one consent lookup. A one-row lookup costs ${fmt(p.ratio, 2)}x.` +
       (LF ? ` On the large seed (${L.dataset.txn_rows.toLocaleString("en")} transactions) the same aggregate costs
       ${fmt(LF.ratio, 2)}x and the three-table join ${fmt(L.e3.join.ratio, 2)}x: the overhead grows with the rows read.` : "") + `</li>` : "") +
-    `<li>Old snapshots: a transaction that began before a withdrawal sees the rows until it ends, even after they are
+    `<li>Old snapshots: a transaction that began before a withdrawal can keep seeing the rows until its declared bound (5 s unless the session says otherwise) ends it, or until it ends, even after they are
       erased. Erased means no transaction starting after the deletion can see them.</li>` +
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
@@ -785,6 +814,7 @@ $("#s-run").addEventListener("click", scale);
 $("#a-run").addEventListener("click", audit);
 $("#v-run").addEventListener("click", verify);
 $("#q-run").addEventListener("click", runQuery);
+$("#st-run").addEventListener("click", stale);
 document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
 // ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
 // who wants the page ready before the room arrives. Each still runs live.
@@ -795,6 +825,7 @@ async function autorun() {
     if (what === "withdraw") await withdraw(arg);
     if (what === "scale") await scale();
     if (what === "audit") await audit();
+    if (what === "stale") await stale();
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
