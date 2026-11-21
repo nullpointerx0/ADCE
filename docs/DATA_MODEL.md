@@ -346,6 +346,8 @@ Genesis entry uses `repeat('0',64)` as `prev_hash`.
 
 **The withdrawal fence (F1, migration 027, built 2026-11-21).** `consent.withdrawal_fence (fence_id, artefact_id, lineage_id, fenced_at, fence_xid xid8, decided jsonb, processed_at, sessions_seen, sessions_actioned, action)`, no foreign key. A SECURITY DEFINER trigger on `consent_artefact` (`AFTER UPDATE OF status`, when the status becomes WITHDRAWN) writes one row with `pg_current_xact_id()`, so every path that withdraws fences. The role `adce_fence` has SELECT and a column-level UPDATE on it (`decided, processed_at, sessions_seen, sessions_actioned, action`), INSERT on `consent_event`, and nothing else; `pg_signal_backend` and `pg_read_all_stats` are granted by `make migrate` as the bootstrap superuser, `WITH INHERIT TRUE` because the role is NOINHERIT. `FENCED` is a new `event_type` (migration 026).
 
+**The constraint registry (F2, migration 028, built 2026-11-21).** `consent.sealed_constraint (table_name, constraint_name, class, resolution, reason, undo_sql, registered_at)`: every constraint the planner touched, with why and the SQL that undoes it (for the tests). `adce_app` can read the first five columns. The analyser (`python -m adce.seal.analyser`) classifies every constraint on a governed table; `make seal-check` is invariant checks 9 and 10. The primary keys of the four governed tables are no longer insertable or updatable by `adce_app`; each of the three foreign keys between governed tables has an AFTER trigger `zz_f2_<constraint>` and a generated function `consent.f2_check_<constraint>()` beside it.
+
 ## 9. Grants
 
 ```sql

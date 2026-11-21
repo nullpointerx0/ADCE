@@ -1,8 +1,9 @@
 """The constraint channel analyser (F2, FEATURES_V2.md).
 
     python -m adce.seal.analyser            print every constraint on a governed table, classified
-    python -m adce.seal.analyser check      invariant check 9: exit 1 if a channel is open or a
-                                            unique constraint is neither lineage-prefixed nor registered
+    python -m adce.seal.analyser check      invariant checks 9 and 10: exit 1 if a channel is open, a
+                                            unique constraint is neither lineage-prefixed nor registered,
+                                            or a sealing trigger function writes or returns a value
 
 PostgreSQL does not apply row security to unique and referential-integrity checks. A session that may
 write a row can use them to ask whether a row it may not read exists. The analyser reads ``pg_constraint``,
@@ -160,8 +161,29 @@ def check9(conn: psycopg.Connection, role: str = ROLE) -> list[str]:
     return sorted(set(problems))
 
 
+def check10(conn: psycopg.Connection) -> list[str]:
+    """Invariant check 10: the sealing trigger functions on governed tables return ``trigger`` and write nothing.
+
+    Crude on purpose (TESTING_V2.md): it reads ``pg_proc.prosrc`` for INSERT, UPDATE and DELETE, which these
+    functions, whose only effect is to raise or not raise, have no reason to contain.
+    """
+    problems = []
+    rows = conn.execute(
+        """SELECT t.tgrelid::regclass::text, t.tgname, p.proname, p.prorettype::regtype::text, p.prosrc
+           FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+           WHERE NOT t.tgisinternal AND t.tgname LIKE %s AND t.tgrelid::regclass::text LIKE %s""",
+        (TRIGGER_PREFIX + "%", GOVERNED_SCHEMA + ".%")).fetchall()
+    for table, trigger, function, returns, source in rows:
+        if returns != "trigger":
+            problems.append(f"{table}.{trigger}: function {function} returns {returns}, not trigger")
+        for word in ("INSERT", "UPDATE", "DELETE"):
+            if word in source.upper().replace("INSERT OR UPDATE", ""):
+                problems.append(f"{table}.{trigger}: function {function} contains {word}")
+    return problems
+
+
 def main_exit_code(conn: psycopg.Connection) -> int:
-    return 1 if check9(conn) else 0
+    return 1 if (check9(conn) or check10(conn)) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -170,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     with psycopg.connect(config.owner_dsn()) as conn:
         if args.command == "check":
-            problems = check9(conn)
+            problems = check9(conn) + check10(conn)
             for line in problems:
                 print(line)
             print("constraint channels: sealed" if not problems else f"constraint channels: {len(problems)} problem(s)")

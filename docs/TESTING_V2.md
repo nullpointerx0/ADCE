@@ -54,7 +54,7 @@ Specified in FEATURES_V2.md per feature. Collected here as a checklist, with the
 
 **Group G, F1 bounded staleness** (built 2026-11-21: `tests/adversarial/test_f1_staleness.py`, 31 tests, the eight cases below plus the access-path and limit tests; M11 detected): F1.1 to F1.8. **Required: F1.1, F1.2, F1.5, F1.7.** F1.2 asserts the limitation still exists inside the bound, and a suite that omits it is claiming more than the system does. F1.7 is the degenerate case and the one most likely to fail open.
 
-**Group H, F2 constraint sealing:** F2.1 to F2.8. **Required: F2.2, F2.5, F2.6, F2.8.** F2.5 asserts the residual one-bit leak rather than denying it. F2.8 is the regression test, and sealing that opens a read path would be a worse bug than the channel it closed.
+**Group H, F2 constraint sealing** (built 2026-11-21: `tests/adversarial/test_f2_sealing.py`, 22 tests; checks 9 and 10 in `adce.seal.analyser`; the F2 mutations below are detected): F2.1 to F2.8. As built: F2.4 and F2.5 use the real class 3 member of this schema, the delete direction of a foreign key, because no global unique constraint exists to test; F2.6 is run through `adce.db.errors` and the API handler, not at the database. **Required: F2.2, F2.5, F2.6, F2.8.** F2.5 asserts the residual one-bit leak rather than denying it. F2.8 is the regression test, and sealing that opens a read path would be a worse bug than the channel it closed.
 
 **Group I, F3 crypto-shredding:** F3.1 to F3.7. **Required: F3.2, F3.3, F3.5.** F3.3 is the feature's entire claim.
 
@@ -63,6 +63,8 @@ Specified in FEATURES_V2.md per feature. Collected here as a checklist, with the
 **Group K, F5 time travel:** F5.1 to F5.8. **Required: F5.2, F5.4, F5.7, F5.8.** F5.2 must run over a direct database connection, not through the API, because the guardrail has to live in the predicate and an API-level test would pass even if it did not.
 
 ## 5. Mutations
+
+**F2 sealing mutations (2026-11-21, in `tests/adversarial/test_f2_sealing.py`, each detected):** re-grant INSERT on a primary key column (two variants); drop the reference check from a foreign key (two variants); a reference check that answers a hidden parent differently from a missing one (found by the oracle comparison, not the analyser); a trigger function that writes (check 10); a normaliser that leaves a detail. The verifier's own mutation table (M1 to M17) is about the read predicate and is unchanged by F2.
 
 Added to POLICY_COMPILER section 7's tables.
 

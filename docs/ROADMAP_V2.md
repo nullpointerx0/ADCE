@@ -101,7 +101,7 @@ None of F1 to F5 has code, tables, roles or tests as of 2026-11-20. Under the ti
 
 Ordered by what each one blocks. F1 and F5 touch `semantics.py`, so they land while M6 is active rather than after it.
 
-1. **F2 first** (week 10). It touches no predicate and no proof, so it is the one feature that cannot destabilise M6. Analyser, planner, generated migration, error normalisation, checks 9 and 10, group H
+1. **F2 first (built 2026-11-21, branch `v2/f2-sealing`)** (week 10). It touches no predicate and no proof, so it is the one feature that cannot destabilise M6. Analyser, planner, generated migration, error normalisation, checks 9 and 10, group H
 2. **F1 second (built 2026-11-21, branch `v2/f1-staleness`)** (weeks 10 to 11). New conjunct kind, fence table, fence worker, role `adce_fence`, mutation M11, group G
 3. **F5 third** (weeks 11 to 12). History tables for the artefact and its purposes and categories, trigger, role `adce_auditor`, as-of conjunct with the `current_user` guard inside the predicate, replay endpoint, mutation M15, group K
 4. **F4 if time** (week 12). `principal_id` on governed rows, resolution rules R1 to R6, conflict ledger, two-quantifier predicate, mutations M12 to M14, group J

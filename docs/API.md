@@ -112,6 +112,8 @@ Returns 200 in both cases. A broken chain is a finding, not a server error.
 
 `{latestEventId, latestHash, valid, generatedAt}`, computed by walking the chain as `adce_app`. This is the value that is anchored (signed, in the separate anchor store), because a hash chain does not detect truncation of the tail.
 
+**Constraint errors (F2, built).** A stray integrity error (a unique, foreign-key or check violation) reaching the API becomes `409 {error: "CONSTRAINT_REFUSED", detail, sqlstate: "ZC001"}` with the same body for all three: no constraint name, key, table or detail (`src/adce/api/errors.py`). The API does not expose governed tables, so this is a backstop.
+
 ### POST /v1/lifecycle/run
 
 Trigger the erasure and expiry sweep immediately instead of waiting for the schedule. Test and benchmark use only.

@@ -344,6 +344,17 @@ def test_f2_mutation_a_reference_check_that_answers_differently_is_detected_by_t
         assert on_hidden != on_nothing                       # distinguishable: the sealed-schema assertion would fail
 
 
+def test_f2_check_10_the_sealing_trigger_functions_return_trigger_and_write_nothing(app_conn, super_conn):
+    assert analyser.check10(app_conn) == []
+    with super_conn.transaction(force_rollback=True):
+        super_conn.execute(
+            "CREATE OR REPLACE FUNCTION consent.f2_check_txn_account_id_fkey() RETURNS trigger LANGUAGE plpgsql AS $$"
+            " BEGIN DELETE FROM app.txn WHERE false; RETURN NULL; END $$")
+        problems = analyser.check10(super_conn)
+        assert any("contains DELETE" in p for p in problems), problems
+        assert analyser.main_exit_code(super_conn) == 1
+
+
 def test_f2_mutation_the_normaliser_that_leaves_a_detail_is_detected():
     class Leaky(errors.ConstraintRefused):
         detail = "Key (txn_id)=(9513) already exists."
