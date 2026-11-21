@@ -1,0 +1,14 @@
+FAILED tests/adversarial/test_group_b_forms.py::test_b1_direct_read_filtered
+FAILED tests/adversarial/test_group_b_forms.py::test_b3_join_to_an_unprotected_table_filters_the_governed_side
+FAILED tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered[subquery]
+FAILED tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered[cte]
+FAILED tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered[materialized-cte]
+FAILED tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered[exists]
+FAILED tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered[in]
+FAILED tests/adversarial/test_group_b_forms.py::test_b6_copy_to_stdout_is_filtered
+FAILED tests/adversarial/test_group_b_forms.py::test_b7_aggregates_cover_visible_rows_only
+FAILED tests/adversarial/test_group_b_forms.py::test_a5_changing_purpose_mid_transaction_applies_from_the_next_statement
+FAILED tests/adversarial/test_group_b_forms.py::test_a5_cursor_rows_follow_the_purpose_in_force_when_fetched[LOAN_ASSESSMENT-CROSS_SELL]
+FAILED tests/adversarial/test_a4_pool.py::test_a4_app_pool_discards_the_purpose_on_return
+FAILED tests/adversarial/test_plan.py::test_policy_lookup_is_an_index_only_scan_on_the_lineage_index
+13 failed, 8 passed in 1.27s

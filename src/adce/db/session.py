@@ -86,3 +86,24 @@ def pooled_purpose_session(pool: ConnectionPool, purpose: str) -> Iterator[psyco
     code = require_purpose(purpose)
     with pool.connection() as conn, purpose_transaction(conn, code):
         yield conn
+
+
+def discard_all(conn: psycopg.Connection) -> None:
+    """Pool reset hook: drop every session-level setting before reuse (TESTING.md A4).
+
+    SET LOCAL already ends with its transaction. This covers code that used a
+    plain SET, which would otherwise outlive the request and be inherited by
+    the next one to check the connection out. DISCARD ALL cannot run inside a
+    transaction block, so it runs in autocommit and the mode is restored.
+    """
+    autocommit = conn.autocommit
+    conn.autocommit = True
+    try:
+        conn.execute("DISCARD ALL")
+    finally:
+        conn.autocommit = autocommit
+
+
+def app_pool(dsn: str, **kwargs) -> ConnectionPool:
+    """A connection pool whose connections are reset with DISCARD ALL on return."""
+    return ConnectionPool(dsn, reset=discard_all, **kwargs)

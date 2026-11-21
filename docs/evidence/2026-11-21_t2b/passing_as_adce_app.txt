@@ -1,0 +1,22 @@
+tests/adversarial/test_group_b_forms.py::test_b1_direct_read_filtered PASSED
+tests/adversarial/test_group_b_forms.py::test_b2_plain_view_runs_as_its_owner_and_invoker_view_as_the_reader PASSED
+tests/adversarial/test_group_b_forms.py::test_b2_no_view_over_a_governed_table_exists PASSED
+tests/adversarial/test_group_b_forms.py::test_b3_join_to_an_unprotected_table_filters_the_governed_side PASSED
+tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered
+tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered
+tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered
+tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered
+tests/adversarial/test_group_b_forms.py::test_b4_subquery_cte_and_exists_filtered
+tests/adversarial/test_group_b_forms.py::test_b6_copy_to_stdout_is_filtered PASSED
+tests/adversarial/test_group_b_forms.py::test_b7_aggregates_cover_visible_rows_only PASSED
+tests/adversarial/test_group_b_forms.py::test_b8_table_and_select_star_filtered_identically PASSED
+tests/adversarial/test_group_b_forms.py::test_b9_no_materialised_view_over_a_governed_table PASSED
+tests/adversarial/test_group_b_forms.py::test_b9_detects_a_materialised_view PASSED
+tests/adversarial/test_group_b_forms.py::test_a5_changing_purpose_mid_transaction_applies_from_the_next_statement PASSED
+tests/adversarial/test_group_b_forms.py::test_a5_cursor_rows_follow_the_purpose_in_force_when_fetched
+tests/adversarial/test_group_b_forms.py::test_a5_cursor_rows_follow_the_purpose_in_force_when_fetched
+tests/adversarial/test_a4_pool.py::test_a4_control_plain_pool_leaks_a_session_purpose PASSED
+tests/adversarial/test_a4_pool.py::test_a4_app_pool_discards_the_purpose_on_return PASSED
+tests/adversarial/test_plan.py::test_policy_lookup_is_an_index_only_scan_on_the_lineage_index PASSED
+tests/adversarial/test_plan.py::test_detects_a_missing_lineage_index PASSED
+============================= 21 passed in 1.70s ==============================

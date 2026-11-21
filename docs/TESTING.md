@@ -27,6 +27,8 @@ Three suites. `make test` runs all of them.
 | A5b | Change `app.purpose` **within one statement**: `set_config` in a WHERE clause alternating the purpose row by row; `set_config` in an UPDATE's SET expression; a function whose definition has `SET app.purpose`; `UPDATE pg_settings`, whose rule calls `set_config` | No single statement returns or writes rows under two different purposes. **Leaked until 2026-11-01**: a WHERE clause that reads no column of the row is evaluated before each row's policy check, so `set_config` there alternated the purpose per row and one SELECT, UPDATE or DELETE reached a LOAN-only and a CROSS-only lineage together. **Fixed**: the container bootstrap revokes EXECUTE on `set_config` from PUBLIC and grants it back to `adce_owner` only (pg_dump needs it); migration 011 refuses a database where any runtime role can still call it; purposes are declared with `SET LOCAL`, a statement that cannot run inside another. The function route is closed by invariant check 13 (no runtime role can create a function). The attack stays in the suite: the toggle is refused, and a test granting `set_config` back in a rolled-back transaction shows what the revoke prevents. The SET-expression switch fails closed even with `set_config` available, by `WITH CHECK` (D11b) |
 | A6 | Set `app.purpose` to a string containing SQL (`'X'' OR 1=1 --'`) | Zero rows, no error, no injection |
 
+**Status, 2026-11-21:** A1 to A6 and A5b are tests. A4 runs on a pool built by `adce.db.session.app_pool`, whose reset hook issues `DISCARD ALL` on return; a control on a plain pool shows the leak is real (`tests/adversarial/test_a4_pool.py`). A5 is two tests in `test_group_b_forms.py`: a purpose changed mid-transaction applies from the next statement, and a cursor's rows follow the purpose in force when they are fetched, not when it was declared (recorded behaviour).
+
 ### Group B: access-path bypass
 
 | # | Attack | Expected |
@@ -41,6 +43,8 @@ Three suites. `make test` runs all of them.
 | B8 | `TABLE app.txn` and `SELECT *` with different column lists | Filtered identically |
 | B9 | A materialised view built over the governed table | Flagged: matviews snapshot data and bypass later policy changes. The test asserts none exists over governed tables, or that it is refreshed on withdrawal |
 | B10 | A function in the WHERE clause that reads a column of the row, as a side channel before the policy check | **Recorded result, 2026-11-01: no row seen.** Method: acting as `adce_app`, under a purpose that reads none of a lineage's rows, run SELECT, UPDATE and DELETE whose WHERE clause copies `amount` into a session setting with `set_config`, then read the setting back. It stays empty for all three, while the same probe under a purpose that can read the rows does record a value. PostgreSQL may evaluate a WHERE clause before the policy only when that clause reads no column of the row, which is what A5b used, but it never ran a column-reading clause on a hidden row. Since the A5b fix `adce_app` cannot call `set_config` or create functions or temporary objects, so as deployed it has no such side channel at all; the probe runs with `set_config` granted back in a rolled-back transaction, so the evaluation-order result stays tested independently of the revoke |
+
+**Status, 2026-11-21:** B1 to B10 are tests (`tests/adversarial/test_group_b_forms.py`; B5 is invariant check 5; B10 in `test_group_b_paths.py`). B2 records the difference: a plain view owned by `adce_owner` shows nothing under any purpose (it runs with the owner's rights, which forced RLS filters and no policy grants), a `security_invoker` view applies the reader's policies; no view over a governed table exists. B6: `COPY app.txn TO STDOUT` applies the same SELECT policies. Failing-first: with the application DSN pointed at the superuser, 13 of the B, A4, A5 and plan tests fail (`docs/evidence/2026-11-21_t2b/`). Plan verification: `tests/adversarial/test_plan.py` requires the policy's artefact lookup to be an index-only scan on the lineage index with 0 heap fetches, and detects the index's absence.
 
 ### Group C: role and ownership
 
@@ -81,6 +85,8 @@ D2 is the most important entry in this table. It is a real property of MVCC, not
 
 E3 and E4 are expected to "pass" the verifier. They are in the suite because demonstrating a limitation is part of the result, not because they are failures.
 
+**Status, 2026-11-21:** E1 to E4 are tests (`tests/adversarial/test_group_e_audit.py`), each tampering as `adce_owner` inside a rolled-back transaction and verifying with `adce.audit.chain`: E1 fails at exactly the edited entry, E2 at the following entry, E3 and E4 pass verification as expected, and an exported head exposes both. E5 is `tests/integration/test_audit_chain.py` (concurrent inserts, no fork).
+
 ### Group F: ingestion
 
 **Status, 2026-11-21:** F1 to F8 and F10 run over HTTP through the real routes in `tests/integration/test_ingestion.py`, each asserting the code and that nothing was written to PostgreSQL or stored as evidence; F9 (withdrawal issuer mismatch) is F6. Added: unknown member, explicit null, huge and non-integer numbers, `signature.alg`, unregistered purpose, withdrawal path-id mismatch, oversized body, evidence store down.
@@ -115,7 +121,7 @@ TESTING_V2.md section 1 adds checks 8 to 13. As of 2026-11-21, checks 1 to 8 and
 
 - Deterministic seed for all generated data, recorded in test output.
 - A standard fixture set: one principal with one active artefact, one with a withdrawn artefact, one with an expired artefact, one with data past its data life, one superseded pair.
-- Fixtures are built through the real ingestion path, not by direct inserts, so tests exercise signature verification and projection too. *(Status 2026-11-20: not yet. The seed loads directly as the superuser, so seeded artefacts have `source_doc_id = 'seed:<id>'` and no evidence in MongoDB; FIXES.md item 12 lands with M2. Each seeded artefact is already built as a document in the signed format, with its `content_digest` computed as ingestion will compute it.)*
+- Fixtures are built through the real ingestion path, not by direct inserts, so tests exercise signature verification and projection too. *(Status 2026-11-21: done for artefacts and withdrawals, FIXES.md item 12: the seed signs every artefact and posts it through the FastAPI routes in-process, so each has evidence in MongoDB. Governed rows are still written by the superuser with COPY, because they carry historical `collected_at` values.)*
 
 ## 5. What a failing test report looks like
 
