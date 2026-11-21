@@ -66,8 +66,7 @@ INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
 RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
 # E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
 RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
-# E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
-RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
+E1_MATRIX = sorted(ROOT.glob("docs/evidence/*_e1/matrix.json"))
 
 
 def live(script, *args):
@@ -87,6 +86,14 @@ def results():
         larger = json.loads(RESULTS_LARGE[-1].read_text(encoding="utf-8"))
         larger["path"] = str(RESULTS_LARGE[-1].relative_to(ROOT)).replace("\\", "/")
         data["larger"] = larger
+    return data
+
+
+def e1():
+    if not E1_MATRIX:
+        return {"error": "no E1 matrix under docs/evidence/*_e1/; run make e1"}
+    data = json.loads(E1_MATRIX[-1].read_text(encoding="utf-8"))
+    data["path"] = str(E1_MATRIX[-1].relative_to(ROOT)).replace("\\", "/")
     return data
 
 
@@ -242,6 +249,10 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/live/withdraw":
                 extra = ["--large"] if args.get("source") == "large" else []
                 self.send(200, json.dumps(live("live_withdraw.py", *extra)), "application/json")
+            elif url.path == "/api/live/audit":
+                self.send(200, json.dumps(live("live_audit.py")), "application/json")
+            elif url.path == "/api/e1":
+                self.send(200, json.dumps(e1()), "application/json")
             elif url.path == "/api/live/scale":
                 self.send(200, json.dumps(live("live_scale.py")), "application/json")
             elif url.path == "/api/results":

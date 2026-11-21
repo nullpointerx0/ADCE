@@ -172,9 +172,9 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 **Withdraw, live.** Ingests a fresh signed artefact over HTTP, opens a REPEATABLE READ transaction that reads its rows, withdraws it over HTTP, runs the erasure worker for that one task, and shows what the old and a new transaction see after each step. With the large seed loaded, the second button withdraws the existing person with the most transactions instead (thousands of rows). Timings are one run, N = 1.
 
-**Signed ingestion and the verifier.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample.
+**Signed ingestion, the verifier, the audit chain.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample; the audit chain verified, then edited inside a rolled-back owner transaction to show where verification breaks.
 
-**Measured results.** Read from the committed benchmark summary under `docs/evidence/`; nothing is typed into the page.
+**Measured results and E1.** Read from the committed benchmark summaries and the E1 matrix under `docs/evidence/`; nothing is typed into the page.
 
 **Scale.** People by the state of their current consent, and the same `count(*)` over `app.txn` under each declared purpose, rows visible beside rows that exist. The elapsed time is a single run, not a benchmark. Meant for the large seed; works on either.
 

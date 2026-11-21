@@ -137,6 +137,7 @@
     <li><a href="#withdraw">Withdraw, live</a></li>
     <li><a href="#ingest">Signed ingestion</a></li>
     <li><a href="#verifier">The verifier</a></li>
+    <li><a href="#audit">The audit chain</a></li>
     <li><a href="#results">Measured results</a></li>
     <li><a href="#scale">Scale</a></li>
     <li><a href="#ask">Ask it yourself</a></li>
@@ -193,6 +194,15 @@
       <button id="v-run">Prove</button>
     </div>
     <div id="v-out" aria-live="polite"></div>
+  </section>
+
+  <section id="audit">
+    <h2>The audit chain: verify it, then tamper with it</h2>
+    <p class="say">Every consent event is hashed onto the one before it. The button verifies the whole chain, then,
+      as the table owner and inside a transaction that is always rolled back, edits one entry and verifies again.
+      A second rolled-back edit also recomputes that entry's own hash.</p>
+    <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
+    <div id="a-out"></div>
   </section>
 
   <section id="results">
@@ -437,6 +447,7 @@ async function results() {
     `<p class="say">A REPEATABLE READ transaction opened before the withdrawal kept reading the rows for its whole
       ${fmt(e2.rr_hold_s, 1)} s hold in ${e2.rr_held_full_hold_runs} of ${e2.warm} runs, and read them after the erasure had
       committed in ${e2.rr_runs_reading_after_erasure} of ${e2.warm}.</p>` +
+    `<div id="r-e1"></div>` +
     `<h3>Limitations</h3><ul class="limits">` +
     (f ? `<li>Aggregates over a whole governed table cost ${fmt(f.ratio, 2)}x the unenforced query in this run, because
       every row read pays one consent lookup. A one-row lookup costs ${fmt(p.ratio, 2)}x.` +
@@ -449,6 +460,54 @@ async function results() {
     `<li>One machine, one client, idle load; E2 at one data size, E3 at two. Load levels, withdrawal rates and the run without
       supporting indexes are not measured.</li>` +
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>`;
+}
+
+/* The audit chain */
+async function audit() {
+  const b = $("#a-run");
+  b.disabled = true; $("#a-status").textContent = "Running…"; $("#a-out").innerHTML = "";
+  try {
+    const d = await getJSON("/api/live/audit");
+    if (d.error) throw new Error(d.error);
+    const v = d.verify, e = d.edit, r = d.edit_and_rehash, a = d.after_rollback;
+    const verdict = (x) => x.valid ? `<span class="verdict ok">valid</span>` : `<span class="verdict no">broken</span>`;
+    $("#a-out").innerHTML =
+      `<p>${verdict(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head to anchor outside the database:
+        <code translate="no">${esc(v.latestHash)}</code> (event ${esc(v.latestEventId)}).</p>` +
+      `<p>${verdict(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
+        verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.
+        ${esc(e.result.reason || "")}.</p>` +
+      `<p>${verdict(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
+        <strong>${esc(r.result.firstBadEventId)}</strong>, the entry after it (${esc(r.next_event_id)}).</p>` +
+      `<p>${verdict(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact.</p>` +
+      `<p class="small">${esc(d.limits)}</p>`;
+    $("#a-status").textContent = "";
+  } catch (err) { $("#a-status").innerHTML = `<span class="err" role="alert">${esc(err.message)}</span>`; }
+  finally { b.disabled = false; }
+}
+
+/* E1, in the results area */
+async function e1() {
+  let d;
+  try { d = await getJSON("/api/e1"); } catch (err) { return `<p class="err">${esc(err.message)}</p>`; }
+  if (d.error) return `<p class="small">${esc(d.error)}</p>`;
+  const roles = ["adce_app", "adce_owner", "superuser"];
+  const states = ["active", "withdrawn", "expired", "past_data_life", "superseded"];
+  const attacks = [...new Set(d.cells.map((c) => c.attack))];
+  const short = {"blocked": "blocked", "visible (control)": "visible", "documented leak": "superuser", "leak": "LEAK"};
+  const rows = attacks.flatMap((at) => roles.map((ro, i) => {
+    const s = d.cells.find((c) => c.attack === at);
+    return `<tr>${i === 0 ? `<td rowspan="3">${esc(at)}: ${esc(s.attempt)}</td>` : ""}<td translate="no">${esc(ro)}</td>` +
+      states.map((st) => {
+        const c = d.cells.find((x) => x.attack === at && x.role === ro && x.state === st);
+        return c ? `<td class="num">${c.observed}/${c.expected} ${esc(short[c.outcome] || c.outcome)}${c.test_result === "passed" ? "" : " FAILED"}</td>` : "<td>not run</td>";
+      }).join("") + `</tr>`;
+  })).join("");
+  return `<h3>E1: the attack catalogue by role and artefact state</h3>` +
+    `<p class="say">${d.passed} of ${d.total} cells passed. Each cell is observed over expected visible rows of one
+      fixture person, from the test run's own report (commit <code translate="no">${esc(d.commit.slice(0, 7))}</code>,
+      <code translate="no">${esc(d.path)}</code>). The superuser sees everything: row-level security does not apply to it.</p>` +
+    `<div class="scroll"><table><tr><th>Attack</th><th>Role</th>${states.map((s) => `<th>${esc(s.replace(/_/g, " "))}</th>`).join("")}</tr>${rows}</table></div>`;
 }
 
 /* Scale */
@@ -535,6 +594,7 @@ $("#refresh").addEventListener("click", refresh);
 $("#wd-run").addEventListener("click", () => withdraw());
 $("#wd-large").addEventListener("click", () => withdraw("large"));
 $("#s-run").addEventListener("click", scale);
+$("#a-run").addEventListener("click", audit);
 $("#v-run").addEventListener("click", verify);
 $("#q-run").addEventListener("click", runQuery);
 document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
@@ -546,6 +606,7 @@ async function autorun() {
     const [what, arg] = item.split(":");
     if (what === "withdraw") await withdraw(arg);
     if (what === "scale") await scale();
+    if (what === "audit") await audit();
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
@@ -554,7 +615,8 @@ async function autorun() {
 }
 refresh();
 scale();
-results().then(() => init()).then(autorun)
+results().then(async () => { const el = $("#r-e1"); if (el) el.innerHTML = await e1(); })
+  .then(() => init()).then(autorun)
   .catch((e) => { document.querySelector("main").insertAdjacentHTML("afterbegin", `<p class="err" role="alert">${esc(e.message)}</p>`); });
 </script>
 </body>
