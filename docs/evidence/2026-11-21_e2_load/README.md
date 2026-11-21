@@ -2,6 +2,20 @@
 
 `python -m bench.e2_load` (defaults), run `20261121T073400Z-e2load`, commit `0b15d1a`, clean working tree at the start, seed 20261005, PostgreSQL 17.11, one machine (Windows 11, Docker Desktop, 24 logical CPUs). **Preliminary**: one run per cell, and N per cell is the withdrawal rate times 60 s. Medians with min and max; no percentiles. Every number below is copied from `20261121T073400Z-e2load/summary.md`, which the script generated from `raw/`.
 
+## What each E2 run times, side by side
+
+| | Idle run (S4, `python -m bench.run`) | Load run (`python -m bench.e2_load`) |
+|---|---|---|
+| L1 times | withdrawal commit to the first zero-row read by a poller that already holds an open connection and starts a new transaction per read, so connection setup is not in it | withdrawal commit to the first zero-row read on a new connection opened after the response, so connection setup is in it |
+| L3a times | withdrawal commit to rows deleted and committed, with the erasure worker started straight after the response | the same end point, but the worker is started only after that first zero-row read, so L3a includes L1 |
+| Load | none: one client, nothing else running | 0, 4 or 8 reader clients, a quarter of them long REPEATABLE READ readers |
+| Withdrawal rate | one after another, back to back | 6, 30 or 120 per minute for 60 s |
+| N | 39 warm runs and 1 cold run, one run | 6, 30 or 120 per cell, one run per cell |
+| L1 median (min, max) | 0.0051 s (0.0013, 0.0082) | 0.0174 to 0.0234 s across the nine cells; the largest single value is 0.0498 s |
+| L3a median (min, max) | 0.0297 s (0.0264, 0.0498) | 0.0484 to 0.0669 s across the nine cells; the largest single value is 0.1067 s |
+
+The two are different measures. The load run's "idle" row (0 clients) is not the S4 idle run: it uses the load run's harness. Do not read one table as a re-measurement of the other. Part of the gap in L3a is not explained: L1's extra connection setup and L3a including L1 account for some of it, and the rest is not established.
+
 ## Design
 
 - Load levels from a calibration (plain READ COMMITTED readers, reads per second at 1, 2, 4, 8, 16 and 32 clients: 436, 853, 1,643, 2,442, 2,361, 2,304): idle 0 clients, moderate 4 (the smallest count reaching 50% of the best throughput), saturated 8 (90%).

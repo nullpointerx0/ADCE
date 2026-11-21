@@ -113,7 +113,7 @@ What exists today, and what does not:
 | `src/adce/compiler/install.py` | **Built.** Renders that definition into SQL and installs it as RLS policies |
 | `src/adce/verifier/` | **Built (Phase 2).** Parses the stored policy text, encodes it in SMT, proves it against `spec.py`, decodes counterexamples, runs the mutation suite |
 | Z3 | **Built in.** `z3-solver==5.3.3.0`, pinned in `pyproject.toml` |
-| Benchmark harness | **Built (S4), preliminary results.** `bench/` (`make bench`): E2 withdrawal path and E3 read overhead at one client and idle load; E2 again under three load levels and three withdrawal rates (`bench.e2_load`); E3 arms 3 and the large seed; E3 arm 4 is not measured |
+| Benchmark harness | **Built (S4), preliminary results.** `bench/` (`make bench`): E2 withdrawal path and E3 read overhead at one client and idle load; a separate E2 harness under three load levels and three withdrawal rates (`bench.e2_load`), whose numbers are not comparable with the idle run's; E3 arms 3 and the large seed; E3 arm 4 is not measured |
 
 `make migrate` installs the policies, reads them back from `pg_policy`, proves them, and commits only if all are FAITHFUL. On 2026-11-20 it printed:
 
@@ -710,6 +710,8 @@ Built since 2026-11-21: every step above. The erasure worker deletes children be
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary: one client, idle load, 39 warm runs, medians with min and max): withdrawal commit to the first new query returning zero rows, median 0.0051 s (min 0.0013, max 0.0082); withdrawal commit to the rows deleted and committed with the worker started at once, median 0.0297 s (min 0.0264, max 0.0498). In a deployment the worker's polling interval adds to the second figure.
 
+The run under load (`docs/evidence/2026-11-21_e2_load/`) is a different measure, not a repeat of this one: its L1 uses a new connection after the response (this run's poller already holds one) and its erasure worker starts only after the first zero-row read, so its L3a includes L1. Its medians are higher (L1 0.0174 to 0.0234 s, L3a 0.0484 to 0.0669 s) and are not comparable with the figures above. Part of the L3a gap is not explained. A side-by-side table is in that folder's README.
+
 ---
 
 ## 9. Signing
@@ -1065,7 +1067,7 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 | M5 audit chain | **Done except the archive (2026-11-21)** | Hash trigger from the first event, one-row head, `UNIQUE (prev_hash)`, concurrency tested; `adce.audit.chain` walks the links and recomputes every hash; `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; group E attacks E1 to E4 | MongoDB `audit_archive`; anchoring the head outside the database is left to a deployment |
 | M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
 | M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
-| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`) and arm 3 without the supporting indexes (`2026-11-21_t2d/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E2 under load at three load levels and three withdrawal rates (`2026-11-21_e2_load/`); E4 at two data sizes and E5 repetitions (`2026-11-21_t2d/`); E5's mutation table | E3 arm 4, E5's complexity sweep |
+| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`) and arm 3 without the supporting indexes (`2026-11-21_t2d/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E2 under load at three load levels and three withdrawal rates (`2026-11-21_e2_load/`, a different harness from the idle run, not comparable with it); E4 at two data sizes and E5 repetitions (`2026-11-21_t2d/`); E5's mutation table | E3 arm 4, E5's complexity sweep |
 | M8 write-up | **Not started** | | |
 
 ### The five v2 features: all design, no code

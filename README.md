@@ -99,7 +99,11 @@ The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what t
 - A transaction opened before a withdrawal keeps seeing the rows until it ends, even after erasure.
 - Aggregates over a whole governed table cost 13.70x the unenforced query on the default seed (9,443 transactions) and 43.36x on the large seed (274,017); a three-table join 4.22x and 20.03x; a one-row lookup 1.00x and 1.12x. The cause: every row read pays one consent lookup, so the cost grows with the data.
 - The erasure role does not vacuum dead tuples, deliberately, and that time is not measured. Backups, replicas and the write-ahead log are not erased.
-- Every measurement is preliminary: one machine and one run per setting. E2 was measured at idle load (N = 39) and under load with up to 8 reader clients (N = 6 to 120 per cell); E3 at two data sizes by one client at idle load. The cache comparison is simulated.
+- Every measurement is preliminary: one machine and one run per setting. E2 was measured twice with different harnesses (an idle run, N = 39, and a load run with up to 8 reader clients, N = 6 to 120 per cell; they time different things and are not comparable, see the next heading); E3 at two data sizes by one client at idle load. The cache comparison is simulated.
+
+### Two E2 tables, two different measures
+
+The idle run (`docs/evidence/2026-11-21_s4/`, N = 39: L1 median 0.0051 s, L3a median 0.0297 s) and the load run (`docs/evidence/2026-11-21_e2_load/`, N = 6 to 120 per cell: L1 medians 0.0174 to 0.0234 s, L3a medians 0.0484 to 0.0669 s) are not the same measure and their numbers must not be compared. The load run's rows labelled "idle" have 0 reader clients and use the load run's harness; they are not the idle run. The idle run's poller already holds a connection, so its L1 has no connection setup, and its erasure worker starts straight after the response. The load run reads on a new connection, so its L1 includes setup, and it starts the worker only after that first zero-row read, so its L3a includes L1. Even so, part of the L3a gap is not explained. The side-by-side table is in `docs/evidence/2026-11-21_e2_load/README.md` and on the demo page's results section.
 
 ## The claim this project makes
 

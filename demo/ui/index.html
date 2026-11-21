@@ -567,7 +567,7 @@ async function results() {
     `<p class="say">A REPEATABLE READ transaction opened before the withdrawal kept reading the rows for its whole
       ${fmt(e2.rr_hold_s, 1)} s hold in ${e2.rr_held_full_hold_runs} of ${e2.warm} runs, and read them after the erasure had
       committed in ${e2.rr_runs_reading_after_erasure} of ${e2.warm}.</p>` +
-    (bench.load ? loadTable(bench.load) : "");
+    (bench.load ? loadTable(bench.load, e2.warm) : "");
   $("#r-limits").innerHTML =
     `<h4>Limitations</h4><ul class="limits">` +
     (f ? `<li>Aggregates over a whole governed table cost ${fmt(f.ratio, 2)}x the unenforced query in this run, because
@@ -578,14 +578,14 @@ async function results() {
       erased. Erased means no transaction starting after the deletion can see them.</li>` +
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
-    `<li>One machine and one run per setting; E2 was measured at idle load and under load, E3 at two data sizes by one client at idle load.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
+    `<li>One machine and one run per setting; E2 was measured twice with different harnesses (idle, and under load; not comparable), E3 at two data sizes by one client at idle load.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>` +
     `<h4>Scaling</h4><p class="say">The policy runs one consent lookup for every row a query reads, so the cost of a query that reads
       many rows grows with the number of rows read: ${f ? fmt(f.ratio, 2) + "x" : "n/a"} on the default seed${LF ? ` and ${fmt(LF.ratio, 2)}x on the large seed` : ""}
       for an aggregate over every transaction. Ways to reduce that cost are future work. None is built or measured.</p>`;
 }
 
-function loadTable(d) {
+function loadTable(d, warm) {
   const f = (x, k) => x && x.n ? fmt(x[k]) : "n/a";
   const rows = d.cells.map((c) => `<tr><td>${esc(c.level)}</td><td class="num">${c.clients} (${c.long_clients})</td>` +
     `<td class="num">${c.rate_per_min}</td><td class="num">${c.n}</td>` +
@@ -595,9 +595,16 @@ function loadTable(d) {
   return `<h4>The withdrawal path under load</h4>` +
     `<p class="say">Idle, moderate and saturated reader load (clients in brackets are long REPEATABLE READ readers, held
       ${esc(d.config.long_hold_s)} s), at three withdrawal rates, one run per cell, commit <code translate="no">${esc(d.commit.slice(0, 7))}</code>,
-      preliminary. Median with min and max, in seconds. Its values are higher than the idle table above and not comparable with
-      it: this run measures the first read from a new connection and starts the erasure worker after that read.
-      Source: <code translate="no">${esc(d.path.replace("summary.json", "summary.md"))}</code>.</p>` +
+      preliminary. Median with min and max, in seconds. Source: <code translate="no">${esc(d.path.replace("summary.json", "summary.md"))}</code>.</p>` +
+    `<div class="scroll"><table><caption>The idle table above and this load table time different things</caption>` +
+    `<tr><th></th><th>Idle table (one client, nothing else running)</th><th>Load table (below)</th></tr>` +
+    `<tr><th>L1 times</th><td>Commit to the first zero-row read by a poller that already holds a connection: no connection setup.</td>` +
+    `<td>Commit to the first zero-row read on a new connection opened after the response: setup included.</td></tr>` +
+    `<tr><th>L3a times</th><td>Commit to rows deleted and committed; the erasure worker starts straight after the response.</td>` +
+    `<td>The same end point, but the worker starts after the first zero-row read, so L3a includes L1.</td></tr>` +
+    `<tr><th>Load and rate</th><td>None; withdrawals back to back.</td><td>0, 4 or 8 reader clients; 6, 30 or 120 withdrawals per minute.</td></tr>` +
+    `<tr><th>Runs</th><td>${warm} warm runs, one run.</td><td>N = 6 to 120 per cell, one run per cell.</td></tr></table></div>` +
+    `<p class="say">The two are not comparable. The rows labelled idle in the load table have 0 reader clients and use the load harness; they are not the idle table. The load table's values are higher; part of the L3a gap is not explained.</p>` +
     `<div class="scroll"><table><tr><th>Load</th><th>Clients (long)</th><th>Withdrawals per minute</th><th>N</th>` +
     `<th>L1 median (min, max)</th><th>L3a median (min, max)</th><th>Withdrawals with a stale read</th></tr>${rows}</table></div>`;
 }
