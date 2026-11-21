@@ -81,7 +81,7 @@ def test_installed_policies_match_semantics(owner_conn):
                 )
                 assert installed == rendered, spec.name
                 compared += 1
-    assert compared == 6 * len(tables)
+    assert compared == 7 * len(tables)
 
 
 @pytest.mark.parametrize("assumption", semantics.ASSUMPTIONS, ids=lambda a: a.enforced_by)

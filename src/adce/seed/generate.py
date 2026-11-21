@@ -428,6 +428,7 @@ TRUNCATE = """
 TRUNCATE app.txn, app.loan_application, app.account, app.customer,
          consent.verification_result, consent.policy_version, consent.processing_log,
          consent.erasure_task, consent.consent_event, consent.withdrawal_fence, consent.artefact_category,
+         consent.consent_artefact_history, consent.artefact_purpose_history, consent.artefact_category_history,
          consent.artefact_purpose, consent.consent_artefact, consent.data_principal,
          consent.data_fiduciary, consent.consent_manager, consent.purpose
 RESTART IDENTITY

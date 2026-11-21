@@ -13,8 +13,8 @@ and the verdict on the target clause is compared with the expected one.
 are caught by signature verification, the document schema or the database,
 not by the proof, and each is exercised by the mechanism that catches it.
 
-M11 tests feature F1 and is built. M12 to M15 test features F4 and F5, which are not built;
-they stay in the table as deferred (gate decision G2-2, 2026-11-20).
+M11 tests feature F1 and M15 feature F5; both are built. M12 to M14 test feature F4, which is not
+built; they stay in the table as deferred (gate decision G2-2, 2026-11-20).
 
     python -m adce.verifier.mutate            print the table
     python -m adce.verifier.mutate --report   also write docs/evidence/
@@ -101,6 +101,8 @@ COMPILER = [
                      _using(lambda t: _swap(t, "days =>", "hours =>"))),
     CompilerMutation("M11", "drop the within_stale_bound conjunct (F1)", "txn_consent", SELECT, verifier.OVER,
                      _using(lambda t: _swap(t, STALE, ""))),
+    CompilerMutation("M15", "honour app.as_of for adce_app (its read policy becomes the auditor's)", "txn_consent", SELECT,
+                     verifier.OVER, _using(lambda t: semantics.authorises_read_as_of_sql(ROW, CATEGORY))),
     CompilerMutation("M16", "drop the evidence conjunct (condition 7) from create", "txn_app_insert",
                      ("adce_app", "INSERT", "WITH CHECK"), verifier.OVER, _check(lambda t: READ)),
     CompilerMutation("M17", "apply the evidence conjunct to UPDATE as well", "txn_app_update",
@@ -111,7 +113,6 @@ DEFERRED = [
     ("M12", "drop the retention NOT EXISTS", "OVER_PERMISSIVE", "F4"),
     ("M13", "intersect purposes across issuers instead of union", "UNDER_PERMISSIVE", "F4"),
     ("M14", "retention maximum instead of minimum", "OVER_PERMISSIVE", "F4"),
-    ("M15", "honour app.as_of for adce_app", "OVER_PERMISSIVE", "F5"),
 ]
 
 

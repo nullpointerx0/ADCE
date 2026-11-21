@@ -74,4 +74,4 @@ def test_dump_and_restore_as_owner(scratch_db, seeded):
         # Enforcement came across with the schema.
         assert restored.execute(
             "SELECT count(*) FROM pg_policy WHERE polrelid = 'app.txn'::regclass"
-        ).fetchone()[0] == 6
+        ).fetchone()[0] == 7

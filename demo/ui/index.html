@@ -211,6 +211,7 @@
 <div class="group"><p class="gname" id="g-try-it">Try it</p><ul aria-labelledby="g-try-it">
 <li><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdraw, live</span></a></li>
 <li><a href="#stale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>Stale readers</span></a></li>
+<li><a href="#asof"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>The past, judged</span></a></li>
 <li><a href="#seal"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg><span>Constraint probes</span></a></li>
 <li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
 <li><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>The verifier</span></a></li>
@@ -296,6 +297,21 @@
       its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B's connection is ended.</p>
       <p class="say">The worker's default action, cancel, does not end a session that is idle in a transaction. It may also end
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
+  </section>
+
+  <section id="asof" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>The past, judged: was that access authorised then?</h3></div><p class="shows"><b>What this shows.</b> The system keeps a history of artefact state. An auditor can name an instant and the same enforcement predicate answers as of then: allowed before a withdrawal, refused after it. The application role cannot do this.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw, then judge two instants</i>, then pick an instant and press <i>Replay</i>.</p>
+    <div class="row"><button id="as-run">Withdraw, then judge two instants</button><span class="small" id="as-status" aria-live="polite"></span></div>
+    <div class="result" id="as-out" aria-live="polite" data-label="Result"></div>
+    <div class="row" id="as-replay-row" hidden><label for="as-at">Replay the query as of</label><select id="as-at"></select><button id="as-replay">Replay</button></div>
+    <div class="result" id="as-replay-out" aria-live="polite" data-label="Replay"></div>
+    <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact, notes an instant, withdraws it over HTTP and notes a second instant.
+      As the auditor role, with the instant declared in <code translate="no">app.as_of</code> (whole epoch seconds), the same query is run twice.
+      The auditor's read policy is the enforcement predicate over the history tables at that instant, proved faithful to its own
+      specification. The application role is tried with the same setting and ignores it: its policies have no as-of branch.</p>
+      <p class="say">The history starts at migration 030; an artefact that had left ACTIVE before then has no earlier version, so an earlier
+      instant is refused. Erased rows cannot be judged, because nothing is left to evaluate the policy against. Setting the value as the
+      application role is not logged, because PostgreSQL has no hook on SET; a replay request made as another role is recorded.</p></details>
   </section>
 
   <section id="seal" class="panel">
@@ -505,6 +521,34 @@ async function stale() {
       `<p>${d.fence.reader_b_ended ? badge("ok", "SESSION ENDED") : badge("refused", "STILL OPEN")} The fence worker found ${d.fence.seen}
         stale session(s), ended ${d.fence.actioned}, and wrote ${d.fence.fenced_events} FENCED event(s) to the audit log.</p>` +
       `<p class="small">${esc(d.limits)}</p>`;
+  });
+}
+
+/* The past, judged */
+let asofRun = null;
+async function asof() {
+  const b = $("#as-run"), out = $("#as-out");
+  await busy(b, out, async () => {
+    const d = await getJSON("/api/live/asof");
+    if (d.error) throw new Error(d.error);
+    asofRun = d;
+    const rowsBadge = (r) => r === null || r === undefined ? "" : r > 0 ? badge("ok", `${r} rows`) : badge("zero", "0 rows");
+    const rows = d.steps.map((s) => `<tr><td>${esc(s.actor)}</td><td>${esc(s.what)}</td><td>${rowsBadge(s.rows)}</td><td>${esc(s.note)}</td></tr>`).join("");
+    out.innerHTML = `<div class="scroll"><table><caption>One run, N = 1: ${d.rows_written} transactions of a fresh artefact</caption>` +
+      `<tr><th>Who</th><th>What</th><th>Rows read</th><th>Note</th></tr>${rows}</table></div><p class="small">${esc(d.limits)}</p>`;
+    $("#as-at").innerHTML = `<option value="${d.instants.before}">just before the withdrawal (${d.instants.before})</option>` +
+      `<option value="${d.instants.after}">just after the withdrawal (${d.instants.after})</option>`;
+    $("#as-replay-row").hidden = false;
+  });
+}
+async function asofReplay() {
+  const b = $("#as-replay"), out = $("#as-replay-out");
+  if (!asofRun) return;
+  await busy(b, out, async () => {
+    const d = await getJSON(`/api/live/replay?lineage=${encodeURIComponent(asofRun.lineage)}&at=${encodeURIComponent($("#as-at").value)}`);
+    if (d.error) throw new Error(d.error);
+    out.innerHTML = `<p>${d.authorised ? badge("ok", "AUTHORISED") : badge("refused", "REFUSED")} as of ${esc(d.at)}: the enforcement predicate admitted ${esc(d.rowsVisibleThen)} rows of this lineage.</p>` +
+      `<p class="small">Version in force then: <code translate="no">${esc(d.artefactId)}</code>, status ${esc(d.statusThen)}; purposes ${esc(d.purposesThen.join(", "))}; categories ${esc(d.categoriesThen.join(", "))}.</p>`;
   });
 }
 
@@ -845,6 +889,8 @@ $("#v-run").addEventListener("click", verify);
 $("#q-run").addEventListener("click", runQuery);
 $("#st-run").addEventListener("click", stale);
 $("#sl-run").addEventListener("click", seal);
+$("#as-run").addEventListener("click", asof);
+$("#as-replay").addEventListener("click", asofReplay);
 document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
 // ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
 // who wants the page ready before the room arrives. Each still runs live.
@@ -857,6 +903,7 @@ async function autorun() {
     if (what === "audit") await audit();
     if (what === "stale") await stale();
     if (what === "seal") await seal();
+    if (what === "asof") await asof();
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));

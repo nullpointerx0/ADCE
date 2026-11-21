@@ -163,6 +163,35 @@ def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -
     return " AND ".join(f"({conjunct_sql(c, row, category)})" for c in outer) + f" AND {found}"
 
 
+# F5 (FEATURES_V2.md): the auditor's read predicate. The same six conditions as the application's, over the history
+# of artefact state instead of its current state, at the instant the session declares in app.as_of (integer epoch
+# seconds: the verifier models time as integers). Unset or empty, the instant is NULL and nothing is admitted; a
+# value that is not an integer raises; an instant after the evaluation instant admits nothing (refused, not
+# clamped to now). A version is valid at the instant when sys_from <= instant and sys_to is NULL or later.
+# There is no as-of branch in the application's policies, so the setting is inert for adce_app.
+AS_OF_SETTING = "app.as_of"
+AS_OF = f"to_timestamp(NULLIF(current_setting('{AS_OF_SETTING}', true), '')::bigint)"
+
+
+def _valid_at(alias: str) -> str:
+    return f"{alias}.sys_from <= {AS_OF} AND ({alias}.sys_to IS NULL OR {AS_OF} < {alias}.sys_to)"
+
+
+def authorises_read_as_of_sql(row: str, category: str) -> str:
+    """The read predicate evaluated as of ``app.as_of``, over the history tables (role adce_auditor, SELECT only)."""
+    cat = _category_literal(category)
+    return (
+        f"{AS_OF} <= {NOW} AND EXISTS (SELECT 1 FROM consent.consent_artefact_history a"
+        " JOIN consent.artefact_purpose_history ap ON ap.artefact_id = a.artefact_id"
+        f" WHERE (a.lineage_id = {row}.lineage_id) AND ({_valid_at('a')}) AND (a.status = 'ACTIVE')"
+        f" AND ({AS_OF} >= a.consent_start AND {AS_OF} < a.consent_expiry)"
+        f" AND (ap.purpose_code = {DECLARED_PURPOSE} AND {_valid_at('ap')})"
+        f" AND ({row}.collected_at + make_interval(days => a.data_life_days) > {AS_OF})"
+        " AND EXISTS (SELECT 1 FROM consent.artefact_category_history ac WHERE ac.artefact_id = a.artefact_id"
+        f" AND ac.category_code = {cat} AND {_valid_at('ac')}))"
+    )
+
+
 def authorises_read_sql(row: str, category: str) -> str:
     return authorised_sql(row, category, READ_CONDITIONS)
 

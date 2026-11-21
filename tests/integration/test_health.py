@@ -20,7 +20,7 @@ def test_health_counts_every_installed_policy_as_verified(owner_conn):
     assert len(tables) == 4
     categories = table_categories(owner_conn, tables)
     expected = sum(len(policy_specs(t, categories[t])) for t in tables)
-    assert expected == 24
+    assert expected == 28
     body = TestClient(app).get("/v1/health").json()
     assert (body["verifiedPolicies"], body["unverifiedPolicies"], body["failedVerifications"]) == (
         expected, 0, 0)

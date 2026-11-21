@@ -32,7 +32,7 @@ def records(owner_conn):
 def test_every_installed_clause_is_faithful(owner_conn):
     reports = verifier.verify_all(owner_conn)
     clauses = [c for r in reports for c in r.clauses]
-    assert len(clauses) == 7 * len(reports) == 28
+    assert len(clauses) == 8 * len(reports) == 32
     assert all(c.outcome == verifier.FAITHFUL for c in clauses), [
         (c.table, c.command, c.clause, c.outcome, c.reason) for c in clauses if c.outcome != "FAITHFUL"]
 
@@ -50,7 +50,7 @@ def test_every_installed_policy_has_a_faithful_record_of_its_stored_text(owner_c
 
 def test_health_counts_come_from_the_records(app_conn):
     verified, unverified, failed = app_conn.execute(POLICY_COUNTS).fetchone()
-    assert (verified, unverified, failed) == (24, 0, 0)
+    assert (verified, unverified, failed) == (28, 0, 0)
 
 
 def test_a_policy_changed_after_installation_is_no_longer_verified(owner_conn, app_conn):
@@ -59,7 +59,7 @@ def test_a_policy_changed_after_installation_is_no_longer_verified(owner_conn, a
     with owner_conn.transaction(force_rollback=True):
         owner_conn.execute("ALTER POLICY txn_consent ON app.txn USING (true)")
         verified, unverified, _ = owner_conn.execute(POLICY_COUNTS).fetchone()
-        assert (verified, unverified) == (23, 1)
+        assert (verified, unverified) == (27, 1)
         report = verifier.verify_table(owner_conn, "txn")
         select = next(c for c in report.clauses if (c.role, c.command) == ("adce_app", "SELECT"))
         assert select.outcome == verifier.OVER

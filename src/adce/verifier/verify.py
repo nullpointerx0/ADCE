@@ -47,6 +47,7 @@ EXPECTED = {
     ("adce_app", "UPDATE", "USING"): "read",
     ("adce_app", "UPDATE", "WITH CHECK"): "read",
     ("adce_app", "DELETE", "USING"): "read",
+    ("adce_auditor", "SELECT", "USING"): "read_as_of",
     ("adce_lifecycle", "SELECT", "USING"): "erasable",
     ("adce_lifecycle", "DELETE", "USING"): "erasable",
 }
@@ -201,7 +202,7 @@ def verify_clause(conn_columns, table, category, role, command, clause, policies
                 continue
             state = counterexample.decode(model, world, table, category, role)
             state["specification_admits_row"] = spec_admits
-            if len(texts) == 1 and key_column:
+            if len(texts) == 1 and key_column and "_history" not in texts[0]:
                 state["repro_sql"] = counterexample.repro_sql(state, texts[0], key_column)
             witness[side] = state
     reason = "; ".join(r for r in (over_reason, under_reason) if r)
@@ -223,7 +224,7 @@ def verify_table(conn, table: str, timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None) -
         " ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]"
         " WHERE i.indrelid = %s::regclass AND i.indisprimary", (f"app.{table}",)).fetchone()
     report = TableReport(table, category[0], policies={p.name: p for p in policies})
-    roles = {"adce_app", "adce_lifecycle"} | {r for p in policies for r in p.roles} - {"public"}
+    roles = {"adce_app", "adce_lifecycle", "adce_auditor"} | {r for p in policies for r in p.roles} - {"public"}
     for role in sorted(roles):
         for command, clauses in CLAUSES.items():
             for clause in clauses:

@@ -43,7 +43,8 @@ class Unsupported(ValueError):
 
 SECONDS = {"weeks": 604800, "days": 86400, "hours": 3600, "mins": 60, "secs": 1}
 STATUS_VALUES = ("ACTIVE", "WITHDRAWN", "EXPIRED", "SUPERSEDED")
-CONSENT_TABLES = ("consent_artefact", "artefact_purpose", "artefact_category")
+CONSENT_TABLES = ("consent_artefact", "artefact_purpose", "artefact_category",
+                  "consent_artefact_history", "artefact_purpose_history", "artefact_category_history")
 
 # The catalog types a policy may compare, and the sort each becomes.
 TIME_TYPES = {"timestamp with time zone", "timestamp without time zone", "date"}
@@ -112,7 +113,7 @@ class World:
             return "text"
         if data_type == "boolean":
             return "bool"
-        if data_type == "USER-DEFINED" and column == "status" and table == "consent_artefact":
+        if data_type == "USER-DEFINED" and column == "status" and table in ("consent_artefact", "consent_artefact_history"):
             return "status"
         raise Unsupported(f"column {table}.{column} has unsupported type {data_type}")
 
@@ -307,7 +308,8 @@ class _Encoder:
     def cast(self, v: Value, type_name: str) -> Value:
         if type_name in INT_TYPES and v.kind == "text":
             n = z3.StrToInt(v.expr)
-            ok = z3.And(n >= 0, n <= 2147483647)
+            largest = {"smallint": 32767, "bigint": 9223372036854775807}.get(type_name, 2147483647)
+            ok = z3.And(n >= 0, n <= largest)
             self.errors.append(z3.And(z3.Not(v.null), z3.Not(ok)))
             return Value(n, v.null, "int")
         if type_name in INT_TYPES and v.kind == "int":
@@ -332,6 +334,13 @@ class _Encoder:
             if not missing_ok:
                 raise Unsupported("current_setting without missing_ok raises when unset")
             return self.w.setting(name.value)
+        if e.name == "to_timestamp" and len(e.args) == 1:
+            v = self.value(e.args[0], scope)
+            if v.kind == "real":
+                v = Value(z3.ToInt(v.expr), v.null, "int")   # a whole number of seconds
+            if v.kind != "int":
+                raise Unsupported(f"to_timestamp of {v.kind}")
+            return Value(v.expr, v.null, "time")
         if e.name == "nullif" and len(e.args) == 2:
             a, b = self.value(e.args[0], scope), self.value(e.args[1], scope)
             if a.kind != b.kind:

@@ -16,6 +16,7 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 from adce.api import errors as api_errors
+from adce.api import replay
 from adce.audit import anchor, chain
 from adce.db import config
 from adce.ingest import evidence, service
@@ -137,6 +138,19 @@ def audit_verify() -> dict:
 def audit_head() -> dict:
     with psycopg.connect(config.app_dsn()) as conn:
         return chain.head(conn)
+
+
+# F5: was this access authorised at that instant? The enforcement predicate, evaluated over the history (adce.api.replay).
+@app.post("/v1/audit/replay")
+async def audit_replay(request: Request):
+    try:
+        body = await request.json()
+        return replay.replay(body.get("lineageId"), body.get("purpose"), body.get("category"), body.get("at"),
+                             body.get("asRole", replay.AUDITOR))
+    except replay.Denied:
+        return JSONResponse({"error": "AS_OF_DENIED", "detail": "only the auditor role may ask for a past instant"}, status_code=403)
+    except (replay.BadRequest, ValueError) as exc:
+        return JSONResponse({"error": "BAD_REQUEST", "detail": str(exc)}, status_code=400)
 
 
 @app.post("/v1/artefacts")

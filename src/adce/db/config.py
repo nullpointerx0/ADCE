@@ -1,6 +1,6 @@
 """Connection settings, read from the environment with local Docker defaults.
 
-Six PostgreSQL identities exist and are kept apart deliberately:
+Seven PostgreSQL identities exist and are kept apart deliberately:
 
 - app: ``adce_app``, the only role applications use. Owns nothing.
 - lifecycle: ``adce_lifecycle``, erases rows no purpose can read. Owns nothing.
@@ -8,6 +8,7 @@ Six PostgreSQL identities exist and are kept apart deliberately:
   nothing and has no access to governed tables.
 - fence: ``adce_fence``, signals ``adce_app`` sessions whose snapshot predates a
   withdrawal (F1). Reads no governed or consent table; holds pg_signal_backend.
+- auditor: ``adce_auditor``, SELECT only; evaluates the read predicate as of an instant it declares (F5).
 - owner: ``adce_owner``, owns the schema and runs migrations.
 - superuser: the bootstrap ``postgres`` role. Used by the seed loader and by
   the adversarial cases that document the superuser bypass (TESTING.md C2).
@@ -42,6 +43,11 @@ def ingest_dsn() -> str:
 def fence_dsn() -> str:
     """``adce_fence``: the F1 fence worker. Outside the data path (migration 027)."""
     return os.environ.get("PG_FENCE_DSN") or _dsn("adce_fence", "FENCE_PASSWORD", "devfence")
+
+
+def auditor_dsn() -> str:
+    """``adce_auditor``: reads the past (F5). SELECT only; its policy evaluates the predicate at app.as_of."""
+    return os.environ.get("PG_AUDITOR_DSN") or _dsn("adce_auditor", "AUDITOR_PASSWORD", "devauditor")
 
 
 def owner_dsn() -> str:

@@ -21,6 +21,7 @@ All data is synthetic.
 """
 
 import json
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -261,6 +262,14 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/live/withdraw":
                 extra = ["--large"] if args.get("source") == "large" else []
                 self.send(200, json.dumps(live("live_withdraw.py", *extra)), "application/json")
+            elif url.path == "/api/live/asof":
+                self.send(200, json.dumps(live("live_asof.py")), "application/json")
+            elif url.path == "/api/live/replay":
+                if (not re.fullmatch(r"[0-9a-f-]{36}", args.get("lineage", "")) or not re.fullmatch(r"[0-9]{1,12}", args.get("at", ""))):
+                    self.send(400, json.dumps({"error": "not a lineage id and an epoch second"}), "application/json")
+                    return
+                self.send(200, json.dumps(live("live_replay.py", args["lineage"], args["at"], "LOAN_ASSESSMENT", "BANK_TRANSACTIONS")),
+                          "application/json")
             elif url.path == "/api/live/seal":
                 self.send(200, json.dumps(live("live_seal.py")), "application/json")
             elif url.path == "/api/live/stale":

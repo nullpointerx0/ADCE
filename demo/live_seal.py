@@ -22,11 +22,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import psycopg  # noqa: E402
+import psycopg
 
-from adce.db import config  # noqa: E402
-from adce.seal import planner  # noqa: E402
-from tests.helpers import drop_principal, insert_artefact, make_lineage  # noqa: E402
+from adce.db import config
+from adce.seal import planner
+from tests.helpers import drop_principal, insert_artefact, make_lineage
 
 PURPOSE = "LOAN_ASSESSMENT"
 PK = ("INSERT INTO app.txn (txn_id, account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)"
@@ -64,7 +64,7 @@ def main() -> dict:
         su.execute("INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)"
                    " VALUES (%s, 1, now(), 'X', %s, %s)", (with_children, art, art))
         su.commit()
-        acct = lambda lin: su.execute("SELECT account_id FROM app.txn WHERE txn_id = %s", (lin["txn_ids"][0],)).fetchone()[0]  # noqa: E731
+        acct = lambda lin: su.execute("SELECT account_id FROM app.txn WHERE txn_id = %s", (lin["txn_ids"][0],)).fetchone()[0]
         my_account, hidden_account, hidden_txn = acct(mine), acct(hidden), hidden["txn_ids"][0]
         free_txn = su.execute("SELECT max(txn_id) + 1000000 FROM app.txn").fetchone()[0]
         a, l = mine["artefact_id"], mine["lineage_id"]

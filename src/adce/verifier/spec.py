@@ -29,6 +29,12 @@ A session (the read and create properties, not erasure) must also be within its 
    within 32 bits raises in PostgreSQL, so admits nothing; zero admits nothing.
 
 A row is erasable when no artefact satisfies conditions 1, 2, 3, 5 and 6.
+
+The auditor's property, F5: a row is readable by ``adce_auditor`` when ``asof`` (the integer in the session's
+``app.as_of``) is set, a whole number of seconds not after ``t``, and some version ``a`` of an artefact that the
+history held at ``asof`` (``sys_from <= asof`` and ``sys_to`` null or after ``asof``) satisfies conditions 1, 2, 3, 4,
+5 and 6 with ``asof`` in the place of ``t``, the purpose and category rows taken from the versions held at ``asof``.
+An unset or empty setting is no instant; one that is not an integer within 64 bits raises, so admits nothing.
 """
 
 import z3
@@ -95,4 +101,40 @@ def erasable(world: World, category: str) -> z3.BoolRef:
                                                       evidence=False))))
 
 
-PROPERTIES = {"read": authorises_read, "create": authorises_create, "erasable": erasable}
+AS_OF_SETTING = "app.as_of"
+INT8_MAX = 9223372036854775807
+
+
+def authorises_read_as_of(world: World, category: str) -> z3.BoolRef:
+    declared = world.setting(AS_OF_SETTING)
+    unset = z3.Or(declared.null, declared.expr == z3.StringVal(""))
+    n = z3.StrToInt(declared.expr)
+    asof = n
+
+    def valid(table, element):
+        sys_from = world.field(table, "sys_from")[0](element)
+        value, null, _ = world.field(table, "sys_to")
+        return z3.And(sys_from <= asof, z3.Or(null(element), asof < value(element)))
+
+    a = z3.Const("spec.hist.a", world.sorts["consent_artefact_history"])
+    ap = z3.Const("spec.hist.ap", world.sorts["artefact_purpose_history"])
+    ac = z3.Const("spec.hist.ac", world.sorts["artefact_category_history"])
+    art = lambda column: world.field("consent_artefact_history", column)[0](a)
+    pur = lambda column: world.field("artefact_purpose_history", column)[0](ap)
+    cat = lambda column: world.field("artefact_category_history", column)[0](ac)
+    version = z3.And(
+        art("lineage_id") == world.row("lineage_id").expr,                                     # 1
+        valid("consent_artefact_history", a),
+        art("status") == world.status["ACTIVE"],                                                # 2
+        art("consent_start") <= asof, asof < art("consent_expiry"),                             # 3
+        z3.Not(world.purpose_null),                                                             # 4
+        z3.Exists([ap], z3.And(pur("artefact_id") == art("artefact_id"), pur("purpose_code") == world.purpose,
+                               valid("artefact_purpose_history", ap))),
+        world.row("collected_at").expr + art("data_life_days") * DAY > asof,                    # 5
+        z3.Exists([ac], z3.And(cat("artefact_id") == art("artefact_id"), cat("category_code") == z3.StringVal(category),
+                               valid("artefact_category_history", ac))))                        # 6
+    return z3.And(z3.Not(unset), n >= 0, n <= INT8_MAX, asof <= world.t, z3.Exists([a], version))
+
+
+PROPERTIES = {"read": authorises_read, "create": authorises_create, "erasable": erasable,
+              "read_as_of": authorises_read_as_of}

@@ -79,8 +79,11 @@ def decode(model, world: World, table: str, category: str, role: str) -> dict:
         if value.kind == "time" and not null:
             state["row"][column + "_minus_t"] = state["row"][column] - t
     groups = {"consent_artefact": "artefacts", "artefact_purpose": "artefact_purpose",
-              "artefact_category": "artefact_category"}
+              "artefact_category": "artefact_category", "consent_artefact_history": "artefact_versions",
+              "artefact_purpose_history": "purpose_versions", "artefact_category_history": "category_versions"}
     for table_name, key in groups.items():
+        if key not in state:
+            state[key] = []
         universe = model.get_universe(world.sorts[table_name]) or []
         used = {c: f for (tn, c), f in world._functions.items() if tn == table_name}
         for element in universe:

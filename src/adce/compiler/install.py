@@ -118,11 +118,14 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
     read = semantics.authorises_read_sql(row, category)
     create = semantics.authorises_create_sql(row, category)
     erasable = semantics.erasable_sql(row, category)
+    as_of = semantics.authorises_read_as_of_sql(row, category)
     return [
         PolicySpec(table, f"{table}_consent", "SELECT", "adce_app", read, None),
         PolicySpec(table, f"{table}_app_insert", "INSERT", "adce_app", None, create),
         PolicySpec(table, f"{table}_app_update", "UPDATE", "adce_app", read, read),
         PolicySpec(table, f"{table}_app_delete", "DELETE", "adce_app", read, None),
+        # F5: the auditor reads the past through the same predicate over the history, at app.as_of. SELECT only.
+        PolicySpec(table, f"{table}_auditor_select", "SELECT", "adce_auditor", as_of, None),
         # PostgreSQL applies SELECT policies to a DELETE whose WHERE reads a
         # column, so a DELETE policy alone could target nothing (DECISIONS.md
         # D1, amended 2026-11-01). The role's column grants keep it from

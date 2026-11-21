@@ -23,9 +23,9 @@ def test_the_statement_arm_leaves_the_installed_policies_unchanged(tmp_path):
     result = s1.run_arm("statement", 1, 0, tmp_path)
     with psycopg.connect(config.superuser_dsn()) as conn:
         after = _counts(conn)
-    assert result["policies_reading_statement_timestamp"] == 24      # the arm did alter them, in its transaction
+    assert result["policies_reading_statement_timestamp"] == before[0]   # the arm did alter them all, in its transaction
     assert before == after and after[1] == 0                         # and nothing was left behind
-    assert after[0] == 24
+    assert after[0] == before[0] and before[0] >= 28
 
 
 def test_the_experiment_does_not_change_the_default_clock():

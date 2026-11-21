@@ -28,6 +28,6 @@ def test_reinstalling_the_rendered_policies_proves_them_again(owner_conn):
     added = owner_conn.execute(
         "SELECT count(*), count(*) FILTER (WHERE v.outcome = 'FAITHFUL' AND p.installed)"
         " FROM consent.policy_version p JOIN consent.verification_result v USING (policy_id)"
-        " WHERE p.policy_id > (SELECT max(policy_id) - 24 FROM consent.policy_version)").fetchone()
-    assert added == (24, 24)
-    assert owner_conn.execute("SELECT count(*) FROM consent.policy_version").fetchone()[0] == before + 24
+        " WHERE p.policy_id > (SELECT max(policy_id) - 28 FROM consent.policy_version)").fetchone()
+    assert added == (28, 28)
+    assert owner_conn.execute("SELECT count(*) FROM consent.policy_version").fetchone()[0] == before + 28
