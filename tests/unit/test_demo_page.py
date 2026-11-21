@@ -173,7 +173,7 @@ class Words(HTMLParser):
         a = dict(attrs)
         if tag in ("button", "select", "textarea", "input"):
             self.done = True
-        if tag in ("details", "script", "style", "svg") or "stamp" in (a.get("class") or ""):
+        if tag in ("details", "script", "style", "svg", "table") or "stamp" in (a.get("class") or ""):
             self.skip += 1
             self.depth_skip.append(tag)
 
@@ -335,3 +335,17 @@ def test_preliminary_single_machine_is_said_once_in_the_methodology_note_and_ref
 def test_a_link_to_a_demo_inside_collapsed_details_opens_it():
     text = PAGE.read_text(encoding="utf-8")
     assert "revealResult(id)" in text and "else if (id && document.getElementById(id))" in text
+
+
+def test_every_demo_on_the_page_has_at_most_25_words_before_its_first_control():
+    text = PAGE.read_text(encoding="utf-8")
+    sections = re.findall(r'<section id="(\w+)" class="(?:tabpanel|demo)"[^>]*>(.*?)</section>', text, re.DOTALL)
+    ids = [i for i, _ in sections]
+    assert ids == ["withdraw", "stale", "shred", "asof", "verifier", "attacks", "seal", "ask", "browse", "ingest", "audit",
+                   "overhead", "scale", "status", "results", "e1"], ids
+    for demo, body in sections:
+        counter = Words()
+        counter.feed(re.sub(r'<div class="result".*?</div>', "", body, flags=re.DOTALL))
+        assert counter.words <= 25, (demo, counter.words)
+        title = re.search(r"<h3>(.*?)</h3>", body).group(1)
+        assert ":" not in title and len(title.split()) <= 6, title

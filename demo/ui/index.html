@@ -611,9 +611,9 @@
   <section id="audit" class="tabpanel" role="tabpanel" aria-labelledby="tab-audit" data-source="live" hidden>
     <div class="demo-head"><h3>The audit chain</h3>
       <p class="shows">Each consent event is hashed onto the one before it; edit one and verification fails at exactly that entry.</p></div>
-    <div id="a-live" aria-live="polite"></div>
     <div class="row"><button id="a-run" class="mutates" data-mutates>Tamper with a copy</button><span class="stamp" data-stamp="audit"></span><span class="small" id="a-status" aria-live="polite"></span></div>
-    <div class="result" id="a-out" aria-live="polite" data-label="Result"></div>
+    <div class="result" id="a-live" aria-live="polite" data-label="The live chain"></div>
+    <div class="result" id="a-out" aria-live="polite" data-label="On a copy"></div>
     <details class="more" id="d-audit"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
       always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
       own hash. If the anchor store is up, the head is anchored first, and two more rolled-back tamperings are
@@ -688,7 +688,7 @@
     <div class="demo-head"><h3>Measured results</h3>
       <p class="shows">Withdrawal timings and read overhead from the committed benchmark files; nothing here is typed by hand.</p></div>
     <p class="stamp-line"><span class="stamp" data-stamp="results"></span></p>
-    <p class="say" id="r-intro" aria-live="polite"></p>
+    <div class="result" data-label="Recorded"><p class="say" id="r-intro" aria-live="polite"></p></div>
     <details class="more" id="d-results"><summary>Tables and limitations</summary><div id="r-out"></div><div id="r-limits"></div></details>
     <details class="more" id="d-method"><summary>Methodology</summary><p class="say" id="r-method"></p></details>
   </section>
@@ -697,7 +697,7 @@
     <div class="demo-head"><h3>Attack matrix</h3>
       <p class="shows">Eight read attacks by three roles in five artefact states; a test checks every cell.</p></div>
     <p class="stamp-line"><span class="stamp" data-stamp="e1"></span></p>
-    <div id="r-e1"></div>
+    <div class="result" id="r-e1" data-label="Recorded"></div>
   </section>
   </div>
 
