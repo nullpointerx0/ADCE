@@ -1,0 +1,31 @@
+{
+  "started_at": "2026-11-21T15:58:01.002838+00:00",
+  "git_commit": "6419d0999f38ccd6bb98df4676f11187db28732a",
+  "git_branch": "v2/f3-crypto-shredding",
+  "git_dirty": false,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows",
+  "run": "20261121T155800Z-f3",
+  "dataset": {
+    "name": "default",
+    "principals": 206,
+    "large_principals": 0,
+    "artefacts": 207,
+    "txn_rows": 9443,
+    "database_bytes": 18216627,
+    "large_seed": null
+  },
+  "rows": 1000,
+  "reps": 10,
+  "uncached_rows": 100
+}

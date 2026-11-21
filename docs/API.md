@@ -118,6 +118,8 @@ Returns 200 in both cases. A broken chain is a finding, not a server error.
 
 **Built (F5).** Was this access authorised at that instant? Body: `{lineageId, purpose, category, at, asRole?}`, `at` integer epoch seconds or an ISO timestamp. **Response 200:** `{authorised, at, rowsVisibleThen, artefactId, statusThen, purposesThen, categoriesThen, note}`: the enforcement predicate, evaluated by the read-only `adce_auditor` role over the history at `at`, counted the lineage's rows in the governed table of that category; `artefactId` is the version in force then. With no rows left (erased) it cannot judge and says so. **403** `{error: "AS_OF_DENIED"}` when `asRole` is not `adce_auditor`, recorded as an `AS_OF_DENIED` event. **400** for a malformed body.
 
+**Key destruction (F3, built).** When the API is configured with a key service (`KEY_SERVICE_URI`), a withdrawal's 202 body also carries `keyDestruction: {status: "destroyed" | "no key" | "unavailable", detail?}`: the lineage's key was marked destroyed in the withdrawal's transaction and is then deleted from the key store before the response. The withdrawal stands whatever the status; `make shred-reconcile` retries a deletion the store did not take. Without a key service the member is absent.
+
 ### POST /v1/lifecycle/run
 
 Trigger the erasure and expiry sweep immediately instead of waiting for the schedule. Test and benchmark use only.

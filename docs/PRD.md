@@ -102,7 +102,7 @@ A PostgreSQL-based system that:
 - Distributed or multi-region deployment.
 - Real personal data of any kind. Synthetic only.
 - Legal determination of compliance.
-- Erasure from backups and replicas. State this limitation explicitly in the report rather than implying coverage.
+- Erasure from backups and replicas. State this limitation explicitly in the report rather than implying coverage. *(Narrowed 2026-11-21 by F3: for the one designated column, a backup of PostgreSQL holds ciphertext and no key once the key store, which is outside PostgreSQL, has destroyed the key; a copy of the key store defeats it. Every other column is still erased by DELETE only.)*
 - Erasure of consent evidence. After erasure the consent artefact row, its audit events and the raw signed document in MongoDB are retained, and the raw document names the principal. This is deliberate (DECISIONS.md D5): erasing personal data and keeping a record of what was consented to pull in opposite directions, and the consent artefact is that record. The project states the tension rather than claiming to resolve it, and makes no legal determination about it.
 
 ## 8. Success criteria

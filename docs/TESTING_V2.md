@@ -56,7 +56,7 @@ Specified in FEATURES_V2.md per feature. Collected here as a checklist, with the
 
 **Group H, F2 constraint sealing** (built 2026-11-21: `tests/adversarial/test_f2_sealing.py`, 22 tests; checks 9 and 10 in `adce.seal.analyser`; the F2 mutations below are detected): F2.1 to F2.8. As built: F2.4 and F2.5 use the real class 3 member of this schema, the delete direction of a foreign key, because no global unique constraint exists to test; F2.6 is run through `adce.db.errors` and the API handler, not at the database. **Required: F2.2, F2.5, F2.6, F2.8.** F2.5 asserts the residual one-bit leak rather than denying it. F2.8 is the regression test, and sealing that opens a read path would be a worse bug than the channel it closed.
 
-**Group I, F3 crypto-shredding:** F3.1 to F3.7. **Required: F3.2, F3.3, F3.5.** F3.3 is the feature's entire claim.
+**Group I, F3 crypto-shredding** (built 2026-11-21: `tests/adversarial/test_f3_shredding.py`, 13 tests, and 2 in `test_ingestion.py`): F3.1 to F3.7. As built: the key store is outside PostgreSQL (D12), so decryption is in the application; F3.4 and F3.5 are reinterpreted (no purpose: no rows reach decryption; no SECURITY DEFINER function reaches a governed table); F3.3 is run against a copy of everything PostgreSQL holds about the lineage, and the limit that a copy of the key store defeats it is tested. **Required: F3.2, F3.3, F3.5.** F3.3 is the feature's entire claim.
 
 **Group J, F4 multi-CM resolution:** F4.1 to F4.8. **Required: F4.1, F4.2, F4.3, F4.8.** F4.1 is the test that catches the silent failure where the applicable set is computed from `lineage_id` and F4 quietly degrades to v1 behaviour while everything else passes.
 

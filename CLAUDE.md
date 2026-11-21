@@ -25,6 +25,7 @@ adce/
     compiler/            semantics.py (the one predicate definition) and the policy installer
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
     audit/               audit chain verification and head export; signed anchors in a second MongoDB (M5)
+    crypto/              F3: per-lineage keys in a key store outside PostgreSQL, AES-GCM for the designated column
     seal/                F2: the constraint channel analyser and the planner that generates migration 028
     api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read, F5 replay (asks the auditor role's as-of policy)
     db/                  connection settings, migration runner, session purpose management
@@ -75,6 +76,7 @@ make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration
 make worker      run the erasure worker once (needs ERASURE_PEPPER in the environment)
 make sweep       run the expiry and data-life sweep once; make sweep-schedule puts it on pg_cron
+make shred-reconcile  F3: delete the key of every destroyed lineage from the key store (python -m adce.crypto.shred keygen prints an ADCE_KEK)
 make seal-check  invariant checks 9 and 10: no open constraint channel (python -m adce.seal.analyser lists every constraint)
 make fence       run the F1 fence worker once (FENCE_ACTION=cancel|terminate); make fence-watch loops
 make verify      prove the installed policies, run the mutation tests, write docs/evidence/

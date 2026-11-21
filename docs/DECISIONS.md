@@ -457,3 +457,22 @@ Added 2026-11-21, with feature F5 (FEATURES_V2.md). Two choices were put to the 
 - *`sys_from` is the trigger's `clock_timestamp()`, taken just before commit.* An instant within that sliver of a change can show the new state before it was visible; instants are whole seconds.
 - *Replay asks the policy, not a reconstruction.* `POST /v1/audit/replay` declares the instant and purpose as the auditor and counts the lineage's rows in the governed table of that category; the verdict is whether the policy admitted them. It also names the artefact version the history held then, with its purposes and categories, so a refusal can be explained. It cannot judge rows that have been erased. A recorded query shape is not replayed, because nothing writes `consent.processing_log`; the request carries the shape.
 - *Costs, measured:* a few tens of microseconds per artefact on write, six history rows per ingested artefact of the benchmark's shape and one per withdrawal, and the auditor's reads cost about 1.04 to 1.24 times the application's. `adce_app`'s policy text is byte-identical to the one before F5.
+
+---
+
+## D12. F3: the key store is outside PostgreSQL
+
+Added 2026-11-21, with feature F3 (FEATURES_V2.md). The choice was put to the gate (G2) and answered as recommended.
+
+**The problem with the specified design.** FEATURES_V2 stores the wrapped data key (DEK) in `consent.lineage_key` and the deployment key (KEK) in a session setting. A base backup or WAL segment taken before a withdrawal then holds the ciphertext and the wrapped DEK, and with the KEK it decrypts after the live key is destroyed. Test F3.3, which is the feature's whole claim, would fail honestly.
+
+**What was built.** The wrapped DEK lives in a key store outside PostgreSQL: a `lineage_keys` collection in a keys database on the second MongoDB, reached by a `key_service` user that can find, insert and remove in that collection and nothing else. PostgreSQL holds the ciphertext (`app.customer.national_id_enc`, AES-256-GCM, the lineage authenticated as additional data) and `consent.lineage_key (lineage_id, created_at, destroyed_at)`: metadata only, with no key column. A trigger on the artefact's status marks the lineage's key destroyed in the withdrawal's own transaction, so `decrypt` refuses from the moment of commit; the key is then deleted from the store (by the ingestion route right after the commit, where it never raises, and by `make shred-reconcile` as the retry for a store that was down). F3.3 holds: a copy of everything PostgreSQL holds about the lineage taken before the withdrawal is ciphertext and metadata, and the key store no longer has the key.
+
+**Choices and deviations.**
+
+- *Decryption is in the application (`adce.crypto.shred`), not in a SQL function.* FEATURES_V2's `app.decrypt_col`, a SECURITY INVOKER function over a session-held KEK, would need the key in the database. Tests F3.4 and F3.5 are reinterpreted: a session with no purpose gets no rows, so nothing reaches the application's decrypt; no SECURITY DEFINER function reaches a governed table (invariant check 5 stands).
+- *The column is added, not converted.* `national_id_enc` is a new nullable bytea beside the existing columns, because converting a text column breaks every writer of customer rows. The designation is explicit in `consent.encrypted_column`. The seed does not populate it.
+- *A destroyed flag in PostgreSQL, checked on every decrypt.* It is what makes the withdrawal take effect at commit without an atomic transaction across two systems. It costs a round trip per decrypt (measured).
+- *Fail clean.* A destroyed or absent key gives `None`; a wrong or missing KEK, or a ciphertext that does not authenticate (tampered, or for another lineage), raises.
+- *What it does not do* (stated in the README, OVERVIEW and the evidence): a copy of the key store taken before the withdrawal still decrypts, which is tested as the stated limit; the KEK is in the application process and a KMS or HSM is not built; losing the KEK loses every designated column; the column cannot be filtered or indexed; only a withdrawal destroys a key. This is the technique of Scope et al. (DEXA 2021), integrated with consent state and measured; it is not claimed as new, and no novelty is claimed.
+- *Not covered by the proof.* The read predicate does not change. After the key is destroyed no path in this module returns plaintext for the lineage: shown by test, not by SMT.

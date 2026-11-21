@@ -350,6 +350,8 @@ Genesis entry uses `repeat('0',64)` as `prev_hash`.
 
 **The history of artefact state (F5, migrations 029 to 031, built 2026-11-21).** `consent.consent_artefact_history (history_id, artefact_id, lineage_id, status, consent_start, consent_expiry, data_life_days, sys_from, sys_to)`, `consent.artefact_purpose_history (artefact_id, purpose_code, sys_from, sys_to)` and `consent.artefact_category_history (artefact_id, category_code, sys_from, sys_to)`. System time is `sys_from` and `sys_to` (NULL while the version is still held), kept by SECURITY DEFINER triggers on the three tables; application time is the consent window each artefact version carries. One open version per artefact, purpose and category (partial unique indexes). The role `adce_auditor` has SELECT on the governed tables (through its own policy, `<table>_auditor_select`), the histories and `consent.table_category`, and nothing else. `AS_OF_DENIED` is a new `event_type` (migration 029). History starts at migration 030.
 
+**Crypto-shredding (F3, migration 032, built 2026-11-21).** `consent.lineage_key (lineage_id, created_at, destroyed_at)`: metadata only, no key column; the wrapped data keys are in a key store outside PostgreSQL (`adce_keys.lineage_keys` on the second MongoDB). `consent.encrypted_column (table_name, column_name, reason)` designates `app.customer.national_id_enc` (bytea, nullable, AES-256-GCM). A SECURITY DEFINER trigger on `consent_artefact` marks the lineage's key destroyed when its status becomes WITHDRAWN. `adce_app` can read `lineage_key` and insert its `lineage_id`, and read and write the ciphertext column.
+
 ## 9. Grants
 
 ```sql

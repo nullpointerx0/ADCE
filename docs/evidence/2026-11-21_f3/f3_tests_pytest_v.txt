@@ -1,0 +1,14 @@
+tests/adversarial/test_f3_shredding.py::test_f3_1_a_designated_column_reads_back_as_plaintext_under_a_valid_artefact PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_the_ciphertext_holds_no_plaintext_and_is_bound_to_its_lineage PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_2_after_withdrawal_nothing_decrypts_and_it_fails_cleanly PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_3_a_postgresql_backup_taken_before_withdrawal_holds_nothing_that_decrypts PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_a_backup_of_the_key_store_defeats_it_the_stated_limit PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_4_a_session_with_no_purpose_gets_no_rows_so_nothing_reaches_decryption PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_5_no_security_definer_function_reaches_a_governed_table PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_6_destruction_is_idempotent_and_recorded PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_withdrawal_in_the_ingestion_route_destroys_the_key_before_it_responds PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_the_key_service_user_can_touch_only_the_keys_collection PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_a_missing_kek_is_a_clear_error_and_a_wrong_kek_decrypts_nothing PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_a_tampered_ciphertext_is_refused_not_decrypted PASSED
+tests/adversarial/test_f3_shredding.py::test_f3_encryption_is_not_deterministic PASSED
+============================= 13 passed in 3.81s ==============================
