@@ -89,18 +89,21 @@ def render(info: dict, data: dict) -> str:
         lines.append(f"| {t['table']} | {t['rows']} | {t['tag_column_bytes']} | {t['tag_index_bytes']} |"
                      f" {t['total_bytes']} | {share:.1%} |")
     c, e = data["consent"], data["evidence"]
-    lines += ["", "Tag column bytes are `pg_column_size` summed over the rows (the values, without tuple"
-              " overhead); tag index bytes are every index that includes either column. The share is an upper"
-              " bound on what tagging adds: some of those indexes also serve the foreign keys.", "",
-              "## Consent state and audit log", "",
-              f"Consent schema, all tables with indexes: {c['schema_total_bytes']} bytes. Audit log: {c['audit_events']}"
-              f" events in {c['audit_total_bytes']} bytes, {c['audit_bytes_per_1000_events']} bytes per thousand events.",
-              "", "## Evidence in MongoDB (`artefacts_raw`)", "",
-              f"{e['documents']} documents ({', '.join(f'{k}: {v}' for k, v in e['by_kind'].items())}),"
-              f" {e['data_bytes']} bytes of data, {e['data_bytes_per_document']} bytes per document;"
-              f" {e['storage_bytes']} bytes on disk after compression, {e['index_bytes']} bytes of indexes.", "",
-              "Not done: the comparison with purpose-metadata approaches in the literature, which EVALUATION.md"
-              " allows only as a discussion point.", ""]
+    tags_note = ("Tag column bytes are `pg_column_size` summed over the rows (the values, without tuple"
+                 " overhead); tag index bytes are every index that includes either column. The share is an upper"
+                 " bound on what tagging adds: some of those indexes also serve the foreign keys.")
+    audit = (f"Consent schema, all tables with indexes: {c['schema_total_bytes']} bytes. Audit log:"
+             f" {c['audit_events']} events in {c['audit_total_bytes']} bytes,"
+             f" {c['audit_bytes_per_1000_events']} bytes per thousand events (fixed page and index overhead"
+             " dominates at small counts).")
+    kinds = ", ".join(f"{k}: {v}" for k, v in e["by_kind"].items())
+    mongo = (f"{e['documents']} documents ({kinds}), {e['data_bytes']} bytes of data,"
+             f" {e['data_bytes_per_document']} bytes per document; {e['storage_bytes']} bytes on disk after"
+             f" compression, {e['index_bytes']} bytes of indexes.")
+    not_done = ("Not done: the comparison with purpose-metadata approaches in the literature, which"
+                " EVALUATION.md allows only as a discussion point.")
+    lines += ["", tags_note, "", "## Consent state and audit log", "", audit, "",
+              "## Evidence in MongoDB (`artefacts_raw`)", "", mongo, "", not_done, ""]
     return "\n".join(lines)
 
 
