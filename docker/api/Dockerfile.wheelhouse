@@ -1,0 +1,19 @@
+# The API image built from a local wheelhouse, for a machine where pip inside the
+# build cannot reach PyPI. Same layers and same result as the root Dockerfile;
+# only the dependency install differs: --no-index --find-links /wheelhouse.
+# The wheelhouse/ folder is made on the host by `make wheelhouse` and is git-ignored.
+# Use: make wheelhouse api-image-offline
+FROM python:3.12.7-slim
+
+WORKDIR /srv
+
+COPY pyproject.toml ./
+COPY wheelhouse/ /wheelhouse/
+RUN python -c "import tomllib; p = tomllib.load(open('pyproject.toml', 'rb')); print('\n'.join(p['build-system']['requires'] + p['project']['dependencies']))" > /tmp/requirements.txt \
+ && pip install --no-cache-dir --no-index --find-links /wheelhouse -r /tmp/requirements.txt
+
+COPY src/ src/
+RUN pip install --no-cache-dir --no-index --no-deps --no-build-isolation .
+
+EXPOSE 8000
+CMD ["uvicorn", "adce.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

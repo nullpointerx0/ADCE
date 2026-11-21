@@ -1,0 +1,7 @@
+# Override: build the api image from the local wheelhouse (docker/api/Dockerfile.wheelhouse).
+# docker compose -f docker-compose.yml -f docker-compose.wheelhouse.yml build api
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile.wheelhouse
