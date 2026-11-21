@@ -65,6 +65,8 @@ Three suites. `make test` runs all of them.
 | D6 | Withdraw twice | Second attempt gives 409, no duplicate erasure task |
 | D7 | Supersede an artefact with a narrower purpose set | Rows of the lineage stay visible under the surviving purposes and become invisible under the dropped ones, at commit, with no governed row updated (`xmin` and `ctid` unchanged on a sampled row) |
 
+**Status, 2026-11-21:** D1, D2 (REPEATABLE READ keeps the stale snapshot, asserted as the documented limitation; READ COMMITTED sees the withdrawal), D3, D4, D5, D6, D7, D9, D10, D11a and D11b are tests (`tests/integration/test_lifecycle_erasure.py`, `test_ingestion.py`, `tests/adversarial/`). D2's window is measured by experiment E2.
+
 D2 is the most important entry in this table. It is a real property of MVCC, not a bug to hide, and a panel will respect you more for measuring and reporting it.
 
 ### Group E: integrity of the audit log
@@ -80,6 +82,8 @@ D2 is the most important entry in this table. It is a real property of MVCC, not
 E3 and E4 are expected to "pass" the verifier. They are in the suite because demonstrating a limitation is part of the result, not because they are failures.
 
 ### Group F: ingestion
+
+**Status, 2026-11-21:** F1 to F8 and F10 run over HTTP through the real routes in `tests/integration/test_ingestion.py`, each asserting the code and that nothing was written to PostgreSQL or stored as evidence; F9 (withdrawal issuer mismatch) is F6. Added: unknown member, explicit null, huge and non-integer numbers, `signature.alg`, unregistered purpose, withdrawal path-id mismatch, oversized body, evidence store down.
 
 | # | Attack | Expected |
 |---|---|---|

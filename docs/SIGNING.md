@@ -21,7 +21,6 @@ Every document ingested by ADCE carries `docType`. Two values exist.
   "consentStart": "2026-10-05T00:00:00Z",
   "consentExpiry": "2027-10-05T00:00:00Z",
   "dataLifeDays": 365,
-  "supersedes": null,
   "signature": { "value": "base64url..." }
 }
 ```
@@ -67,7 +66,7 @@ The `"adce-v1:" || docType || ":"` prefix is domain separation. Without it, two 
 |---|---|
 | Timestamps are RFC 3339, UTC, suffix `Z`, second precision, no fractional part. `2026-10-05T00:00:00Z` | `2026-10-05T00:00:00.000Z` and `2026-10-05T00:00:00+00:00` are the same instant and different bytes. One encoding only |
 | Absent means absent. An explicit `null` for any member is rejected with `SCHEMA_INVALID` | Otherwise the same logical document has two encodings |
-| `supersedes` is either omitted or a UUID string. Never `null` | Same reason. This is the one place the previous example violated the rule |
+| `supersedes` is either omitted or a UUID string. Never `null` | Same reason. *(Corrected 2026-11-21: the section 1 example still showed `"supersedes": null`; it now omits the member, as a root artefact must.)* |
 | No members outside the schema. An unknown member is rejected, not ignored | An ignored member is a channel; a rejected one is not. This makes the format strict, which is correct for a signed document and means every extension needs a version bump |
 | `version` is the artefact's own version counter, not the format version. Format version lives in the `adce-v1` prefix | They were conflated before |
 | No string member contains U+0000 to U+001F, U+007F, or U+0080 to U+009F (section 6a item 10) | PostgreSQL text cannot hold U+0000, and the rest are invisible in output, useful only for confusing a log reader or a diff |
@@ -193,6 +192,8 @@ V10 alone does not test domain separation: `docType` is inside the signed body, 
 
 These were not stated above. Each is now normative. Items 1 to 9 were reviewed and settled on 2026-11-01, and items 10 and 11 were added the same day, after that review: **the format as amended on 2026-11-01 is the one that freezes.**
 
+**Frozen on 2026-11-21.** The seed now signs every fixture and posts it through ingestion (FIXES.md item 12, gate decision G2-14), so stored signatures depend on these bytes; the commit is recorded in section 6b. From here on a change to the signed format is `adce-v2`, with new vectors.
+
 **The freeze takes effect with FIXES.md item 12, when the first fixture is signed.** Until then no stored signature depends on these bytes and an amendment costs nothing; from then on a change is a new format version (`adce-v2`), not an edit. The vectors can still be regenerated with fresh keys; their expected outcomes cannot change. *(Amended 2026-11-01: this said the format was frozen as of that date, which was true on paper only, since nothing had been signed.)*
 
 1. **Algorithms are the JOSE ones their names denote** (RFC 7518). RS256 is RSASSA-PKCS1-v1_5 with SHA-256. ES256 is ECDSA on P-256 with SHA-256, and the signature is the 64-byte `R‖S` form, not DER (V24).
@@ -224,6 +225,19 @@ These were not stated above. Each is now normative. Items 1 to 9 were reviewed a
 
     The two set caps and the code pattern are enforced by the database too (migration 017) and are proof assumptions in `semantics.ASSUMPTIONS`. The string lengths are not: purpose text is not stored in PostgreSQL and the predicate never reads a handle, so no constraint could back such an assumption.
 11. **Unregistered codes are refused at step 8b** (V45, V46), never accepted and ignored. Dropping an unknown purpose at projection would make the projected state differ from the signed document, and the equivalence between evidence and projection is what the design rests on. A fiduciary cannot honour an artefact it does not understand, so refusing it is the correct behaviour rather than the convenient one. Checked before anything is stored, because a document stored in MongoDB that can never project would be retried by reconciliation forever. The operational consequence is in POLICY_COMPILER section 9.
+
+## 6b. Ingestion as built (M2, 2026-11-21)
+
+`src/adce/ingest/service.py` behind `POST /v1/artefacts` and `POST /v1/artefacts/{artefactId}/withdraw`, connecting as `adce_ingest` (gate decision G2-12). Rules beyond section 3 that the server applies, each tested in `tests/integration/test_ingestion.py`:
+
+- **Rejection records** (section 3 requirement 2): `cm_messages` keeps the first 16 KiB of a rejected document, its full length and the sha256 of the whole; at most 60 rejections a minute are recorded per source, counted in the process. Both limits are arbitrary, chosen to keep one bad sender to a few hundred kilobytes a minute; a rejection over the limit is still logged and still refused. Bodies over 256 KiB are refused with 413 before parsing; no document the schemas admit comes near that size.
+- **The fiduciary** named by an artefact must be one this deployment serves; otherwise `SCHEMA_INVALID` at step 8b, before anything is stored, so the evidence store never holds a document that can never project.
+- **Replays**: an artefact id already projected with the same content digest is 200 with `duplicate: true` and writes nothing; with a different digest it is 409 `ARTEFACT_CONFLICT` (V14 and V15 over HTTP).
+- **State**: superseding or withdrawing an artefact that is not the ACTIVE one of its lineage is 409 `INVALID_STATE_TRANSITION`, so a lineage never forks and a second withdrawal queues no second erasure task (attack D6).
+- **Withdrawal path**: the signed `targetArtefactId` must equal the path's `artefactId`, else `SCHEMA_INVALID` (gate decision G2-1).
+- **Evidence first**: if MongoDB cannot be reached the answer is 503 `EVIDENCE_STORE_UNAVAILABLE` and nothing is projected.
+
+The signed format froze with the commit that made the seed go through ingestion on branch `tier1/phase3-ingest`; its hash is given in DECISIONS.md, gate decision G2-14.
 
 ## 7. New error codes
 

@@ -13,6 +13,8 @@ This document is written for a reader who has never seen the project. It assumes
 
 The project makes no claim of legal compliance, and neither does this document. It describes what the database enforces, not what any law requires of a deployment.
 
+> **Status banner, 2026-11-21 (sprint step S3).** Built since this document's last full revision: signed ingestion over HTTP with raw evidence in MongoDB (M2), the seed going through that ingestion (FIXES item 12), withdrawal, the erasure worker and the expiry and data-life sweep (M4), the `adce_ingest` role, and the audit hash chain from the first event (verification endpoints are still Tier 2). The signed format froze on 2026-11-21. Sections 2, 4, 7, 8, 13 and 16 still describe parts of the earlier state and are revised in full in sprint step S5; where they disagree with this banner, the banner and `docs/evidence/2026-11-21_phase3/` are current. The figures in sections 5, 12 and 15 below are the current ones.
+
 ## Contents
 
 1. [The problem](#1-the-problem)
@@ -236,7 +238,7 @@ PostgreSQL runs with `log_statement=none`. This matters for a planned feature th
 
 ## 5. The data model
 
-The schema is created by 21 forward-only migrations in `migrations/` (`make migrate` printed 21 `applied` lines on an empty database on 2026-11-20). The tables split into two sides:
+The schema is created by 25 forward-only migrations in `migrations/` (`make migrate` printed 25 `applied` lines on an empty database on 2026-11-21). The tables split into two sides:
 
 - the **consent side** (schema `consent`, 14 tables), which records what people agreed to;
 - the **governed side** (schema `app`, 4 tables), which holds a reference lending application's personal data.
@@ -384,14 +386,16 @@ They are linked by `source_doc_id` and `content_digest`, so a projection can be 
 | `consent.purpose` | 3 |
 | `consent.data_principal` | 206 |
 | `consent.consent_artefact` | 207 |
-| `consent.artefact_purpose` | 399 |
-| `consent.artefact_category` | 728 |
+| `consent.artefact_purpose` | 397 |
+| `consent.artefact_category` | 726 |
 | `app.customer` | 206 |
-| `app.account` | 407 |
-| `app.txn` | 9,396 |
-| `app.loan_application` | 58 |
+| `app.account` | 417 |
+| `app.txn` | 9,443 |
+| `app.loan_application` | 51 |
+| `consent.consent_event` | 224 (207 GRANTED, 16 WITHDRAWN, 1 SUPERSEDED) |
+| `consent.erasure_task` | 16 pending |
 
-The seed also reports a fingerprint, a sha256 over every generated value: `ea5c136a…e0af2d4` on 2026-11-20. It changed from `3861293d…dbe2399` when the seed began computing `content_digest` from the signing input; the rows themselves are unchanged.
+The seed also reports a fingerprint, a sha256 over every generated value: `23e5968b…bfa1c83` on 2026-11-21 (measured twice, identical). It changed on 2026-11-21 when principal ids began to be derived from the handle, as ingestion derives them, which shifted the seeded random generator and so the generated rows; the counts above are from that run. MongoDB holds 223 raw documents (207 artefacts, 16 withdrawals), and every artefact's `source_doc_id` is its evidence id (`docs/evidence/2026-11-21_phase3/evidence_counts.txt`).
 
 The data consists of 200 generated principals, plus six **fixture principals** at fixed handles, each in one interesting state:
 
@@ -934,13 +938,13 @@ Each entry gives the attack, the fix and the test that now catches it. The first
 
 ### What the suite contains
 
-`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 2, on 2026-11-20, it printed `473 passed, 1 warning` (198 unit, 185 adversarial, 90 integration; `docs/evidence/2026-11-20_phase2/test_summary.txt`). The warning is a deprecation notice from the `httpx`/Starlette test client.
+`make test` runs three directories against the live Docker stack. On `main` at `ff9e6af`, after `make reset`, `make up`, `make migrate` and `make seed`, it printed `414 passed, 1 warning`. After Phase 2, on 2026-11-20, it printed `473 passed, 1 warning`. After S3, on 2026-11-21, it printed `520 passed, 1 warning` (198 unit, 191 adversarial, 131 integration; `docs/evidence/2026-11-21_phase3/test_summary.txt`). The warning is a deprecation notice from the `httpx`/Starlette test client.
 
 | Suite | Tests passed (2026-11-20) | What it covers |
 |---|---|---|
 | `tests/unit/` | 198 | Session-helper validation; the semantics renderer; the installer's refusal without verification; the migration runner; seed determinism and coverage; key generation; JCS against RFC 8785's vectors; the 47 signing vectors |
-| `tests/adversarial/` | 185 | Attacks on purpose handling, access paths, roles, lifecycle and write paths; predicate input ranges; set caps; that policy text exists only in `semantics.py` and matches what is installed; invariant checks against the live catalog |
-| `tests/integration/` | 90 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
+| `tests/adversarial/` | 191 | Attacks on purpose handling, access paths, roles, lifecycle and write paths; predicate input ranges; set caps; that policy text exists only in `semantics.py` and matches what is installed; invariant checks against the live catalog |
+| `tests/integration/` | 131 | Seeded visibility per fixture; lineage triggers; the category condition with F6; the session helper on real and pooled connections; migrations including the 007 backfill on a populated database; dump and restore as owner; health endpoint; installer refusal; verification against the database registry |
 
 These are counts of test cases after parametrisation, from the `-v` output.
 
@@ -1152,7 +1156,7 @@ python -m venv .venv && . .venv/bin/activate   # Windows Git Bash: . .venv/Scrip
 make install     # pip install -e ".[dev]"
 make keys        # random Consent Manager key pairs into seed/keys/ (git-ignored)
 make up          # docker compose up -d --build --wait
-make migrate     # 21 migrations as adce_owner, then the policy installer
+make migrate     # 25 migrations as adce_owner, then the policy installer
 make seed        # synthetic data, seed 20261005, loaded as the superuser
 make test        # unit, adversarial and integration suites
 ```
@@ -1160,8 +1164,8 @@ make test        # unit, adversarial and integration suites
 What you should see:
 
 - `make migrate` prints one `applied NNN_...sql` line per migration on an empty database, then an `installed policies on app.<table>` line for each of the four tables and `verified 24 policies FAITHFUL with z3 5.3.3`. If any policy did not prove faithful it would print `install refused:` with the clause and verdict, and leave the policies already in force.
-- `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `ea5c136aec73f5e3f81775457cc874f9dc85bb3344dfc2c9dafb6c6c0e0af2d4`.
-- `make test` ends with `473 passed`.
+- `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `23e5968bb2e04e3238f210b78d3bffd1e0a58aec9e399a50338b58f9bbfa1c83`.
+- `make test` ends with `520 passed`.
 - `curl localhost:8000/v1/health` returns `"status":"ok"` with `"verifiedPolicies":24,"unverifiedPolicies":0,"failedVerifications":0`.
 
 **Wall-clock durations observed while writing this.** These were taken on 2026-11-01 on one Windows 11 machine with Docker Desktop and all images already built, so they are not clean-clone or cold-cache figures. They are for orientation only, not performance measurements; the project's rule is that measurements come from `make bench`, which does not exist yet.

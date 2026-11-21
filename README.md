@@ -10,7 +10,9 @@ Built and tested on `main`: Docker services, 21 forward-only migrations, the rol
 
 Built in Phase 2 (2026-11-20): the faithfulness verifier (M6). `make migrate` reads every policy back from `pg_policy`, proves it against the specification with Z3, and installs nothing that does not prove FAITHFUL; 18 implemented mutations of the policies and artefacts are all detected (`make verify`).
 
-Designed and not built yet: HTTP ingestion and the MongoDB evidence store's use (M2), the lifecycle jobs and erasure (M4), the audit hash chain (M5), the measurement harness (M7) and the five v2 features. `docs/OVERVIEW.md` is the single reference, and its section 13 says exactly what is built.
+Built in Phase 3 (2026-11-21): signed ingestion over HTTP with the raw documents kept in MongoDB (M2), the seed going through that ingestion (FIXES item 12), withdrawal, the erasure worker and the expiry and data-life sweep (M4), and the audit hash chain from the first event. The signed format froze on 2026-11-21.
+
+Designed and not built yet: audit chain verification and the group E attacks (M5), the measurement harness (M7) and the five v2 features. `docs/OVERVIEW.md` is the single reference, and its section 13 says exactly what is built.
 
 ## Read in this order
 

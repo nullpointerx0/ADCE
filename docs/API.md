@@ -4,7 +4,7 @@ FastAPI service. JSON over HTTP. No authentication in the reference implementati
 
 Base path: `/v1`
 
-**Status, 2026-11-20: only `GET /v1/health` is built.** Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
+**Status, 2026-11-21: built** are `GET /v1/health`, `POST /v1/artefacts`, `POST /v1/artefacts/{artefactId}/withdraw`, `GET /v1/artefacts/{artefactId}` and `GET /v1/artefacts/{artefactId}/raw`. Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Not built: the `/events`, `/v1/policies`, `/v1/audit` and `/v1/lifecycle` endpoints, and the adapter directory `src/adce/ingest/adapters/`. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
 
 ## 1. Artefact format (reference)
 
@@ -16,7 +16,7 @@ Modelled on the Account Aggregator consent artefact. The shape is read by the ad
 
 ### POST /v1/artefacts
 
-**Status: designed, not built (M2).**
+**Status: built (M2, 2026-11-21).** The 201 body is `{artefactId, status, sourceDocId, contentDigest, lineageId}`: there is no `compilation` field, because policies are generic per table and installed at deployment, so no per-artefact compilation is queued (the compile queue, FIXES.md item 8, is Tier 2). Rules beyond this table are in SIGNING.md section 6b.
 
 Ingest a new or amended artefact.
 
@@ -36,7 +36,7 @@ Nothing is written to PostgreSQL unless the signature verifies and the raw docum
 
 ### POST /v1/artefacts/{artefactId}/withdraw
 
-**Status: designed, not built (M4).** The only endpoint built is `GET /v1/health`.
+**Status: built (M4, 2026-11-21).** `excludedAt` is `clock_timestamp()` read inside the withdrawal transaction just before it commits.
 
 **Body:** signed withdrawal document.
 

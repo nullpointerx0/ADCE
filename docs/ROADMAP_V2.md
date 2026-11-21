@@ -16,7 +16,7 @@ Not a milestone, a gate. Nothing in M2 should start until these are done, becaus
 - [x] FIXES.md item 4, signing per SIGNING.md. Format settled 2026-11-01; the freeze takes effect when item 12 signs the first fixture (SIGNING.md section 6a)
 - [x] FIXES.md item 5, category condition
 - [x] FIXES.md item 6, `clock_timestamp()`
-- [ ] FIXES.md item 7, audit hash trigger pulled into M2
+- [x] FIXES.md item 7, audit hash trigger pulled into M2 (migration 023, 2026-11-21)
 - [x] FIXES.md item 13, remove and rotate the committed test key
 - [x] FIXES.md item 15, confirm CI has run, then tick the last M1 box. Observed with `gh run list`: workflow `ci` passed on every push since 2026-11-01, latest on `main` at `7a0caa7` (run 41369962387)
 
@@ -25,6 +25,8 @@ FIXES.md item 12 (rebuild the seed through ingestion) is deliberately **not** on
 M0 (the research-gap verification) runs in parallel, since it needs reading rather than code, and its outcome affects what the report claims rather than what the code does. Log in `docs/M0_GAP_LOG.md`, decision rule per DECISIONS.md D5.
 
 ## M2. Ingestion and evidence (weeks 3 to 5)
+
+**Status, 2026-11-21: built, except the format adapter and the compile queue.** Evidence: `docs/evidence/2026-11-21_phase3/`.
 
 Unchanged in intent, larger in scope because of the gate.
 
@@ -57,6 +59,8 @@ M1 delivered forced RLS, the hand-written policies, the supporting indexes, atta
 **Checkpoint, and it is a real one:** if enforcement is not solid at the end of week 7, cut F3 and F4 now rather than squeezing M4 or M6. The features are the optional part. M4 and M6 are the contributions.
 
 ## M4. Lifecycle (weeks 7 to 9)
+
+**Status, 2026-11-21: built, except `POST /v1/lifecycle/run`; the D2 window's measurement is experiment E2.** The erasure worker is a Python process (it holds the pepper); the sweep runs on pg_cron as `adce_lifecycle` once scheduled.
 
 - Withdrawal endpoint, one transaction: status WITHDRAWN, `WITHDRAWN` event, erasure task queued, fence row inserted if F1 is in. Returns `excludedAt`, the commit timestamp, which is where the latency measurement starts
 - Erasure job as `adce_lifecycle`, resumable, idempotent, writes `ERASED`, leaves the minimal `processing_log` record per D5

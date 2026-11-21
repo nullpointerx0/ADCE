@@ -12,7 +12,7 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 
 ## Repository layout
 
-What exists today. Later phases add `lifecycle/`, `audit/` and `bench/`, and update this list when they do.
+What exists today. Later phases add `audit/` and `bench/`, and update this list when they do.
 
 ```
 adce/
@@ -20,10 +20,11 @@ adce/
   migrations/            numbered SQL files, forward only
   docker/postgres/       PostgreSQL image (pg_cron) and the bootstrap script
   src/adce/
-    ingest/              signature verification, JSON Schemas, replay classification
+    ingest/              signature verification, JSON Schemas, ingestion service, MongoDB evidence store
+    lifecycle/           erasure worker (holds the pepper) and the expiry and data-life sweep
     compiler/            semantics.py (the one predicate definition) and the policy installer
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
-    api/                 FastAPI app (health endpoint only so far)
+    api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read
     db/                  connection settings, migration runner, session purpose management
     seed/                synthetic data generation and Consent Manager key generation
   tests/
@@ -68,6 +69,8 @@ make reset       docker compose down -v (drops both database volumes)
 make migrate     apply migrations in order, then install the policies
 make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration
+make worker      run the erasure worker once (needs ERASURE_PEPPER in the environment)
+make sweep       run the expiry and data-life sweep once; make sweep-schedule puts it on pg_cron
 make verify      prove the installed policies, run the mutation tests, write docs/evidence/
 ```
 

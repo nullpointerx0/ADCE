@@ -40,12 +40,12 @@ M1 also delivered work planned for M3: forced RLS on every governed table, the f
 
 - [ ] Artefact schema validation and the adapter interface. (Schema validation is built inside `src/adce/ingest/signing.py`; the adapter interface is not.)
 - [x] Signature verification over canonical signed fields. Built as a library per `SIGNING.md`: `src/adce/ingest/signing.py`, 47 committed vectors (V1 to V46 and V6b), `tests/unit/test_signing_vectors.py` (commits `3bdaf9a` to `c154c35`). No HTTP endpoint calls it yet.
-- [ ] MongoDB evidence write, raw string preserved byte for byte.
-- [ ] Projection into PostgreSQL in one transaction with purposes, categories and the `GRANTED` event.
-- [ ] Idempotent replay, conflict detection by content digest, supersession.
-- [ ] `POST /v1/artefacts`, `GET /v1/artefacts/{id}`, `GET /v1/artefacts/{id}/raw`.
-- [ ] Group F adversarial tests passing.
-- [ ] Reconciliation job for evidence without projection.
+- [x] MongoDB evidence write, raw string preserved byte for byte. (2026-11-21; `test_a_signed_artefact_round_trips_byte_identical`)
+- [x] Projection into PostgreSQL in one transaction with purposes, categories and the `GRANTED` event, as `adce_ingest`.
+- [x] Idempotent replay, conflict detection by content digest, supersession.
+- [x] `POST /v1/artefacts`, `GET /v1/artefacts/{id}`, `GET /v1/artefacts/{id}/raw`.
+- [x] Group F adversarial tests passing, over HTTP (`tests/integration/test_ingestion.py`).
+- [x] Reconciliation job for evidence without projection (`python -m adce.ingest.service reconcile`).
 
 **Done when:** a signed artefact round-trips, a tampered artefact is rejected with nothing written anywhere, and replay is idempotent.
 
@@ -72,11 +72,11 @@ This is the point where the system either works or does not.
 
 Built ahead of M4: the `adce_lifecycle` role and its erasable `SELECT` and `DELETE` policies, tested by attack D9 (commit `584de31`). Nothing yet runs them.
 
-- [ ] Withdrawal endpoint: status change, audit event and erasure task in one transaction.
-- [ ] Erasure job over queued tasks, idempotent and resumable.
-- [ ] Expiry and data-life sweep.
-- [ ] Minimal processing record retained after erasure, with no principal identifier.
-- [ ] Group D adversarial tests passing, including the D2 long-transaction behaviour measured rather than assumed.
+- [x] Withdrawal endpoint: status change, audit event and erasure task in one transaction. (2026-11-21)
+- [x] Erasure job over queued tasks, idempotent and resumable: `adce.lifecycle.worker`, `FOR UPDATE SKIP LOCKED`, children before parents.
+- [x] Expiry and data-life sweep: `consent.lifecycle_sweep()`, runnable on pg_cron as `adce_lifecycle`.
+- [x] Minimal processing record retained after erasure, with no principal identifier: the ERASED event holds peppered digests over identifiers and the handle is replaced by a peppered HMAC (DECISIONS.md D5).
+- [ ] Group D adversarial tests passing, including the D2 long-transaction behaviour measured rather than assumed. D1, D2 (both isolation levels, as tests), D3, D5, D6, D7, D9, D10 and D11 pass; the D2 window is measured by experiment E2 (Phase 4).
 
 **Done when:** withdrawal excludes data on the next query, erasure physically removes rows, and the D2 window is characterised at both isolation levels.
 
@@ -84,8 +84,8 @@ Built ahead of M4: the `adce_lifecycle` role and its erasable `SELECT` and `DELE
 
 ## M5: Audit chain (weeks 9 to 10)
 
-- [ ] Canonical serialisation fixed and documented.
-- [ ] Insert trigger with advisory lock, genesis entry handling.
+- [x] Canonical serialisation fixed and documented (migration 023, DATA_MODEL.md section 8).
+- [x] Insert trigger with advisory lock, genesis entry handling (migration 023, pulled forward per FIXES.md item 7; 50 concurrent inserts form one chain).
 - [ ] `POST /v1/audit/verify` and `GET /v1/audit/head`.
 - [ ] Group E tests, including E3 and E4 which demonstrate the truncation limit.
 - [ ] Archive path to MongoDB for old entries.

@@ -151,7 +151,8 @@ CREATE TABLE consent.erasure_task (
   started_at   timestamptz,
   completed_at timestamptz,
   rows_erased  integer,
-  status       consent.task_status NOT NULL DEFAULT 'PENDING'
+  status       consent.task_status NOT NULL DEFAULT 'PENDING',
+  principal_id uuid REFERENCES consent.data_principal   -- migration 024: written by adce_ingest at withdrawal
 );
 CREATE INDEX ON consent.erasure_task (status, due_at);
 
@@ -335,7 +336,7 @@ jsonb payload text || RS || to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T
 
 where `RS` is `chr(30)`. `jsonb` is used rather than `json` because it normalises key order, which keeps the serialisation stable.
 
-The insert trigger takes a transaction-scoped advisory lock before reading the tail row, so two concurrent events cannot both chain onto the same predecessor and fork the chain.
+The insert trigger takes a transaction-scoped advisory lock before reading the tail row, so two concurrent events cannot both chain onto the same predecessor and fork the chain. *(As built, migration 023, 2026-11-21: the tail is a one-row table, `consent.audit_chain_head`, updated under the lock, because identity values are assigned before the trigger runs and so event_id order can differ from lock order; `UNIQUE (prev_hash)` makes a fork impossible; the trigger is SECURITY DEFINER so inserting roles need INSERT only.)*
 
 Genesis entry uses `repeat('0',64)` as `prev_hash`.
 
@@ -370,6 +371,18 @@ GRANT SELECT ON consent.artefact_purpose, consent.artefact_category TO adce_life
 -- so no role reads the table at run time (migration 019 revoked 016's grant)
 GRANT SELECT, UPDATE ON consent.erasure_task TO adce_lifecycle;
 GRANT INSERT ON consent.consent_event TO adce_lifecycle;
+-- migration 024 (D5, amended 2026-11-21): the erasure worker targets a principal
+-- by key and rewrites its handle, and reads nothing else of the table
+GRANT SELECT (principal_id, cm_handle), UPDATE (cm_handle) ON consent.data_principal TO adce_lifecycle;
+GRANT EXECUTE ON FUNCTION consent.lifecycle_sweep() TO adce_lifecycle;   -- migration 025
+
+-- adce_ingest (migration 022, gate decision G2-12): projection and withdrawal; no access to app
+GRANT SELECT ON consent.consent_manager, consent.data_fiduciary, consent.purpose, consent.data_category TO adce_ingest;
+GRANT SELECT, INSERT ON consent.data_principal, consent.consent_artefact,
+      consent.artefact_purpose, consent.artefact_category TO adce_ingest;
+GRANT UPDATE (status) ON consent.consent_artefact TO adce_ingest;
+GRANT INSERT ON consent.consent_event TO adce_ingest;
+GRANT SELECT, INSERT ON consent.erasure_task TO adce_ingest;
 GRANT INSERT, UPDATE ON consent.processing_log TO adce_lifecycle;
 GRANT USAGE ON SCHEMA cron TO adce_lifecycle;
 ```

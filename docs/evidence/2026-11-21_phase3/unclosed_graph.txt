@@ -1,0 +1,8 @@
+-- run 2026-11-21T00:31:16Z on branch tier1/phase3-ingest (base 79d093d plus the uncommitted S3 work), seed 20261005, fingerprint 23e5968bb2e04e3238f210b78d3bffd1e0a58aec9e399a50338b58f9bbfa1c83
+                children                | count 
+----------------------------------------+-------
+ accounts with an uncovered customer    |     0
+ loans with an uncovered customer       |     0
+ transactions with an uncovered account |     0
+(3 rows)
+
