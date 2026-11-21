@@ -250,7 +250,7 @@ Switching to `clock_timestamp()` does **not** fix D2. D2 is MVCC snapshot isolat
 
 ### S1 experiment on this decision, 2026-11-21 (D7 unchanged)
 
-Option C (a stable per-statement time) was tried in an experiment, not adopted: with `statement_timestamp()` in every policy the plan is unchanged on both seeds (the consent lookup still runs once per row read), the verifier calls all 28 clauses OVER_PERMISSIVE against the specification, and the installer refuses it. Adoption would change what the specification says (expiry judged once per statement instead of at each row) and needs the verifier to model a statement instant. Evidence: `docs/evidence/2026-11-21_s1/`. Awaiting the gate decision (G2).
+Option C (a stable per-statement time) was tried in an experiment, not adopted: with `statement_timestamp()` in every policy the plan is unchanged on both seeds (the consent lookup still runs once per row read), the verifier calls all 28 clauses OVER_PERMISSIVE against the specification, and the installer refuses it. Adoption would change what the specification says (expiry judged once per statement instead of at each row) and needs the verifier to model a statement instant. Evidence: `docs/evidence/2026-11-21_s1/`. Gate G2, 2026-11-21: not adopted; D7 stands.
 
 ---
 
