@@ -1,0 +1,5 @@
+ttl_s,runs,measured_reads_per_s_median,simulated_stale_window_s_worst,simulated_stale_reads_worst
+0.1,40,209.3,0.1,21
+1,40,209.3,1,209
+5,40,209.3,5,1046
+30,40,209.3,30,6278

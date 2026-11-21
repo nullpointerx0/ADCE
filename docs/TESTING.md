@@ -109,7 +109,7 @@ These run against the live schema, not against code:
 
 Check 1 and check 2 catch the most likely real-world mistake in this project: adding a governed table and forgetting its policy.
 
-TESTING_V2.md section 1 adds checks 8 to 13. As of 2026-11-20, checks 1 to 8, 12 and 13 are implemented in `tests/adversarial/test_invariants.py`; checks 9 and 10 belong to feature F2 and check 11 to the cache simulator, and are not implemented.
+TESTING_V2.md section 1 adds checks 8 to 13. As of 2026-11-21, checks 1 to 8 and 11 to 13 are implemented in `tests/adversarial/test_invariants.py` (check 11, no module under `src/adce` imports `bench`, arrived with the S4 harness); checks 9 and 10 belong to feature F2 and are not implemented.
 
 ## 4. Fixtures
 

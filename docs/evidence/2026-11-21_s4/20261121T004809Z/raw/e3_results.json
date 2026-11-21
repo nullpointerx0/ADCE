@@ -1,0 +1,142 @@
+[
+ {
+  "query": "point",
+  "description": "one transaction by key",
+  "arm": "baseline",
+  "rows_returned": 1,
+  "n": 50,
+  "median_ms": 0.4490000010264339,
+  "p25_ms": 0.41649999911896884,
+  "p75_ms": 0.49655000020720763,
+  "min_ms": 0.3837999975075945,
+  "max_ms": 0.8739000004425179,
+  "server_execution_ms": 0.008,
+  "lineage_index_only_scans": []
+ },
+ {
+  "query": "point",
+  "description": "one transaction by key",
+  "arm": "adce",
+  "rows_returned": 1,
+  "n": 50,
+  "median_ms": 0.4480500010686228,
+  "p25_ms": 0.42957500045304187,
+  "p75_ms": 0.4896499985989067,
+  "min_ms": 0.39280000055441633,
+  "max_ms": 1.3670999978785403,
+  "server_execution_ms": 0.044,
+  "lineage_index_only_scans": [
+   {
+    "heap_fetches": 0,
+    "loops": 1
+   }
+  ]
+ },
+ {
+  "query": "range",
+  "description": "one account's transactions",
+  "arm": "baseline",
+  "rows_returned": 14,
+  "n": 50,
+  "median_ms": 0.5177000002731802,
+  "p25_ms": 0.5023000012442935,
+  "p75_ms": 0.5782999996881699,
+  "min_ms": 0.45400000090012327,
+  "max_ms": 0.9776999977475498,
+  "server_execution_ms": 0.012,
+  "lineage_index_only_scans": []
+ },
+ {
+  "query": "range",
+  "description": "one account's transactions",
+  "arm": "adce",
+  "rows_returned": 14,
+  "n": 50,
+  "median_ms": 0.8729000001039822,
+  "p25_ms": 0.8446249994449317,
+  "p75_ms": 0.9187750001729,
+  "min_ms": 0.8005000017874409,
+  "max_ms": 1.359400001092581,
+  "server_execution_ms": 0.07,
+  "lineage_index_only_scans": [
+   {
+    "heap_fetches": 0,
+    "loops": 14
+   }
+  ]
+ },
+ {
+  "query": "join",
+  "description": "three governed tables joined and aggregated",
+  "arm": "baseline",
+  "rows_returned": 206,
+  "n": 50,
+  "median_ms": 2.728650000790367,
+  "p25_ms": 2.659374997165287,
+  "p75_ms": 2.8420750004443107,
+  "min_ms": 2.5701999984448776,
+  "max_ms": 3.528799999912735,
+  "server_execution_ms": 3.414,
+  "lineage_index_only_scans": []
+ },
+ {
+  "query": "join",
+  "description": "three governed tables joined and aggregated",
+  "arm": "adce",
+  "rows_returned": 90,
+  "n": 50,
+  "median_ms": 11.507049999636365,
+  "p25_ms": 11.180350000358885,
+  "p75_ms": 11.794074999670556,
+  "min_ms": 10.289099998772144,
+  "max_ms": 13.71159999689553,
+  "server_execution_ms": 12.749,
+  "lineage_index_only_scans": [
+   {
+    "heap_fetches": 0,
+    "loops": 206
+   },
+   {
+    "heap_fetches": 0,
+    "loops": 176
+   },
+   {
+    "heap_fetches": 0,
+    "loops": 4020
+   }
+  ]
+ },
+ {
+  "query": "full_count",
+  "description": "every transaction, aggregated",
+  "arm": "baseline",
+  "rows_returned": 1,
+  "n": 50,
+  "median_ms": 1.2023500003124354,
+  "p25_ms": 1.1506500022733235,
+  "p75_ms": 1.2754750005115056,
+  "min_ms": 1.0665000008884817,
+  "max_ms": 1.6576000016357284,
+  "server_execution_ms": 1.115,
+  "lineage_index_only_scans": []
+ },
+ {
+  "query": "full_count",
+  "description": "every transaction, aggregated",
+  "arm": "adce",
+  "rows_returned": 1,
+  "n": 50,
+  "median_ms": 16.475799999170704,
+  "p25_ms": 16.1895999999615,
+  "p75_ms": 16.785949999757577,
+  "min_ms": 15.162200001213932,
+  "max_ms": 18.85789999869303,
+  "server_execution_ms": 18.621,
+  "lineage_index_only_scans": [
+   {
+    "heap_fetches": 0,
+    "loops": 9443
+   }
+  ]
+ }
+]

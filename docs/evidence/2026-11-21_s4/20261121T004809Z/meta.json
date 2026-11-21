@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-11-21T00:48:09.848647+00:00",
+  "git_commit": "c3b6bb4eaf04b29c5879005ec2dc4c979e063a3f",
+  "git_branch": "tier1/s4-bench",
+  "git_dirty": true,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005,
+    "min_free_disk_gb": 10,
+    "e2": {
+      "runs": 40,
+      "txn_rows_per_lineage": 20,
+      "stale_reader_hold_seconds": 2.0,
+      "poll_interval_seconds": 0.002
+    },
+    "e3": {
+      "repetitions": 50,
+      "warmup": 5,
+      "purpose": "LOAN_ASSESSMENT"
+    },
+    "cache_sim": {
+      "ttl_seconds": [
+        0.1,
+        1,
+        5,
+        30
+      ]
+    }
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "free_disk_gb_at_start": 29.3,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows"
+}

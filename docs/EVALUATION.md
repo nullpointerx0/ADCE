@@ -2,7 +2,7 @@
 
 Five experiments. E2 is the one that is not in the prior work, so it gets the most care.
 
-**Status, 2026-11-20: all five are planned, not built.** There is no harness yet (`bench/` does not exist). Tier 1 builds E2 and E3, and E1 if it can be generated cheaply from the test results; E4 and E5 follow in Tier 2. Each section below carries its own status line, updated as experiments land.
+**Status, 2026-11-21: E2 and E3 have a first, preliminary run; E1 and E4 are planned; E5 is partly done.** The harness is `bench/` (`make bench`, which runs `python -m bench.run --config bench/config.json` and reloads the seed when it finishes). Each section below carries its own status line.
 
 **Rules for every experiment**
 - Fixed seed, recorded. Exact versions of PostgreSQL, MongoDB and Python recorded with every result.
@@ -25,7 +25,7 @@ Five experiments. E2 is the one that is not in the prior work, so it gets the mo
 
 ## E2: The withdrawal path (the contribution)
 
-**Status: planned.**
+**Status: preliminary run, 2026-11-21** (`docs/evidence/2026-11-21_s4/20261121T004809Z/summary.md`). Measured: L1, L2, L3a, a READ COMMITTED transaction open across the withdrawal, and a stale REPEATABLE READ reader, over 40 runs (1 cold, 39 warm) at one client and idle load, seed 20261005, PostgreSQL 17.11. Warm medians: L1 0.0051 s, L2 0.0457 s, L3a 0.0297 s. The stale REPEATABLE READ reader saw the rows for its whole 2.0 s hold in 39 of 39 warm runs, and kept seeing them after the erasure committed, so L3a holds only for transactions starting after the commit (DECISIONS.md G2-11, amended). Not measured: load levels, the fraction of long transactions as a variable, withdrawal-rate sweeps, and L3b. The comparison arm is SIMULATED (`bench/sim/cache_sim.py`) from the measured read rate, worst case for the cache, rather than replayed from a trace, because the poller's trace stops shortly after exclusion.
 
 **Question:** how long after a withdrawal arrives do queries stop returning the data, and how long until it is physically erased, under load?
 
@@ -55,7 +55,7 @@ L1 is expected to be near zero by design, since the predicate reads status per q
 
 ## E3: Query overhead
 
-**Status: planned.**
+**Status: preliminary run, 2026-11-21** (`docs/evidence/2026-11-21_s4/20261121T004809Z/summary.md`). Arms 1 (the superuser, to which RLS does not apply, standing in for no RLS) and 2 only, at the seed's one data size, N = 50 warm repetitions per cell after `VACUUM ANALYZE`, client-side latency plus one `EXPLAIN (ANALYZE, BUFFERS)` per cell. Median ratio ADCE over baseline: point 1.00x, range 1.69x, three-table join 4.22x, full aggregate 13.70x; the plans show the per-row artefact lookup as an index-only scan with 0 heap fetches, run once per row. Not measured: arm 3 (no supporting indexes), arm 4, other data sizes, cold cache.
 
 **Question:** what does enforcement cost on the read path, and where does the cost come from?
 

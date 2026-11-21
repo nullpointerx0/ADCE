@@ -362,6 +362,8 @@ Every pattern in the JSON schemas ends `$(?!\n)`. In ECMA-262, the dialect JSON 
 
 L3a, the primary erasure metric: the governed rows are deleted and the deletion committed, so no transaction can see them. L3b: VACUUM has removed the dead tuples from the heap. If time is short, L3b is dropped to a stated limitation, not reported as measured. WAL retention, backups and replicas remain out of scope (PRD section 7).
 
+**Amended 2026-11-21 (S4), on measurement.** "So no transaction can see them" was wrong. L3a means no transaction *starting after the erasure commits* can see the rows. A REPEATABLE READ transaction whose snapshot predates the withdrawal keeps reading them after the deletion has committed, for as long as it stays open; E2 measures this (`rr_reads_seeing_rows_after_erasure`) and attack D2 tests it. L3b is not measured: VACUUM needs ownership or the MAINTAIN privilege, which `adce_lifecycle` does not hold, and VACUUM cannot remove tuples that an older open snapshot can still see. It stays a stated limitation.
+
 ### G2-12. A dedicated ingestion role
 
 Ingestion connects as `adce_ingest` (migration 022): not the owner, not a superuser, no `BYPASSRLS`, no access to schema `app`. It may read the signing registry and reference data, read and insert principals, artefacts and their purpose and category rows, update only `consent_artefact.status`, and insert audit events and erasure tasks. Chosen over running ingestion as the owner, whose power includes dropping policies. Invariant tests pin its exact grants.
@@ -377,6 +379,10 @@ After a last read of SIGNING.md, the format freezes when the seed first signs fi
 ### G2-15. The erasure worker's access to principals
 
 See the dated amendment under D5: `SELECT (principal_id, cm_handle)` and `UPDATE (cm_handle)` on `consent.data_principal` only, the principal id carried in the erasure task, and pg_cron verified to run jobs as `adce_lifecycle`. If the column-scoped grant had not been enough, the work would have stopped for a decision rather than widening further.
+
+### Scope note: the server is PostgreSQL 17.11, not 17.2
+
+`docker/postgres/Dockerfile` starts `FROM postgres:17.2` and the compose file tags the image `adce-postgres:17.2`, but the running server reports 17.11 (`SHOW server_version`, `postgres --version`, 2026-11-21): installing `postgresql-17-cron` from the PGDG repository upgrades the server package with it. Every result records the version the server reports. Pinning the server package needs an image rebuild and is not done in this sprint; the tag is misleading until then.
 
 ### Scope note: the audit hash chain starts in Phase 3
 
