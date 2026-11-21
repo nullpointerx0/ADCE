@@ -254,11 +254,14 @@ def overhead_arm(arm, n, warmup, plans_dir) -> list[dict]:
         return results
 
 
-def overhead(n, warmup, plans_dir) -> dict:
+def overhead(n, warmup, plans_dir, first="baseline") -> dict:
+    """Both arms, ``first`` going first: the arms run one after the other, so an order effect (the second
+    arm finding the cache warmer) is possible and is checked by running the harness in both orders."""
     with psycopg.connect(dbconfig.superuser_dsn(), autocommit=True) as su:
         for table in VACUUMED:
             su.execute(f"VACUUM ANALYZE {table}")
-    return {arm: overhead_arm(arm, n, warmup, plans_dir) for arm in ("baseline", "f1")}
+    order = ("baseline", "f1") if first == "baseline" else ("f1", "baseline")
+    return {arm: overhead_arm(arm, n, warmup, plans_dir) for arm in order}
 
 
 # ------------------------------------------------------------------ report
@@ -272,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--dataset", default="default")
     parser.add_argument("--only", default="exposure,fence,overhead")
+    parser.add_argument("--first", choices=("baseline", "f1"), default="baseline",
+                        help="which arm the overhead measurement runs first")
     args = parser.parse_args(argv)
     parts = set(args.only.split(","))
     out = ROOT / "bench" / "results" / (datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-f1")
@@ -280,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     info = meta.collect({"seed": 20261005}, 0.0)
     info.pop("free_disk_gb_at_start", None)
     info.update(run=out.name, dataset=meta.dataset(args.dataset), runs=args.runs, hold_s=args.hold,
-                overhead_repetitions=args.overhead_reps, warmup=args.warmup, baseline_tag="v1-baseline (see the module docstring)")
+                overhead_repetitions=args.overhead_reps, warmup=args.warmup, arm_order_first=args.first, baseline_tag="v1-baseline (see the module docstring)")
     cleanup, principals, results = Cleanup(), [], {}
     try:
         if "exposure" in parts:
@@ -290,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         cleanup.restore(principals)
     if "overhead" in parts:
-        results["overhead"] = overhead(args.overhead_reps, args.warmup, plans)
+        results["overhead"] = overhead(args.overhead_reps, args.warmup, plans, args.first)
     d = info["dataset"]
     lines = [f"# F1 measurements, {out.name}", "",
              (f"Commit `{info['git_commit'][:12]}`" + (" (working tree had uncommitted changes)" if info["git_dirty"] else "")
@@ -327,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         lines.append("")
     if "overhead" in results:
         o = results["overhead"]
-        lines += ["## Read overhead of the conjunct", "",
+        lines += ["## Read overhead of the conjunct", "", f"The {args.first} arm ran first.", "",
                   "| Query | baseline ratio | baseline enforced ms | F1 ratio | F1 enforced ms (min, max) | consent lookups, both arms |",
                   "|---|---|---|---|---|---|"]
         by = {(a, q["query"]): q for a, qs in o.items() for q in qs}

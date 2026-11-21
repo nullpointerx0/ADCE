@@ -394,3 +394,27 @@ See the dated amendment under D5: `SELECT (principal_id, cm_handle)` and `UPDATE
 
 Migration 023 builds the hash-chain trigger now (FIXES.md item 7), because Phase 3 writes the first consent events and a chain backfilled later would have a period in its own history when it was not a chain. The chain head lives in a one-row table updated under an advisory lock, and `UNIQUE (prev_hash)` makes a fork impossible. Verification endpoints, the head export and the group E attacks stay in Tier 2.
 
+---
+
+## D9. F1: how the staleness bound is declared, and what the fence worker is
+
+Added 2026-11-21, with feature F1 (FEATURES_V2.md). Three choices were put to the gate (G2) and answered as recommended; the rest are implementation decisions recorded here.
+
+**Gate choices.**
+
+1. *The clock is unchanged.* The age term is `clock_timestamp() - transaction_timestamp()`. S1 (a per-statement clock) was not adopted, so D7 stands. The verifier already models `transaction_timestamp()` as `t_tx <= t`, so the term is provable.
+2. *The bound is a session setting with a policy default.* `app.max_stale_seconds`, declared per session like the purpose, 5 seconds when unset or empty. The owner role cannot set a database or role default for a custom setting (`ALTER ROLE ... SET` is refused), so the default lives in the policy text. A session can raise its own bound. That is stated everywhere it matters: mechanism 1 is a guard that depends on the session's cooperation, and mechanism 2, the fence worker, is the bound that does not. The fixed-ceiling alternative (a session may only lower the bound) was offered and not chosen; it remains an option and would add `LEAST` to the encoder.
+3. *The baseline is main without the conjunct, in the same harness.* The `v1-baseline` tag (2026-11-02) predates signed ingestion, the benchmark harness and the large seed, so it cannot produce this seed or run these harnesses. Its stale-reader behaviour is D2's, which the baseline arm shares.
+
+**Implementation decisions.**
+
+- *The comparison is strict (`<`).* A bound of 0 then admits nothing deterministically (F1.7), where `<=` could admit when the clock reading equals the transaction's start. A negative bound admits nothing; a value that is not a non-negative integer within 32 bits makes the policy raise, so the statement returns nothing rather than falling back to the default.
+- *The conjunct is outside the `EXISTS` and first in the `AND`*: it reads nothing of the row or the artefact, and a session past its bound then skips the per-row consent lookups. It is in every `adce_app` policy, writes included, and not in the erasure role's policies (`ERASE_CONDITIONS`), which must find rows whatever the age of their transaction.
+- *The verifier caught a modelling error in my first encoding.* The text-to-integer cast of a malformed setting was first modelled as NULL; `COALESCE` then replaced it with the default, while PostgreSQL raises. The proof reported OVER_PERMISSIVE and the installer refused the policies. The encoder now collects the conditions under which evaluation raises and the whole expression is then neither TRUE nor FALSE (exact where the raising operand comes first, as here; conservative elsewhere). `NULLIF`, `COALESCE`, the text cast and `make_interval(secs => ...)` are new in the encoder.
+- *The fence row is written by a trigger* on the artefact's status (migration 027), SECURITY DEFINER with a fixed `search_path`, so every path that withdraws fences it and `adce_ingest` needs no grant on the table. There is no foreign key, so seed and test cleanup need not know about it.
+- *`adce_fence` is outside the data path.* SELECT and a column-level UPDATE on the fence table, INSERT on the audit log, nothing else (F1.6). `pg_signal_backend` and `pg_read_all_stats` cannot be granted by the owner, so `make migrate` grants them as the bootstrap superuser (`python -m adce.lifecycle.fence_worker provision`), `WITH INHERIT TRUE` because the role is NOINHERIT; without it the grants had no effect.
+- *The worker decides once, then acts.* Phase A writes a `FENCED` event for each chosen session (pid and backend start) and records the chosen sessions on the fence row, in one transaction; phase B signals each if the same backend (same pid and start time) is still there; phase C marks the fence processed. A crash between phases is resumed without choosing again, without a duplicate event and without a signalled session lacking its audit entry (F1.8, both crash points).
+- *Cancel does not end an idle session.* `pg_cancel_backend` interrupts a running query; a session idle in a transaction, the commonest stale reader, has none. The default action `cancel` leaves it alone (tested); only `terminate` ends it.
+- *`backend_xmin` is conservative.* Any older open transaction with an xid holds every later snapshot's xmin back, so a session that began after the withdrawal can match a fence. The harness measures it (every fresh session in the variant with an older writer), and F1.5 controls for it.
+- *`consent.processing_log` is never written*, so the share of fenced sessions that had touched the withdrawn lineage comes from the harness's own client logs.
+- *Not covered:* supersession and expiry do not fence (a withdrawal does); the age is the transaction's, not the snapshot's, so a long READ COMMITTED transaction, whose snapshots are fresh, also stops returning governed rows once it is older than its bound.
