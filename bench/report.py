@@ -1,4 +1,8 @@
-"""Write summary.md from a results directory's raw files (no number typed by hand)."""
+"""Write summary.md and summary.json from a results directory's raw files (no number typed by hand).
+
+Distributions are reported as median, min and max with N. Percentiles are
+not reported: at N = 39 they say little about the tail.
+"""
 
 import csv
 import json
@@ -10,14 +14,17 @@ def _floats(rows, key):
     return [float(r[key]) for r in rows if r.get(key) not in (None, "", "None")]
 
 
-def _stats(values):
+def _dist(values):
     if not values:
-        return "n/a", "n/a", "n/a", "n/a"
-    if len(values) == 1:
-        v = f"{values[0]:.4f}"
-        return v, v, v, v
-    q = statistics.quantiles(values, n=4)
-    return (f"{statistics.median(values):.4f}", f"{q[0]:.4f}", f"{q[2]:.4f}", f"{max(values):.4f}")
+        return None
+    return {"n": len(values), "median": statistics.median(values), "min": min(values), "max": max(values)}
+
+
+def _stats(values):
+    d = _dist(values)
+    if d is None:
+        return "n/a", "n/a", "n/a"
+    return f"{d['median']:.4f}", f"{d['min']:.4f}", f"{d['max']:.4f}"
 
 
 def _csv(path):
@@ -27,6 +34,9 @@ def _csv(path):
 
 def write(out: Path) -> None:
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    data = {"run": out.name, "commit": meta["git_commit"], "seed": meta["seed"],
+            "postgresql": meta["postgresql"], "preliminary": True,
+            "conditions": "one machine, one client, idle load"}
     lines = [
         f"# Benchmark results {out.name}",
         "",
@@ -51,8 +61,8 @@ def write(out: Path) -> None:
             (f"Runs: {len(rows)} ({len(warm)} warm, {len(cold)} cold, the first). Seconds, on the database clock;"
             " `excludedAt` is read inside the withdrawal transaction just before it commits."),
             "",
-            "| Metric (warm runs) | N | median | p25 | p75 | max |",
-            "|---|---|---|---|---|---|",
+            "| Metric (warm runs) | N | median | min | max |",
+            "|---|---|---|---|---|",
         ]
         for key, label in (
                 ("L1_exclusion_s", "L1 exclusion: commit to first zero-row read (new transaction per read)"),
@@ -60,11 +70,16 @@ def write(out: Path) -> None:
                 ("rc_in_transaction_s", "READ COMMITTED transaction open across the commit: commit to its first zero-row read"),
                 ("L3a_erasure_s", "L3a erasure: commit to rows deleted and committed (worker started at once)")):
             values = _floats(warm, key)
+            data.setdefault("e2", {})[key] = _dist(values)
             lines.append(f"| {label} | {len(values)} | " + " | ".join(_stats(values)) + " |")
         hold = warm[0]["rr_hold_s"] if warm else "n/a"
         stale = _floats(warm, "rr_stale_until_s")
         after_erasure = [int(r["rr_reads_seeing_rows_after_erasure"]) for r in warm]
         held = sum(1 for s in stale if s >= float(hold)) if warm else 0
+        data.setdefault("e2", {}).update({
+            "runs": len(rows), "warm": len(warm), "cold": len(cold), "rr_hold_s": float(hold) if warm else None,
+            "rr_held_full_hold_runs": held,
+            "rr_runs_reading_after_erasure": sum(1 for a in after_erasure if a > 0)})
         lines += [
             "",
             (f"**Stale REPEATABLE READ reader (attack D2).** A REPEATABLE READ transaction that read the rows"
@@ -76,8 +91,9 @@ def write(out: Path) -> None:
             f" (median {statistics.median(after_erasure) if after_erasure else 'n/a'} such reads per run):"
             " L3a means no transaction starting after the commit can see the rows, while an older snapshot still can."),
             "",
-            ("L3b (dead tuples vacuumed) is not measured: VACUUM needs ownership or the MAINTAIN privilege, which"
-            " the erasure role does not hold, and VACUUM cannot remove tuples an open older snapshot can still see."),
+            ("L3b (dead tuples vacuumed) is not measured, deliberately: VACUUM needs ownership or the MAINTAIN"
+            " privilege, and the erasure role is kept without either so that it cannot alter or maintain the"
+            " governed tables. VACUUM also cannot remove tuples an open older snapshot can still see."),
             "",
         ]
         if cold:
@@ -112,18 +128,33 @@ def write(out: Path) -> None:
             " the superuser, to which row-level security does not apply. ADCE: `adce_app` under"
             f" `{meta['config']['e3']['purpose']}`. The arms return different row counts, because the policy filters."),
             "",
-            "| Query | Arm | rows | median ms | p25 | p75 | server ms (one EXPLAIN ANALYZE) | lineage index-only scans: heap fetches / loops |",
+            "| Query | Arm | rows | median ms | min | max | server ms (one EXPLAIN ANALYZE) | lineage index-only scans: heap fetches / loops |",
             "|---|---|---|---|---|---|---|---|",
         ]
         for r in results:
             scans = "; ".join(f"{s['heap_fetches']} / {s['loops']}" for s in r["lineage_index_only_scans"]) or "none"
             lines.append(f"| {r['query']} | {r['arm']} | {r['rows_returned']} | {r['median_ms']:.3f} |"
-                         f" {r['p25_ms']:.3f} | {r['p75_ms']:.3f} | {r['server_execution_ms']:.3f} | {scans} |")
+                         f" {r['min_ms']:.3f} | {r['max_ms']:.3f} | {r['server_execution_ms']:.3f} | {scans} |")
         lines.append("")
         by = {(r["query"], r["arm"]): r for r in results}
-        ratios = [f"{q}: {by[(q, 'adce')]['median_ms'] / by[(q, 'baseline')]['median_ms']:.2f}x"
-                  for q in dict.fromkeys(r["query"] for r in results)
-                  if (q, "adce") in by and (q, "baseline") in by and by[(q, "baseline")]["median_ms"] > 0]
-        lines.append("Median latency ratio, ADCE over baseline: " + ", ".join(ratios) + ".")
+        e3 = {}
+        for q in dict.fromkeys(r["query"] for r in results):
+            if (q, "adce") in by and (q, "baseline") in by and by[(q, "baseline")]["median_ms"] > 0:
+                a, b = by[(q, "adce")], by[(q, "baseline")]
+                loops = max((s["loops"] for s in a["lineage_index_only_scans"]), default=0)
+                e3[q] = {"description": a["description"], "n": a["n"], "ratio": a["median_ms"] / b["median_ms"],
+                         "adce_median_ms": a["median_ms"], "baseline_median_ms": b["median_ms"],
+                         "adce_rows": a["rows_returned"], "baseline_rows": b["rows_returned"],
+                         "lookups_per_query": loops}
+        data["e3"] = e3
+        lines.append("Median latency ratio, ADCE over baseline: "
+                     + ", ".join(f"{q}: {v['ratio']:.2f}x" for q, v in e3.items()) + ".")
+        lines.append("")
+        lines.append("Why the ratio grows with the query: the policy is checked once per row the query reads, and"
+                     " each check is an index lookup of the row's lineage in the consent tables. The plans count"
+                     " those lookups (largest loop count per query): "
+                     + ", ".join(f"{q} {v['lookups_per_query']}" for q, v in e3.items())
+                     + ". A one-row lookup pays for one check; an aggregate over the whole table pays for one per row.")
         lines.append("")
     (out / "summary.md").write_text("\n".join(lines), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
