@@ -131,7 +131,7 @@ verified 24 policies FAITHFUL with z3 5.3.3 (167 ms of solver time)
 
 The project does not claim the field is empty. The PRD says so in as many words: "State this accurately. Do not claim the field is empty."
 
-**Status of the literature check: not done.** The roadmap's first milestone, M0, is a structured search of the literature and a dated log (`docs/M0_GAP_LOG.md`). The log does not exist. Every description of prior work below is therefore the project's own summary, taken from PRD section 2 and `docs/FEATURES_V2.md`. None has been re-checked against the papers for this document.
+**Status of the literature check: not done.** The roadmap's first milestone, M0, is a structured search of the literature and a dated log (`docs/M0_GAP_LOG.md`). The log exists only as a skeleton for the author's reading (2026-11-21): one exact claim per contribution, the six sources the docs name, and every entry marked unverified. Every description of prior work below is therefore the project's own summary, taken from PRD section 2 and `docs/FEATURES_V2.md`. None has been re-checked against the papers for this document.
 
 | Work | What the project's documents say it does |
 |---|---|
@@ -1056,7 +1056,7 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 
 | Milestone | Status | What exists | What does not |
 |---|---|---|---|
-| M0 literature check | **Not done** | Prior work as summarised in the PRD | The search, the dated log `docs/M0_GAP_LOG.md`, the positioning paragraph |
+| M0 literature check | **Not done; skeleton prepared** | Prior work as summarised in the PRD; `docs/M0_GAP_LOG.md` with the D5 decision rule, the two exact claims and six unverified entries | The reading, every verdict, the positioning paragraph: the author's |
 | M1 foundation | **Done** | Docker services, migrations, role split, forced RLS, session helper, deterministic seed, invariant checks, CI observed green on every merge | |
 | Decision gate | **Done** | FIXES items 1 to 6 and 13; item 7 (audit hash trigger) landed with M2; item 15 (CI observed) | |
 | M2 ingestion and evidence | **Done (Phase 3, 2026-11-21)** | `POST /v1/artefacts`, withdrawal route, raw evidence in MongoDB before projection, projection as `adce_ingest`, reconciliation (`python -m adce.ingest.service reconcile`), seed through ingestion (FIXES item 12), signed format frozen | A format adapter for an official standard, which does not exist yet; a compile queue, which the generic policies make unnecessary |
