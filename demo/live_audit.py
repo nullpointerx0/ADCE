@@ -2,15 +2,19 @@
 
     python demo/live_audit.py
 
-1. Verify the whole chain as adce_app (adce.audit.chain, the code behind
-   POST /v1/audit/verify) and export its head.
+1. Verify the whole chain over HTTP, POST /v1/audit/verify on the running
+   API, and export its head, GET /v1/audit/head.
 2. As adce_owner, the only role that may edit the log, inside a transaction
    that always rolls back: change one entry's actor and verify inside that
    transaction. Verification fails at exactly that entry.
 3. In the same kind of transaction, change the entry and recompute its own
    hash: verification now fails at the following entry.
-4. After both rollbacks, verify again: the chain is intact, because nothing
-   was committed.
+4. After both rollbacks, verify again over HTTP: the chain is intact,
+   because nothing was committed.
+
+Steps 2 and 3 run adce.audit.chain (the code behind the route) in-process,
+inside the owner's transaction: an uncommitted edit is invisible to the
+API's own connection, which is the point of rolling it back.
 
 What a chain alone cannot catch (TESTING.md E3, E4: a fully recomputed chain,
 a truncated tail) is stated with the result, not hidden. Prints one JSON object.
@@ -18,6 +22,7 @@ a truncated tail) is stated with the result, not hidden. Prints one JSON object.
 
 import json
 
+import live_common as lc
 import psycopg
 
 from adce.audit import chain
@@ -56,16 +61,36 @@ def _tampered(recompute: bool) -> dict:
             "result": result, "rolled_back": True}
 
 
+class RouteMissing(Exception):
+    pass
+
+
+def _http(method, path):
+    status, body = lc.http(method, path)
+    if status == 404:
+        raise RouteMissing(path)
+    if status != 200 or not isinstance(body, dict):
+        raise RuntimeError(f"{method} {path} returned {status}: {body}")
+    return body
+
+
+def _verify_and_head():
+    """Over HTTP; in-process, and said so, if the running API image predates the routes."""
+    try:
+        return _http("POST", "/v1/audit/verify"), _http("GET", "/v1/audit/head"), f"HTTP {lc.API}"
+    except (RouteMissing, OSError):
+        with psycopg.connect(config.app_dsn()) as conn:
+            return (chain.verify(conn), chain.head(conn),
+                    "in-process: the running API image predates /v1/audit (rebuild with make up)")
+
+
 def main() -> dict:
-    with psycopg.connect(config.app_dsn()) as conn:
-        first = chain.verify(conn)
-        head = chain.head(conn)
+    first, head, via = _verify_and_head()
     edit = _tampered(recompute=False)
     edit_and_rehash = _tampered(recompute=True)
-    with psycopg.connect(config.app_dsn()) as conn:
-        after = chain.verify(conn)
+    after, _, _ = _verify_and_head()
     return {"verify": first, "head": head, "edit": edit, "edit_and_rehash": edit_and_rehash,
-            "after_rollback": after,
+            "after_rollback": after, "via": {"verify": via, "tamper": "in-process, rolled back"},
             "limits": ("A hash chain alone does not detect a chain recomputed from the edit onward, or a"
                        " truncated tail (TESTING.md E3, E4). Comparing against a head exported earlier and"
                        " kept outside the database does.")}

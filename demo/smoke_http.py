@@ -12,6 +12,9 @@ accepted (201) and its exact bytes come back from the evidence store; the
 same bytes again are a duplicate (200); a tampered copy is refused with
 SIGNATURE_INVALID (422) and is not in PostgreSQL; the withdrawal is accepted
 (202); and a new adce_app transaction then reads zero rows of the lineage.
+Then the audit chain (M5): POST /v1/audit/verify reports the whole chain
+valid, and GET /v1/audit/head returns the head the database's trigger
+recorded.
 """
 
 import json
@@ -66,6 +69,18 @@ def main() -> int:
         n = conn.execute("SELECT count(*) FROM consent.consent_artefact WHERE lineage_id = %s"
                          " AND status = 'ACTIVE'", (lineage,)).fetchone()[0]
     check("after the withdrawal the lineage has no ACTIVE artefact", n == 0, f"{n} active")
+
+    with psycopg.connect(config.owner_dsn()) as conn:
+        events = conn.execute("SELECT count(*) FROM consent.consent_event").fetchone()[0]
+        trigger_head = conn.execute("SELECT hash, event_id FROM consent.audit_chain_head").fetchone()
+    status, verified = lc.http("POST", "/v1/audit/verify")
+    check("POST /v1/audit/verify: 200, valid, every event checked",
+          status == 200 and verified.get("valid") is True and verified.get("entriesChecked") == events,
+          f"{status} {verified}")
+    status, head = lc.http("GET", "/v1/audit/head")
+    check("GET /v1/audit/head: 200, equal to the head the trigger recorded",
+          status == 200 and (head.get("latestHash"), head.get("latestEventId")) == tuple(trigger_head),
+          f"{status} {head}")
 
     print(f"{sum(results)} of {len(results)} checks passed against {lc.API}")
     return 0 if all(results) else 1
