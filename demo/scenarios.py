@@ -223,8 +223,8 @@ def scenario_e():
             show("adce_app", "LOAN_ASSESSMENT", statement, f"before: {counts()}")
             conn.execute("UPDATE consent.consent_artefact SET status = 'WITHDRAWN'"
                          " WHERE artefact_id = %s", (a[1],))
-            print("  A withdraws (the superuser stands in for the Consent Manager; M2 is"
-                  " ingestion).\n")
+            print("  A withdraws (the superuser stands in for the Consent Manager here; the signed"
+                  " route is the page's withdrawal panel).\n")
             show("adce_app", "LOAN_ASSESSMENT", statement, f"after:  {counts()}")
         finally:
             for p in (a, b):
@@ -239,8 +239,9 @@ VECTORS = ROOT / "tests" / "vectors" / "signing" / "vectors.json"
 
 def scenario_f():
     banner("f", "Signature verification, through the committed vectors")
-    print("  Ingestion over HTTP is M2. These run adce.ingest.signing.verify, the code M2 will\n"
-          "  call, on the committed vectors, against their registry of public keys.\n")
+    print("  These run adce.ingest.signing.verify, the code the ingestion route calls, on the\n"
+          "  committed vectors, against their registry of public keys. The same check over HTTP\n"
+          "  is the page's ingestion panel and make smoke-http.\n")
     data = json.loads(VECTORS.read_text(encoding="utf-8"))
     reg = data["registry"]
 

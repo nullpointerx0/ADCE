@@ -185,8 +185,9 @@ def _drop(conn, principal):
 
 def step5():
     banner(5, "Supersession narrows purposes without rewriting a row")
-    print("  Ingestion is M2, so the Consent Manager's two artefacts are written directly,"
-          "\n  as the superuser stands in for it. The governed rows are written once.\n")
+    print("  The two artefacts are written directly by the superuser, standing in for the"
+          "\n  Consent Manager, so this step needs only the database (signed ingestion over HTTP"
+          "\n  is the page's ingestion panel and make smoke-http). The governed rows are written once.\n")
     principal = uuid.uuid4()
     with superuser() as conn:
         try:

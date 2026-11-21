@@ -6,7 +6,9 @@
 For each control: run its tests (pass), break the protection, run them again
 (they must fail), restore, run them a third time (pass). Code mutations live
 only in the test process (demo/demo_mutations.py). Policy mutations are
-reinstalls; restoring is a reinstall from the unmodified semantics module,
+reinstall attempts: since M6 the installer proves them first and refuses a
+broken policy, which the control reports as its step 2. Restoring is a
+reinstall from the unmodified semantics module,
 and the last line of the run checks that every installed policy equals the
 one rendered from main's code.
 """
@@ -60,9 +62,15 @@ def pytest(args, mutation=None):
     return proc.returncode, re.sub(r"=+", "", summary).strip(), failed
 
 
+REFUSED = 3  # demo_mutations.py: the installer's proof refused the mutated policies
+
+
 def policies(name):
-    subprocess.run([sys.executable, str(ROOT / "demo" / "demo_mutations.py"), name],
-                   cwd=ROOT, check=True)
+    proc = subprocess.run([sys.executable, str(ROOT / "demo" / "demo_mutations.py"), name],
+                          cwd=ROOT, check=False)
+    if proc.returncode not in (0, REFUSED):
+        raise SystemExit(f"demo_mutations.py {name} failed with exit status {proc.returncode}")
+    return proc.returncode
 
 
 def control(name, title, kind, mutation, tests):
@@ -71,16 +79,18 @@ def control(name, title, kind, mutation, tests):
     code, summary, _ = pytest(tests)
     print(f"  1. as on main:  {'PASS' if code == 0 else 'FAIL'}  ({summary})")
     try:
-        if kind == "policy":
-            policies(mutation)
-            code, summary, failed = pytest(tests)
+        refused = kind == "policy" and policies(mutation) == REFUSED
+        if refused:
+            print("  2. broken:      REFUSED at install: the verifier objected, so the broken"
+                  " policy never reached the tables (M6)")
         else:
-            print(f"  code: {mutation}, in the test process only")
-            code, summary, failed = pytest(tests, mutation)
-        print(f"  2. broken:      {'FAIL, as it must' if code else 'PASS: THE TEST DID NOT BITE'}"
-              f"  ({summary})")
-        for line in failed:
-            print(f"       {line.split(' - ')[0]}")
+            if kind == "code":
+                print(f"  code: {mutation}, in the test process only")
+            code, summary, failed = pytest(tests, mutation if kind == "code" else None)
+            print(f"  2. broken:      {'FAIL, as it must' if code else 'PASS: THE TEST DID NOT BITE'}"
+                  f"  ({summary})")
+            for line in failed:
+                print(f"       {line.split(' - ')[0]}")
     finally:
         if kind == "policy":
             policies("restore")

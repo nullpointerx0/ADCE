@@ -122,7 +122,7 @@ The negative controls: evidence that the tests really test something. A test tha
 2. removes the protection (they fail, and the failing test names print);
 3. restores it (they pass again).
 
-Code changes exist only inside the test process. Policy changes are reinstalled and then restored, and the last line confirms that every installed policy matches the one `main` renders. Correct output: seven `FAIL, as it must` lines, seven `PASS` lines after restoring, and `Installed policies equal main's rendering: yes`. If it is interrupted, run `python demo/demo_mutations.py restore`. Recorded in `recordings/controls.txt`.
+Code changes exist only inside the test process. Policy changes are reinstall attempts: since the verifier landed (M6), the installer proves every policy first, so the three broken policies (category, clock, lineage) are refused at install and never reach the tables, and the control prints `REFUSED at install` as its second line. The lifecycle control alters the policies directly, not through the installer, and its tests fail as they must. Everything is restored, and the last line confirms that every installed policy matches the one `main` renders. Correct output: four `FAIL, as it must` lines (three code controls and lifecycle), three `REFUSED at install` lines, seven `PASS` lines after restoring, and `Installed policies equal main's rendering: yes`. If it is interrupted, run `python demo/demo_mutations.py restore`. Recorded in `recordings/controls.txt`.
 
 ### `make demo-catalog`
 
@@ -229,12 +229,12 @@ These hold on freshly seeded data. After `make demo-withdraw`, the rows for the 
 
 ## 7. What this demonstration does not show
 
-These belong to later milestones of the project, and the demonstration stays inside what is built and tested today.
+Updated 2026-11-21 (S5). Signed ingestion, the erasure worker, the verifier and a first benchmark now exist and are shown; what remains outside the demonstration:
 
-- **No ingestion over HTTP.** Receiving signed consent documents from a Consent Manager is milestone M2. Signature verification is built and tested, so scenario f runs the verifier directly against the committed test vectors (signed sample documents, each with the outcome it must produce), and says so on screen. Where the demonstration needs consent to change, the superuser makes the change in its place, also stated on screen.
-- **No audit chain.** The consent event log, hash-chained so that each entry includes a hash of the one before and any tampering breaks the chain, starts with a trigger that lands in M2, and is completed and verified in M5.
-- **No policy verification.** The compiler and the verifier that proves each installed policy faithful to its specification are milestone M6. Policies today are installed from a single specification module, explicitly marked unverified until then.
-- **No performance measurements.** Measurements come from the evaluation harness in milestone M7. Step 9 shows a query plan, not a timing.
+- **Audit chain verification.** The consent event log is hash-chained from the first event (each entry includes a hash of the one before), but the endpoint and command that verify the chain are milestone M5 and are not built.
+- **Measurements under load.** The results panel shows the first, preliminary benchmark: one machine, one client, idle load, one data size, medians with min and max. Load levels, withdrawal-rate sweeps and the run without supporting indexes are not measured.
+- **Vacuuming erased rows.** The erasure role deletes rows; it cannot run VACUUM, deliberately, so dead tuples are not removed by it and that time is not measured.
+- **Some scripted steps write consent state directly.** Steps 5 and 7 and scenario e have the superuser stand in for the Consent Manager, so they need only the database, and say so on screen. The live withdrawal and ingestion panels, `make demo-withdraw` and `make smoke-http` use the signed HTTP route.
 
 ## 8. Where the design is documented
 

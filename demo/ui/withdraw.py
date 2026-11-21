@@ -1,26 +1,35 @@
-"""Withdraw fixture-active@testcm's consent, standing in for the Consent Manager.
+"""Withdraw fixture-active@testcm's consent through the signed HTTP route.
 
-    python demo/ui/withdraw.py
+    python demo/ui/withdraw.py        (make demo-withdraw)
 
-Ingestion arrives with M2, so there is no service yet that receives a signed
-CONSENT_WITHDRAWAL; this sets the artefact's status as the projection will,
-as the superuser, in a terminal and not in the page, so the page never holds
-a connection that can write consent state. Nothing is restarted or
-invalidated afterwards: the next query is evaluated against the new state.
+Sends a CONSENT_WITHDRAWAL signed with this clone's test Consent Manager key
+to the running API, exactly as a Consent Manager would; the page never
+writes consent state itself. Nothing is restarted or invalidated
+afterwards: the next query is evaluated against the new state. The erasure
+task it creates stays pending until `make worker` runs.
 
 Undo with `make seed`.
 """
 
+import sys
+from pathlib import Path
+
 import psycopg
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_common as lc
 
 from adce.db import config
 from adce.seed.generate import FIXTURE_ACTIVE
 
 with psycopg.connect(config.superuser_dsn()) as conn:
-    artefact, status = conn.execute(
-        "UPDATE consent.consent_artefact a SET status = 'WITHDRAWN'"
-        " FROM consent.data_principal p WHERE p.principal_id = a.principal_id"
-        " AND p.cm_handle = %s AND a.status = 'ACTIVE' RETURNING a.artefact_id, a.status",
-        (FIXTURE_ACTIVE,)).fetchone() or (None, None)
-print(f"withdrawn: {FIXTURE_ACTIVE} artefact {artefact} -> {status}" if artefact
-      else f"{FIXTURE_ACTIVE} has no ACTIVE artefact; run `make seed` to reset")
+    row = conn.execute(
+        "SELECT a.artefact_id::text FROM consent.consent_artefact a JOIN consent.data_principal p"
+        " USING (principal_id) WHERE p.cm_handle = %s AND a.status = 'ACTIVE'", (FIXTURE_ACTIVE,)).fetchone()
+if row is None:
+    sys.exit(f"{FIXTURE_ACTIVE} has no ACTIVE artefact; run `make seed` to reset")
+cm_id, _, key = lc.consent_manager()
+status, body = lc.http("POST", f"/v1/artefacts/{row[0]}/withdraw",
+                       lc.signed_bytes(lc.withdrawal(cm_id, FIXTURE_ACTIVE, row[0]), key))
+print(f"HTTP {status}: {body}")
+sys.exit(0 if status == 202 else 1)

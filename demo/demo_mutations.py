@@ -4,8 +4,9 @@ As a pytest plugin (``-p demo_mutations`` with demo/ on PYTHONPATH), it
 patches the running process when ADCE_DEMO_MUTATION names a code mutation;
 the test process exits and the mutation goes with it.
 
-As a script, ``python demo/demo_mutations.py <name>`` reinstalls the
-policies rendered from a patched semantics module. ``restore`` reinstalls
+As a script, ``python demo/demo_mutations.py <name>`` tries to reinstall the
+policies rendered from a patched semantics module; since M6 the installer
+proves them first and refuses (exit status 3), so nothing broken is installed. ``restore`` reinstalls
 them from the unpatched module, which is exactly what ``make migrate``
 installs.
 """
@@ -87,23 +88,32 @@ POLICY = {
 LIFECYCLE_OPEN = "ALTER POLICY {t}_lifecycle_select ON app.{t} USING (true)"
 
 
-def main(name):
-    import logging
+REFUSED = 3  # exit status when the installer's proof refuses the mutated policies
 
+
+def main(name):
     import psycopg
 
-    from adce.compiler.install import governed_tables, install
+    from adce.compiler.install import Refused, governed_tables, install
 
-    logging.disable(logging.WARNING)  # the installer's pre-M6 warning, every time
     with psycopg.connect(config.owner_dsn()) as conn:
         if name == "lifecycle-open":
+            # A direct ALTER POLICY, not the installer: it shows the tests bite.
+            # /v1/health and make verify report the result as not verified.
             for table in governed_tables(conn):
                 conn.execute(LIFECYCLE_OPEN.format(t=table))
         else:
             POLICY[name]()
-            install(conn, allow_unverified_pre_m6=True)
+            try:
+                install(conn)
+            except Refused as refused:
+                # Since M6 the installer proves every policy first; a broken
+                # one is refused and nothing is installed.
+                print(f"  policies: {name} REFUSED by the installer: {str(refused)[:300]}")
+                return REFUSED
     print(f"  policies: {name}")
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    sys.exit(main(sys.argv[1]))
