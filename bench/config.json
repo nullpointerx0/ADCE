@@ -1,0 +1,18 @@
+{
+  "seed": 20261005,
+  "min_free_disk_gb": 10,
+  "e2": {
+    "runs": 40,
+    "txn_rows_per_lineage": 20,
+    "stale_reader_hold_seconds": 2.0,
+    "poll_interval_seconds": 0.002
+  },
+  "e3": {
+    "repetitions": 50,
+    "warmup": 5,
+    "purpose": "LOAN_ASSESSMENT"
+  },
+  "cache_sim": {
+    "ttl_seconds": [0.1, 1, 5, 30]
+  }
+}

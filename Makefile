@@ -70,8 +70,9 @@ adversarial:
 integration:
 	pytest tests/integration -v
 
+# Writes bench/results/<timestamp>/ and reloads the seed when it finishes.
 bench:
-	python -m bench.run --config bench/config.yaml
+	python -m bench.run --config bench/config.json
 
 # Proves the installed policies faithful, then runs the mutation tests and
 # writes their table to docs/evidence/. The audit chain check arrives with M5.

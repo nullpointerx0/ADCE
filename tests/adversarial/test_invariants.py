@@ -541,3 +541,33 @@ def test_ingest_role_has_no_access_to_governed_tables(owner_conn):
     assert rows == []
     assert not owner_conn.execute(
         "SELECT has_schema_privilege('adce_ingest', 'app', 'USAGE')").fetchone()[0]
+
+
+# Invariant check 11 (TESTING_V2.md section 1, D6): no module under src/adce
+# imports anything under bench/, so the simulated cache can never reach the
+# enforcement path.
+def _bench_imports(source: str) -> list[str]:
+    import ast
+
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+            [node.module or ""] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
+        found += [n for n in names if n == "bench" or n.startswith("bench.")]
+    return found
+
+
+def test_no_module_under_src_imports_bench():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[2] / "src" / "adce"
+    files = list(src.rglob("*.py"))
+    assert files
+    offenders = {str(p.relative_to(src)): hits for p in files
+                 if (hits := _bench_imports(p.read_text(encoding="utf-8")))}
+    assert offenders == {}
+
+
+def test_check_11_is_not_vacuous():
+    assert _bench_imports("from bench.sim import cache_sim\nimport bench\nimport benchmark") == \
+        ["bench.sim", "bench"]
