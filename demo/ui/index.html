@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="description" content="ADCE enforces consent inside PostgreSQL: the same SQL returns different rows for different declared purposes. A live demonstration on synthetic data.">
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23111b26%27/%3E%3Cpath d=%27M7 10h18M7 16h12M7 22h6%27 stroke=%27%230a6a73%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3Cpath d=%27M21 19l6 6M27 19l-6 6%27 stroke=%27%23f9e2e7%27 stroke-width=%272.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
 <title>ADCE, Live in the Database</title>
 <style>
@@ -96,6 +98,7 @@
   .part { font-size: 30px; line-height: 1.15; font-weight: 800; margin: 44px 0 16px; padding-bottom: 8px;
           border-bottom: 3px solid var(--ink); scroll-margin-top: calc(var(--bar) + 12px); }
   section { margin: 0 0 22px; scroll-margin-top: calc(var(--bar) + 12px); }
+  .story, #apps, details[id] { scroll-margin-top: calc(var(--bar) + 12px); }
   section.panel { background: var(--surface); border: 2px solid var(--try-edge); border-radius: 12px; padding: 20px 22px 18px; }
   section.panel.lead { border-color: var(--stale); }
   section.evidence { padding: 18px 2px 8px; border-top: 2px dashed var(--rule); }
@@ -242,7 +245,8 @@
   .seg label { position: relative; font-weight: 700; font-size: 15px; }
   .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   .seg span { display: block; padding: 9px 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); min-height: 44px; display: flex; align-items: center; }
-  .seg input:checked + span { background: var(--ink); color: #fff; }
+  .seg label:hover span { background: var(--try-tint); }
+  .seg input:checked + span, .seg label:hover input:checked + span { background: var(--ink); color: #fff; }
   .seg input:focus-visible + span { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 
   /* The verifier: the policy before and after, side by side, with the counterexample beneath. */
@@ -393,7 +397,7 @@
     </div>
     <p class="lede">Each signed consent artefact becomes row-level security in PostgreSQL, so the declared purpose decides which rows exist for a session.</p>
     <details class="more" id="d-hero"><summary>How it works</summary>
-      <p class="say">Both applications connect as <code translate="no">adce_app</code>, declare a purpose, and run the identical statement for one person's data.
+      <p class="say">Both applications connect as <code translate="no">adce_app</code>, declare a purpose, and run the identical statement for one person’s data.
         Only the declared purpose differs. No application code checks consent; the policies installed in the database do, and every policy is proved
         equal to its specification with the Z3 solver before it is committed.</p>
       <p class="say">Status. Enforcement, the verifier, signed ingestion,
@@ -429,7 +433,7 @@
       a REPEATABLE READ transaction that reads them and stays open. Then it sends a signed withdrawal to the API,
       runs the erasure worker for that one task, and reads from both sides after each step.</p>
     <p class="say">The old transaction is ordinary MVCC: its snapshot predates the withdrawal, so PostgreSQL keeps
-      showing it the rows until it ends. The predicate's staleness bound and the fence worker (the Stale readers tab) bound that window; the bound is declared per session, so a session can raise its own. Without them a deployment bounds it only by limiting
+      showing it the rows until it ends. The predicate’s staleness bound and the fence worker (the Stale readers tab) bound that window; the bound is declared per session, so a session can raise its own. Without them a deployment bounds it only by limiting
       transaction length.</p><p class="say">With the large seed loaded (<code translate="no">make seed-large</code>, about six minutes) a second button withdraws the existing person with the most
       transactions instead, so the erasure removes thousands of rows. Each use consumes one such person; <code translate="no">make seed-large</code> restores them.
       How the recorded benchmark was made is under Methodology.</p>
@@ -444,14 +448,14 @@
     <details class="more" id="d-stale"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API and opens two REPEATABLE READ
       sessions as the application role. Reader A declares a 2 second bound; reader B raises its own bound to 3600 seconds.
       A withdrawal is then sent to the API, which leaves a fence row. Both sessions read again at once, A reads again after
-      its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B's connection is ended.</p>
-      <p class="say">The worker's default action, cancel, does not end a session that is idle in a transaction. It may also end
+      its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B’s connection is ended.</p>
+      <p class="say">The worker’s default action, cancel, does not end a session that is idle in a transaction. It may also end
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
   </section>
 
   <section id="shred" class="tabpanel" role="tabpanel" aria-labelledby="tab-shred" data-source="live" hidden>
     <div class="demo-head"><h3>Shredding a key</h3>
-      <p class="shows">Withdrawing destroys the person's key, so a backup holds ciphertext that nothing can decrypt.</p></div>
+      <p class="shows">Withdrawing destroys the person’s key, so a backup holds ciphertext that nothing can decrypt.</p></div>
     <div class="row"><button id="sh-run" class="mutates" data-mutates>Encrypt, back up, withdraw</button><span class="stamp" data-stamp="shred"></span><span class="small" id="sh-status" aria-live="polite"></span></div>
     <div class="result" id="sh-out" aria-live="polite" data-label="Result"></div>
     <details class="more" id="d-shred"><summary>How it works</summary><p class="say">The button ingests a fresh artefact, stores a synthetic national identifier encrypted
@@ -472,7 +476,7 @@
     <div class="result" id="as-replay-out" aria-live="polite" data-label="Replay"></div>
     <details class="more" id="d-asof"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact, notes an instant, withdraws it over HTTP and notes a second instant.
       As the auditor role, with the instant declared in <code translate="no">app.as_of</code> (whole epoch seconds), the same query is run twice.
-      The auditor's read policy is the enforcement predicate over the history tables at that instant, proved faithful to its own
+      The auditor’s read policy is the enforcement predicate over the history tables at that instant, proved faithful to its own
       specification. The application role is tried with the same setting and ignores it: its policies have no as-of branch.</p>
       <p class="say">The history starts at migration 030; an artefact that had left ACTIVE before then has no earlier version, so an earlier
       instant is refused. Erased rows cannot be judged, because nothing is left to evaluate the policy against. Setting the value as the
@@ -529,7 +533,7 @@
     <details class="more" id="d-seal"><summary>How it works</summary><p class="say">An attacker as the application role, with one lineage of its own, sends each probe twice: once aimed at a row
       of another lineage that it may not read, once at nothing. The table shows what it sees, in the schema as it was before
       migration 028 (rebuilt in a transaction that rolls back) and as installed. If the two answers differ, the probe is an oracle.</p>
-      <p class="say">Sealing took the primary keys out of the application role's reach and put a check beside each foreign key that
+      <p class="say">Sealing took the primary keys out of the application role’s reach and put a check beside each foreign key that
       runs as the session, so row security applies to it. Deleting a parent still says whether it has children the session cannot
       read: referential integrity has to be global, so that one bit stays. Timing is not covered.</p></details>
   </section>
@@ -603,7 +607,7 @@
       <p class="shows">Signatures are checked before anything is stored; a refused document never reaches PostgreSQL.</p></div>
     <div class="row" id="ingest-buttons"></div>
     <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
-    <details class="more" id="d-ingest"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
+    <details class="more" id="d-ingest"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone’s test
       Consent Manager key.</p><p class="say">The document sent is shown under each result. Verification runs before anything else: a document that fails is never written
       to PostgreSQL and never produces a policy. The raw signed bytes are kept as evidence in MongoDB and are never modified.</p></details>
   </section>
@@ -615,7 +619,7 @@
     <div class="result" id="a-live" aria-live="polite" data-label="The live chain"></div>
     <div class="result" id="a-out" aria-live="polite" data-label="On a copy"></div>
     <details class="more" id="d-audit"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
-      always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
+      always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry’s
       own hash. If the anchor store is up, the head is anchored first, and two more rolled-back tamperings are
       judged by the chain alone and against the anchors: every hash recomputed from the edit onward, and the last three
       entries deleted. The anchors are ES256-signed (position, head hash) records that the application can only insert
@@ -674,13 +678,13 @@
         <li>The withdrawal path (E2), idle and under load; read overhead (E3) at two data sizes and without indexes; storage; verifier repetitions</li>
         <li>The attack matrix (E1): 120 of 120 cells</li></ul></td></tr>
       <tr><th scope="row">Cut</th><td><ul>
-        <li>F4, multi-Consent-Manager reconciliation: it would rewrite every policy and the auditor's predicate, too risky for the proof near the freeze</li>
+        <li>F4, multi-Consent-Manager reconciliation: it would rewrite every policy and the auditor’s predicate, too risky for the proof near the freeze</li>
         <li>The compile queue (FIXES item 8): policies are compiled when migrations install them, so no worker would claim a task</li>
         <li>E3 arm 4, per-artefact specialisation: it compares an alternative design the claims do not depend on</li>
         <li>The E5 complexity sweep: the repetitions and the mutation table already carry the claim</li></ul></td></tr>
     </table>
     <details class="more" id="d-status"><summary>Full status table</summary>
-      <p class="say">This summarises the README's status table, which also names the evidence folder of each row. <a href="/status">Open the full table</a>; the page's own server
+      <p class="say">This summarises the README’s status table, which also names the evidence folder of each row. <a href="/status">Open the full table</a>; the page’s own server
         serves the README. Nothing in the summary above is measured by this page.</p></details>
   </section>
 
@@ -874,12 +878,12 @@ function showTab(id, focus) {
 }
 document.querySelectorAll("[data-tab]").forEach((b) => {
   const ids = TAB_GROUPS[GROUP_OF[b.dataset.tab]];
-  b.addEventListener("click", () => showTab(b.dataset.tab));
+  b.addEventListener("click", () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
   b.addEventListener("keydown", (e) => {
     const i = ids.indexOf(b.dataset.tab), step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
-    if (step) { e.preventDefault(); showTab(ids[(i + step + ids.length) % ids.length], true); }
-    if (e.key === "Home") { e.preventDefault(); showTab(ids[0], true); }
-    if (e.key === "End") { e.preventDefault(); showTab(ids[ids.length - 1], true); }
+    if (step) { e.preventDefault(); const next = ids[(i + step + ids.length) % ids.length]; showTab(next, true); history.replaceState(null, "", "#" + next); }
+    if (e.key === "Home") { e.preventDefault(); showTab(ids[0], true); history.replaceState(null, "", "#" + ids[0]); }
+    if (e.key === "End") { e.preventDefault(); showTab(ids[ids.length - 1], true); history.replaceState(null, "", "#" + ids[ids.length - 1]); }
   });
 });
 function tabFromHash() {
