@@ -80,7 +80,7 @@ def main() -> dict:
 
         done = fence_worker.run_once(action="terminate", only=[fence_id])
         step("fence worker (adce_fence)", f"terminate: {done['sessions_actioned']} session(s) ended", None,
-             f"{done['sessions_seen']} stale adce_app session(s) found; none of them is the fence worker")
+             f"{done['sessions_seen']} stale adce_app session(s) found")
         try:
             b.execute(COUNT, (lineage,))
             ended = False
