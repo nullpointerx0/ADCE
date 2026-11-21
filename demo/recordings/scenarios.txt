@@ -1,0 +1,137 @@
+ADCE scenarios. All data is synthetic.
+
+==============================================================================
+SCENARIO a. A three-table join, under two purposes (FR3.5)
+==============================================================================
+  fixture-active@testcm: consent for LOAN_ASSESSMENT only. lineage = 69cbe66c-a40b-4ac8-b12f-4803e2342e39
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT c.full_name, a.account_id, a.account_type,
+                  count(t.txn_id) AS txns, sum(t.amount) AS total
+           FROM app.customer c
+           JOIN app.account a ON a.customer_id = c.customer_id
+           JOIN app.txn t     ON t.account_id = a.account_id
+           WHERE c.lineage_id = %(lineage)s
+           GROUP BY c.full_name, a.account_id, a.account_type
+           ORDER BY a.account_id
+  result:  full_name | account_id | account_type | txns | total
+           Synthetic Principal 00001 | 1 | CURRENT | 29 | 733447.97
+           (1 rows)
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT c.full_name, a.account_id, a.account_type,
+                  count(t.txn_id) AS txns, sum(t.amount) AS total
+           FROM app.customer c
+           JOIN app.account a ON a.customer_id = c.customer_id
+           JOIN app.txn t     ON t.account_id = a.account_id
+           WHERE c.lineage_id = %(lineage)s
+           GROUP BY c.full_name, a.account_id, a.account_type
+           ORDER BY a.account_id
+  result:  0 rows
+
+  Every table in the join is filtered by its own policy; the join cannot
+  reach a row any one of them hides.
+
+==============================================================================
+SCENARIO b. The write path succeeding under a covering purpose
+==============================================================================
+  fixture-active@testcm's lineage, account 1. One transaction, rolled back at the end.
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (%(account)s, 42.00, now(), 'GROCERY', %(lineage)s, %(lineage)s) RETURNING txn_id, amount
+  result:  1 row: [(9710, Decimal('42.00'))]
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     UPDATE app.txn SET amount = 43.00 WHERE txn_id = %(txn)s RETURNING txn_id, amount
+  result:  1 row: [(9710, Decimal('43.00'))]
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     DELETE FROM app.txn WHERE txn_id = %(txn)s RETURNING txn_id
+  result:  1 row: [(9710,)]
+
+  The same UPDATE on the same lineage under CROSS_SELL:
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     UPDATE app.txn SET amount = amount WHERE lineage_id = %(lineage)s
+  result:  0 rows updated, no error: the rows are not visible to update.
+           (An INSERT is refused outright: step 6.)
+
+
+==============================================================================
+SCENARIO c. Category denial, fixture F6: covered tables visible, one table not
+==============================================================================
+  fixture-no-loan-details@testcm: ACTIVE, in window, LOAN_ASSESSMENT.
+  categories covered: ACCOUNT_DETAILS, BANK_TRANSACTIONS, CONTACT_DETAILS (not LOAN_DETAILS)
+  rows that exist (superuser, no RLS): {'customer': 1, 'account': 2, 'txn': 39, 'loan_application': 1}
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT (one session, one purpose)
+  sql:     SELECT count(*) FROM app.<table> WHERE lineage_id = %(lineage)s
+  result:  {'customer': 1, 'account': 2, 'txn': 39, 'loan_application': 0}
+
+  loan_application is DECISIONS.md D2's LOAN_DETAILS table, and this artefact does
+  not cover it. Until 2026-11-01 the installed policies had no category condition
+  and these loan rows were readable.
+
+==============================================================================
+SCENARIO d. Data life per row: same artefact, an old row hidden, a new row visible
+==============================================================================
+  fixture-past-data-life@testcm: status ACTIVE, window 2025-01-25 to 2031-10-04, data life 30 days.
+  41 rows, the newest collected 2025-03-25: every one older than 30 days.
+  Adding one row collected now, as the superuser, removed at the end.
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) AS rows, min(collected_at)::date AS oldest_visible FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  1 row, collected 2026-11-01: the new one. The 41 old rows,
+           under the same ACTIVE, in-window artefact, are past their data life.
+
+
+==============================================================================
+SCENARIO e. Withdrawal isolation: one principal withdraws, the other is untouched
+==============================================================================
+  Two new principals, A and B, each with a LOAN_ASSESSMENT artefact and 3 rows in
+  app.txn, created as the superuser and removed at the end.
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT lineage_id, count(*) FROM app.txn WHERE lineage_id IN (%(a)s, %(b)s) GROUP BY lineage_id
+  result:  before: {'A': 3, 'B': 3}
+
+  A withdraws (the superuser stands in for the Consent Manager; M2 is ingestion).
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT lineage_id, count(*) FROM app.txn WHERE lineage_id IN (%(a)s, %(b)s) GROUP BY lineage_id
+  result:  after:  {'A': 0, 'B': 3}
+
+
+==============================================================================
+SCENARIO f. Signature verification, through the committed vectors
+==============================================================================
+  Ingestion over HTTP is M2. These run adce.ingest.signing.verify, the code M2 will
+  call, on the committed vectors, against their registry of public keys.
+
+  V1: valid artefact, RS256
+      expected VERIFIES
+      result   VERIFIES
+
+  V4: V1 with purposes extended after signing
+      differs from V1 in: {"purposes": [{"code": "LOAN_ASSESSMENT", "text": "Assess a loan application"}, {"code": "CROSS_SELL", "text": "Offer"}]}
+      expected SIGNATURE_INVALID at step 6
+      result   SIGNATURE_INVALID at step 6: signature does not verify
+
+  V6: V1 with consentStart rewritten as ...T00:00:00.000Z
+      differs from V1 in: {"consentStart": "2026-10-05T00:00:00.000Z"}
+      expected SCHEMA_INVALID at step 3
+      result   SCHEMA_INVALID at step 3: consentStart: '2026-10-05T00:00:00.000Z' does not match '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+
+
+==============================================================================
+Done in 0s

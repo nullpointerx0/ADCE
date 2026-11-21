@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -82,3 +82,37 @@ verify:
 
 fmt:
 	ruff check --fix src tests bench && ruff format src tests bench
+
+# --- Demonstration (branch demo/presentation only; never merged) ---------
+# Recordings land in demo/recordings/. Images must already be built:
+# the demo starts the stack with --no-build, so it needs no network.
+DEMO_LOG ?= demo/recordings/run.txt
+
+demo:
+	python -u demo/demo.py
+
+demo-record:
+	python -u demo/demo.py 2>&1 | tee $(DEMO_LOG)
+
+demo-controls:
+	python -u demo/negative_controls.py
+
+demo-catalog:
+	python -u demo/catalog.py
+
+demo-psql:
+	bash demo/psql_as_app.sh
+
+# PRD section 9's two applications side by side, http://127.0.0.1:8765
+demo-ui:
+	python demo/ui/server.py
+
+# Withdraws fixture-active@testcm's consent, standing in for the Consent
+# Manager; undo with `make seed`.
+demo-withdraw:
+	python demo/ui/withdraw.py
+
+# Six scenarios, each denial beside its positive control (additive; make demo
+# is unchanged). Needs the database make demo leaves.
+demo-scenarios:
+	python -u demo/scenarios.py

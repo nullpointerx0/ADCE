@@ -1,0 +1,209 @@
+Connected as adce_app: rolsuper=False, rolbypassrls=False. Every query below is read-only.
+
+==============================================================================
+Policies in schema app (pg_policies)
+==============================================================================
+  sql: SELECT tablename, policyname, cmd, roles::text FROM pg_policies WHERE schemaname = 'app' ORDER BY 1, 2
+
+  tablename         policyname                         cmd     roles           
+  account           account_app_delete                 DELETE  {adce_app}      
+  account           account_app_insert                 INSERT  {adce_app}      
+  account           account_app_update                 UPDATE  {adce_app}      
+  account           account_consent                    SELECT  {adce_app}      
+  account           account_lifecycle_delete           DELETE  {adce_lifecycle}
+  account           account_lifecycle_select           SELECT  {adce_lifecycle}
+  customer          customer_app_delete                DELETE  {adce_app}      
+  customer          customer_app_insert                INSERT  {adce_app}      
+  customer          customer_app_update                UPDATE  {adce_app}      
+  customer          customer_consent                   SELECT  {adce_app}      
+  customer          customer_lifecycle_delete          DELETE  {adce_lifecycle}
+  customer          customer_lifecycle_select          SELECT  {adce_lifecycle}
+  loan_application  loan_application_app_delete        DELETE  {adce_app}      
+  loan_application  loan_application_app_insert        INSERT  {adce_app}      
+  loan_application  loan_application_app_update        UPDATE  {adce_app}      
+  loan_application  loan_application_consent           SELECT  {adce_app}      
+  loan_application  loan_application_lifecycle_delete  DELETE  {adce_lifecycle}
+  loan_application  loan_application_lifecycle_select  SELECT  {adce_lifecycle}
+  txn               txn_app_delete                     DELETE  {adce_app}      
+  txn               txn_app_insert                     INSERT  {adce_app}      
+  txn               txn_app_update                     UPDATE  {adce_app}      
+  txn               txn_consent                        SELECT  {adce_app}      
+  txn               txn_lifecycle_delete               DELETE  {adce_lifecycle}
+  txn               txn_lifecycle_select               SELECT  {adce_lifecycle}
+  (24 rows)
+
+==============================================================================
+Row-level security enabled and forced on every governed table (pg_class)
+==============================================================================
+  sql: SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relnamespace = 'app'::regnamespace AND relkind = 'r' ORDER BY 1
+
+  relname           relrowsecurity  relforcerowsecurity
+  account           True            True               
+  customer          True            True               
+  loan_application  True            True               
+  txn               True            True               
+  (4 rows)
+
+==============================================================================
+The runtime roles (pg_roles)
+==============================================================================
+  sql: SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname IN ('adce_app', 'adce_lifecycle', 'adce_owner') ORDER BY 1
+
+  rolname         rolsuper  rolbypassrls  rolcreaterole  rolcreatedb
+  adce_app        False     False         False          False      
+  adce_lifecycle  False     False         False          False      
+  adce_owner      False     False         True           False      
+  (3 rows)
+
+==============================================================================
+Who owns the governed tables
+==============================================================================
+  sql: SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'app' ORDER BY 1
+
+  tablename         tableowner
+  account           adce_owner
+  customer          adce_owner
+  loan_application  adce_owner
+  txn               adce_owner
+  (4 rows)
+
+==============================================================================
+adce_app's privileges on the row tags and collected_at
+==============================================================================
+  sql: SELECT c.relname AS table, a.attname AS column, has_column_privilege('adce_app', c.oid, a.attnum, 'UPDATE') AS can_update, has_column_privilege('adce_app', c.oid, a.attnum, 'INSERT') AS can_insert FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE c.relnamespace = 'app'::regnamespace AND c.relkind = 'r' AND a.attname IN ('artefact_id', 'lineage_id', 'collected_at') ORDER BY 1, 2
+
+  table             column        can_update  can_insert
+  account           artefact_id   False       True      
+  account           collected_at  False       False     
+  account           lineage_id    False       True      
+  customer          artefact_id   False       True      
+  customer          collected_at  False       False     
+  customer          lineage_id    False       True      
+  loan_application  artefact_id   False       True      
+  loan_application  collected_at  False       False     
+  loan_application  lineage_id    False       True      
+  txn               artefact_id   False       True      
+  txn               collected_at  False       False     
+  txn               lineage_id    False       True      
+  (12 rows)
+
+==============================================================================
+Can a runtime role change a setting inside a statement (set_config)?
+==============================================================================
+  sql: SELECT r AS role, has_function_privilege(r, 'pg_catalog.set_config(text, text, boolean)', 'EXECUTE') AS can_execute FROM unnest(ARRAY['adce_app', 'adce_lifecycle']) r
+
+  role            can_execute
+  adce_app        False      
+  adce_lifecycle  False      
+  (2 rows)
+
+==============================================================================
+Policy text for app.txn (--all for every table)
+==============================================================================
+
+  txn_app_delete (DELETE)
+    USING (EXISTS ( SELECT 1    FROM (consent.consent_artefact a      JOIN
+    consent.artefact_purpose ap ON ((ap.artefact_id = a.artefact_id)))   WHERE
+    ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    (ap.purpose_code = current_setting('app.purpose'::text, true)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text)))))))
+
+  txn_app_insert (INSERT)
+    WITH CHECK (EXISTS ( SELECT 1    FROM (consent.consent_artefact a
+    JOIN consent.artefact_purpose ap ON ((ap.artefact_id = a.artefact_id)))
+    WHERE ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    (ap.purpose_code = current_setting('app.purpose'::text, true)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text)))) AND
+    (a.artefact_id = txn.artefact_id))))
+
+  txn_app_update (UPDATE)
+    USING (EXISTS ( SELECT 1    FROM (consent.consent_artefact a      JOIN
+    consent.artefact_purpose ap ON ((ap.artefact_id = a.artefact_id)))   WHERE
+    ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    (ap.purpose_code = current_setting('app.purpose'::text, true)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text)))))))
+    WITH CHECK (EXISTS ( SELECT 1    FROM (consent.consent_artefact a
+    JOIN consent.artefact_purpose ap ON ((ap.artefact_id = a.artefact_id)))
+    WHERE ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    (ap.purpose_code = current_setting('app.purpose'::text, true)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text)))))))
+
+  txn_consent (SELECT)
+    USING (EXISTS ( SELECT 1    FROM (consent.consent_artefact a      JOIN
+    consent.artefact_purpose ap ON ((ap.artefact_id = a.artefact_id)))   WHERE
+    ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    (ap.purpose_code = current_setting('app.purpose'::text, true)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text)))))))
+
+  txn_lifecycle_delete (DELETE)
+    USING (NOT (EXISTS ( SELECT 1    FROM consent.consent_artefact a   WHERE
+    ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text))))))))
+
+  txn_lifecycle_select (SELECT)
+    USING (NOT (EXISTS ( SELECT 1    FROM consent.consent_artefact a   WHERE
+    ((a.lineage_id = txn.lineage_id) AND (a.status =
+    'ACTIVE'::consent.artefact_status) AND ((clock_timestamp() >=
+    a.consent_start) AND (clock_timestamp() < a.consent_expiry)) AND
+    ((txn.collected_at + make_interval(days => a.data_life_days)) >
+    clock_timestamp()) AND (EXISTS ( SELECT 1            FROM
+    consent.artefact_category ac           WHERE ((ac.artefact_id =
+    a.artefact_id) AND (ac.category_code = 'BANK_TRANSACTIONS'::text))))))))
+
+==============================================================================
+$ git branch --show-current
+==============================================================================
+demo/presentation
+
+==============================================================================
+$ git log --oneline -8 main
+==============================================================================
+ff9e6af fix(13): the source layer installs with --no-index
+46eb210 fix(13): remove and rotate the committed Consent Manager keys
+27ae2e8 fix(5): seed only covered rows; drop the lifecycle table_category grant
+c154c35 fix(4): adce_app cannot supply collected_at; the default always applies
+2221c98 fix(4): amend the format before the freeze takes effect
+505a913 fix(6): the predicate reads clock_timestamp(), defined once
+e465a31 fix(5): category condition, compiled per table and checked per row
+01f1eb6 fix(4): freeze the signing format; bound every predicate input
+
+==============================================================================
+$ git status --short --branch
+==============================================================================
+## demo/presentation...origin/demo/presentation [ahead 1]
+ M demo/recordings/catalog.txt
+
+==============================================================================
+$ git diff --stat main -- src migrations tests
+==============================================================================
+  (clean)
