@@ -145,8 +145,20 @@ def region(start_marker, end_marker):
     return text[start : text.index(end_marker, start)]
 
 
-HERO = lambda: region('<header id="overview"', "</header>")
-STORY = lambda: region('<div class="story" id="lifecycle">', 'id="part-try"')
+def hero():
+    return region('<header id="overview"', "</header>")
+
+
+def story(name):
+    text = PAGE.read_text(encoding="utf-8")
+    start = text.index(f'<div class="story" id="{name}">')
+    markers = ("\n  <h2 class=\"part\"", "\n  <div class=\"story\"")
+    after_tabs = text.index('<div class="tabs"', start)
+    ends = [text.find(m, after_tabs) for m in markers]
+    return text[start : min(e for e in ends if e > 0)]
+
+
+REDONE = {"lifecycle": ["withdraw", "stale", "shred", "asof"], "proof": ["verifier", "attacks", "seal", "ask", "browse"]}
 
 
 class Words(HTMLParser):
@@ -174,35 +186,54 @@ class Words(HTMLParser):
             self.words += len(data.split())
 
 
-def test_the_hero_and_the_withdrawal_story_carry_none_of_the_template_copy():
-    for part in (HERO(), STORY()):
+def test_the_hero_and_the_redone_stories_carry_none_of_the_template_copy():
+    for part in (hero(), *(story(n) for n in REDONE)):
         for forbidden in ("What this shows", "What to do", 'class="tag try"', "Try it"):
             assert forbidden not in part, forbidden
 
 
-def test_each_withdrawal_demo_has_a_short_title_one_sentence_and_at_most_25_words_before_its_first_control():
-    story = STORY()
-    panels = re.findall(r'<section id="(\w+)" class="tabpanel".*?</section>', story, re.DOTALL)
-    assert panels == ["withdraw", "stale", "shred", "asof"]
-    for name in panels:
-        body = re.search(rf'<section id="{name}" class="tabpanel".*?</section>', story, re.DOTALL).group(0)
-        title = re.search(r"<h3>(.*?)</h3>", body).group(1)
-        assert ":" not in title and len(title.split()) <= 6, title
-        assert len(re.findall(r'class="shows"', body)) == 1
-        counter = Words()
-        counter.feed(body)
-        assert counter.words <= 25, (name, counter.words)
-        assert len(re.findall(r'<details class="more"', body)) == 1 and "<details class=\"more\" open" not in body
-        # one primary action: exactly one button in the controls row is not marked quiet, before the details
-        controls = body[: body.index("<details")]
-        buttons = re.findall(r"<button ([^>]*)>", controls)
-        assert sum('class="quiet' not in b for b in buttons) == 1, (name, buttons)
+def test_each_demo_has_a_short_title_one_sentence_and_at_most_25_words_before_its_first_control():
+    for name, panels in REDONE.items():
+        text = story(name)
+        assert re.findall(r'<section id="(\w+)" class="tabpanel"', text) == panels
+        for demo in panels:
+            body = re.search(rf'<section id="{demo}" class="tabpanel".*?</section>', text, re.DOTALL).group(0)
+            title = re.search(r"<h3>(.*?)</h3>", body).group(1)
+            assert ":" not in title and len(title.split()) <= 6, title
+            assert len(re.findall(r'class="shows"', body)) == 1
+            counter = Words()
+            counter.feed(body)
+            assert counter.words <= 25, (demo, counter.words)
+            assert len(re.findall(r'<details class="more"', body)) == 1 and '<details class="more" open' not in body
+            # one primary action: one button before the details is not marked quiet (a choice set uses radios)
+            controls = body[: body.index('<details class="more"')]
+            buttons = re.findall(r"<button ([^>]*)>", controls)
+            assert sum('class="quiet' not in b for b in buttons) == 1, (demo, buttons)
+
+
+def test_attacks_are_a_choice_set_and_the_sql_box_defaults_to_preview():
+    text = PAGE.read_text(encoding="utf-8")
+    attacks = re.search(r'<section id="attacks".*?</section>', text, re.DOTALL).group(0)
+    assert len(re.findall(r'<input type="radio" id="at-[\w-]+" name="attack"', attacks)) == 5
+    assert "data-attack" not in text and attacks.count("checked") == 1
+    ask = re.search(r'<section id="ask".*?</section>', text, re.DOTALL).group(0)
+    assert re.search(r'id="x-mode-preview" name="x-mode" value="preview" checked', ask)
+    assert 'id="x-mode-apply" name="x-mode" value="apply" checked' not in ask
+    assert 'id="x-chips"' in ask and "confirm(" in text  # example chips; Apply for real asks first
+    # the reset control is behind the details, not in the main controls
+    assert ask.index('id="x-reset"') > ask.index('<details class="more"')
+
+
+def test_the_verifier_shows_the_policy_before_and_after_with_the_counterexample():
+    text = PAGE.read_text(encoding="utf-8")
+    assert 'class="beforeafter"' in text and 'class="cx"' in text and "Show all ${d.clauses.length} clauses" in text
 
 
 def test_the_navigation_is_four_stories_plus_evidence_and_reference_with_distinct_icons_and_none_on_demos():
     nav = re.search(r'<nav id="nav".*?</nav>', PAGE.read_text(encoding="utf-8"), re.DOTALL).group(0)
     groups = re.findall(r'<div class="group" data-group="(\w+)"', nav)
     assert groups == ["lifecycle", "proof", "integrity", "scale", "evidence", "reference"]
+    assert re.findall(r'<ul id="n-proof" hidden>(.*?)</ul>', nav)[0].count("<li>") == 5
     icons = re.findall(r'<use href="(#i-\w+)"', nav)
     assert len(icons) == len(set(icons)) == len(groups)
     for demos in re.findall(r"<ul id=\"n-\w+\" hidden>(.*?)</ul>", nav, re.DOTALL):

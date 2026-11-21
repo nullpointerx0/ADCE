@@ -233,6 +233,26 @@
   .story section.tabpanel { background: transparent; border: 0; border-radius: 0; padding: 22px 0 6px; }
   details.more > summary { font-size: 15px; }
 
+  /* A choice set: one of several, shown as a segmented control. */
+  fieldset.choices, fieldset.mode { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+  .choices legend, .mode legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0; margin: 0 0 4px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { position: relative; font-weight: 700; font-size: 15px; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 9px 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); min-height: 44px; display: flex; align-items: center; }
+  .seg input:checked + span { background: var(--ink); color: #fff; }
+  .seg input:focus-visible + span { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+  /* The verifier: the policy before and after, side by side, with the counterexample beneath. */
+  .beforeafter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 8px 0 12px; }
+  .beforeafter h4 { margin: 0 0 4px; font-size: 16px; }
+  .beforeafter pre { margin: 0; max-height: 360px; }
+  .beforeafter del { background: var(--refused-bg); color: var(--refused); text-decoration: line-through; }
+  .beforeafter ins { background: var(--visible-bg); color: var(--visible); text-decoration: none; font-weight: 700; }
+  .cx { border-left: 6px solid var(--refused); background: var(--refused-bg); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 0 0 12px; }
+  .cx h4 { margin: 0 0 4px; font-size: 16px; color: var(--refused); }
+  .cx p { margin: 0 0 6px; max-width: 80ch; }
+
   /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in docs/evidence). */
   .src { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
          border: 1px solid var(--rule); background: var(--surface); color: var(--muted); white-space: nowrap; }
@@ -286,7 +306,7 @@
     main { padding: 20px 16px 60px; }
     h1 { font-size: 31px; }
     section.panel { padding: 16px 14px 14px; }
-    .result.apps, .pair, .browser-pair, .hero-apps { grid-template-columns: minmax(0, 1fr); }
+    .result.apps, .pair, .browser-pair, .hero-apps, .beforeafter { grid-template-columns: minmax(0, 1fr); }
     .timeline li { grid-template-columns: minmax(0, 1fr) max-content; }
     .timeline .lbl { grid-column: 1; grid-row: 1; }
     .timeline .t { grid-column: 2; grid-row: 1; }
@@ -307,7 +327,7 @@
 <p class="brand"><a href="#overview">ADCE</a></p>
 <a class="toplink" href="#apps">Same SQL, two applications</a>
 <div class="group" data-group="lifecycle"><div class="ghead"><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdrawal lifecycle</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-lifecycle" aria-label="Show or hide the demos of Withdrawal lifecycle"></button></div><ul id="n-lifecycle" hidden><li><a href="#withdraw">Withdraw</a></li><li><a href="#stale">Stale readers</a></li><li><a href="#shred">Shredding a key</a></li><li><a href="#asof">The past judged</a></li></ul></div>
-<div class="group" data-group="proof"><div class="ghead"><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>Proving it is correct</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-proof" aria-label="Show or hide the demos of Proving it is correct"></button></div><ul id="n-proof" hidden><li><a href="#verifier">The verifier</a></li><li><a href="#seal">Constraint probes</a></li><li><a href="#ask">Ask it yourself</a></li><li><a href="#browse">Data browser</a></li><li><a href="#attacks">Attacks</a></li></ul></div>
+<div class="group" data-group="proof"><div class="ghead"><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>Proving it is correct</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-proof" aria-label="Show or hide the demos of Proving it is correct"></button></div><ul id="n-proof" hidden><li><a href="#verifier">Verifier</a></li><li><a href="#attacks">Attacks</a></li><li><a href="#seal">Constraint probes</a></li><li><a href="#ask">Ask it yourself</a></li><li><a href="#browse">Data browser</a></li></ul></div>
 <div class="group" data-group="integrity"><div class="ghead"><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg><span>Integrity</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-integrity" aria-label="Show or hide the demos of Integrity"></button></div><ul id="n-integrity" hidden><li><a href="#ingest">Signed ingestion</a></li><li><a href="#audit">The audit chain</a></li></ul></div>
 <div class="group" data-group="scale"><div class="ghead"><a href="#scale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg><span>Scale</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-scale" aria-label="Show or hide the demos of Scale"></button></div><ul id="n-scale" hidden><li><a href="#scale">People and purposes</a></li></ul></div>
 <div class="group" data-group="evidence"><div class="ghead"><a href="#results"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-results"/></svg><span>Evidence</span></a><button type="button" class="tog" aria-expanded="false" aria-controls="n-evidence" aria-label="Show or hide the demos of Evidence"></button></div><ul id="n-evidence" hidden><li><a href="#results">Measured results</a></li><li><a href="#e1">E1 attack matrix</a></li></ul></div>
@@ -412,13 +432,53 @@
   </section>
   </div>
 
-  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
+  <div class="story" id="proof">
+  <h2 class="part" id="pf-h">Proving it is correct</h2>
+  <div class="tabs" role="tablist" aria-label="Proving it is correct">
+    <button type="button" class="tab" role="tab" id="tab-verifier" aria-controls="verifier" aria-selected="true" data-tab="verifier">Verifier</button>
+    <button type="button" class="tab" role="tab" id="tab-attacks" aria-controls="attacks" aria-selected="false" tabindex="-1" data-tab="attacks">Attacks</button>
+    <button type="button" class="tab" role="tab" id="tab-seal" aria-controls="seal" aria-selected="false" tabindex="-1" data-tab="seal">Constraint probes</button>
+    <button type="button" class="tab" role="tab" id="tab-ask" aria-controls="ask" aria-selected="false" tabindex="-1" data-tab="ask">Ask it yourself</button>
+    <button type="button" class="tab" role="tab" id="tab-browse" aria-controls="browse" aria-selected="false" tabindex="-1" data-tab="browse">Data browser</button>
+  </div>
 
-  <section id="seal" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Constraint probes: asking about a row you may not read</h3></div><p class="shows"><b>What this shows.</b> A duplicate key or a foreign key that holds can say that a row exists even when row security hides it. Sealing makes those answers the same whether the row exists or not; one bit is left, and shown.</p><p class="todo"><b>What to do.</b> Press <i>Probe for a hidden row</i>.</p>
-    <div class="row"><button id="sl-run">Probe for a hidden row</button><span class="small" id="sl-status" aria-live="polite"></span></div>
+  <section id="verifier" class="tabpanel" role="tabpanel" aria-labelledby="tab-verifier" data-source="live">
+    <div class="demo-head"><h3>The verifier</h3>
+      <p class="shows">Z3 proves each installed policy equals its specification; pick a mutation and watch the proof fail.</p></div>
+    <div class="row form">
+      <div class="field"><label for="v-mutation">Policy</label><select id="v-mutation" name="mutation"></select></div>
+      <button id="v-run">Prove</button><span class="stamp" data-stamp="verifier"></span>
+    </div>
+    <div class="result" id="v-out" aria-live="polite" data-label="Result"></div>
+    <details class="more" id="d-verifier"><summary>How it works</summary><p class="say">A mutation installs a broken policy inside a transaction that is always rolled back; the
+      verifier should object and produce a counterexample.</p><p class="say">The verifier reads the installed policy text back from PostgreSQL, rebuilds the predicate in the SMT solver and asks whether it
+      differs from the specification for any input. FAITHFUL means no input does. The mutations are the twenty implemented ways of breaking
+      a policy; each must be detected.</p></details>
+  </section>
+
+  <section id="attacks" class="tabpanel" role="tabpanel" aria-labelledby="tab-attacks" data-source="live" hidden>
+    <div class="demo-head"><h3>Attacks</h3>
+      <p class="shows">Pick one way around row security and see exactly what the database returns.</p></div>
+    <fieldset class="choices"><legend>Attack</legend><div class="seg">
+      <label for="at-no-purpose"><input type="radio" id="at-no-purpose" name="attack" value="no-purpose" checked><span>Declare no purpose</span></label>
+      <label for="at-unknown-purpose"><input type="radio" id="at-unknown-purpose" name="attack" value="unknown-purpose"><span>Declare an unknown purpose</span></label>
+      <label for="at-owner"><input type="radio" id="at-owner" name="attack" value="owner"><span>Connect as the table owner</span></label>
+      <label for="at-insert"><input type="radio" id="at-insert" name="attack" value="insert"><span>Insert under the wrong purpose</span></label>
+      <label for="at-toggle"><input type="radio" id="at-toggle" name="attack" value="toggle"><span>Switch purpose inside a statement</span></label>
+    </div></fieldset>
+    <div class="row"><button id="at-run">Run the attack</button><span class="stamp" data-stamp="attacks"></span></div>
+    <div class="result" id="attack" aria-live="polite" data-label="Result"></div>
+    <details class="more" id="d-attacks"><summary>How it works</summary>
+      <p class="say">Each attack is one fixed statement run against the live database. The result shows the role, the declared purpose, the SQL and what came back.
+        Inserts roll back. The table owner is filtered too, because every governed table forces row security.</p></details>
+  </section>
+
+  <section id="seal" class="tabpanel" role="tabpanel" aria-labelledby="tab-seal" data-source="live" hidden>
+    <div class="demo-head"><h3>Constraint probes</h3>
+      <p class="shows">A duplicate key or a foreign key can reveal a row you may not read; sealing makes the answers identical.</p></div>
+    <div class="row"><button id="sl-run">Probe for a hidden row</button><span class="stamp" data-stamp="seal"></span><span class="small" id="sl-status" aria-live="polite"></span></div>
     <div class="result" id="sl-out" aria-live="polite" data-label="Result"></div>
-    <details class="more"><summary>How it works</summary><p class="say">An attacker as the application role, with one lineage of its own, sends each probe twice: once aimed at a row
+    <details class="more" id="d-seal"><summary>How it works</summary><p class="say">An attacker as the application role, with one lineage of its own, sends each probe twice: once aimed at a row
       of another lineage that it may not read, once at nothing. The table shows what it sees, in the schema as it was before
       migration 028 (rebuilt in a transaction that rolls back) and as installed. If the two answers differ, the probe is an oracle.</p>
       <p class="say">Sealing took the primary keys out of the application role's reach and put a check beside each foreign key that
@@ -426,84 +486,71 @@
       read: referential integrity has to be global, so that one bit stays. Timing is not covered.</p></details>
   </section>
 
-  <section id="ingest" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg>Signed ingestion: accepted and refused</h3></div><p class="shows"><b>What this shows.</b> Signatures are checked before anything is stored. A refused document never reaches PostgreSQL.</p><p class="todo"><b>What to do.</b> Press one of the buttons to send that document.</p>
-    <div class="row" id="ingest-buttons"></div>
-    <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
-    <details class="more"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
-      Consent Manager key.</p></details>
-  </section>
-
-  <section id="verifier" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>The verifier: prove the policy, then break it</h3></div><p class="shows"><b>What this shows.</b> The verifier reads the installed policy text back from PostgreSQL and proves it equal to the specification with the Z3 solver.</p><p class="todo"><b>What to do.</b> Pick a policy (as installed, or a mutation), then press <i>Prove</i>.</p>
-    <div class="row form">
-      <div class="field"><label for="v-mutation">Policy</label><select id="v-mutation" name="mutation"></select></div>
-      <button id="v-run">Prove</button>
-    </div>
-    <div class="result" id="v-out" aria-live="polite" data-label="Result"></div>
-    <details class="more"><summary>How it works</summary><p class="say">A mutation installs a broken policy inside a transaction that is always rolled back; the
-      verifier should object and produce a counterexample.</p></details>
-  </section>
-
-  <section id="ask" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg>Ask it yourself</h3></div><p class="shows"><b>What this shows.</b> It runs as <code translate='no'>adce_app</code>; writes are always rolled back. The label beside the result explains it; the database result is what counts.</p><p class="todo"><b>What to do.</b> Pick a purpose, a person and a query, then press <i>Run query</i>.</p>
-    <div class="row form">
-      <div class="field"><label for="q-purpose">Purpose</label><select id="q-purpose" name="purpose"></select></div>
-      <div class="field"><label for="q-principal">Person</label><select id="q-principal" name="principal"></select></div>
-      <div class="field"><label for="q-query">Query</label><select id="q-query" name="query"></select></div>
-      <button id="q-run">Run query</button>
-    </div>
-    <div class="result" id="q-out" aria-live="polite" data-label="Result"></div>
-
-    <h4 id="x-h">Or type your own SQL</h4>
-    <p class="small">One statement, run as <code translate="no">adce_demo</code>, which has <code translate="no">adce_app</code>'s privileges and the same row
-      security and cannot switch role or call <code translate="no">set_config</code>. Local only. A statement stops after 10 seconds; at most 50 rows are shown, with the
-      total.</p>
-    <div class="sqlbox" role="group" aria-labelledby="x-h">
+  <section id="ask" class="tabpanel" role="tabpanel" aria-labelledby="tab-ask" data-source="live" hidden>
+    <div class="demo-head"><h3>Ask it yourself</h3>
+      <p class="shows">Type one SQL statement; it runs under the purpose you pick and is rolled back unless you apply it.</p></div>
+    <div class="sqlbox" role="group" aria-label="SQL box">
       <div class="row form">
         <div class="field"><label for="x-purpose">Purpose</label><select id="x-purpose" name="x-purpose"></select></div>
-        <fieldset class="mode"><legend>Mode</legend>
-          <label for="x-mode-preview"><input type="radio" id="x-mode-preview" name="x-mode" value="preview" checked> Preview, rolled back (default)</label>
-          <label for="x-mode-apply"><input type="radio" id="x-mode-apply" name="x-mode" value="apply"> Apply for real</label>
-        </fieldset>
+        <fieldset class="mode"><legend>Mode</legend><div class="seg">
+          <label for="x-mode-preview"><input type="radio" id="x-mode-preview" name="x-mode" value="preview" checked><span>Preview, rolled back</span></label>
+          <label for="x-mode-apply"><input type="radio" id="x-mode-apply" name="x-mode" value="apply"><span>Apply for real</span></label>
+        </div></fieldset>
       </div>
       <label for="x-sql">SQL, one statement</label>
       <textarea id="x-sql" name="x-sql" rows="5" spellcheck="false" autocomplete="off" translate="no"></textarea>
       <div class="chips" id="x-chips" role="group" aria-label="Example statements"></div>
       <div class="row">
         <button id="x-run">Run in preview</button>
-        <button id="x-reset" class="quiet mutates" data-mutates>Reset demo data</button>
-        <span class="small" id="x-status" aria-live="polite"></span>
+        <span class="stamp" data-stamp="ask"></span><span class="small" id="x-status" aria-live="polite"></span>
       </div>
       <div class="result" id="x-out" aria-live="polite" data-label="Result"></div>
     </div>
+    <details class="more" id="d-ask"><summary>How it works</summary>
+      <p class="say">The statement runs as <code translate="no">adce_demo</code>, a member of <code translate="no">adce_app</code> with its privileges and the same row
+        security. It cannot switch role, call <code translate="no">set_config</code>, create objects or change the audit log, and the server accepts only one
+        statement. It stops after 10 seconds and shows at most 50 rows with the total. Local only. Apply for real asks for confirmation each time.</p>
+      <h4>Prepared queries</h4>
+      <p class="small">The fixture people, one per consent state, and a few fixed queries, run as <code translate="no">adce_app</code>; writes roll back.</p>
+      <div class="row form">
+        <div class="field"><label for="q-purpose">Purpose</label><select id="q-purpose" name="purpose"></select></div>
+        <div class="field"><label for="q-principal">Person</label><select id="q-principal" name="principal"></select></div>
+        <div class="field"><label for="q-query">Query</label><select id="q-query" name="query"></select></div>
+        <button id="q-run" class="quiet">Run query</button>
+      </div>
+      <div class="result" id="q-out" aria-live="polite" data-label="Result"></div>
+      <h4>Reset the demo data</h4>
+      <p class="small">Reloads the default seed, the same command as <code translate="no">make seed</code>. A large seed takes about six minutes to load again.</p>
+      <div class="row"><button id="x-reset" class="quiet mutates" data-mutates>Reset demo data</button></div>
+    </details>
   </section>
 
-  <section id="browse" class="panel" data-source="live">
-    <div class="sec-head"><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-browse"/></svg>Data browser</h3></div>
-    <p class="shows">The first rows of a table twice: as the superuser, which row security does not apply to, and as <code translate="no">adce_app</code> with a
-      purpose declared. Read only. Any other tool (pgAdmin, Adminer, DBeaver, psql) can be pointed at the same database locally; a superuser connection bypasses row
-      security there too.</p>
+  <section id="browse" class="tabpanel" role="tabpanel" aria-labelledby="tab-browse" data-source="live" hidden>
+    <div class="demo-head"><h3>Data browser</h3>
+      <p class="shows">The same table as the superuser, where row security does not apply, and as the application under a purpose.</p></div>
     <div class="row form">
       <div class="field"><label for="b-table">Table</label><select id="b-table" name="b-table"></select></div>
       <div class="field"><label for="b-purpose">Purpose</label><select id="b-purpose" name="b-purpose"></select></div>
       <button id="b-run">Show</button>
       <button class="quiet" id="b-prev">Previous page</button><button class="quiet" id="b-next">Next page</button>
-      <span class="small" id="b-status" aria-live="polite"></span>
+      <span class="stamp" data-stamp="browse"></span><span class="small" id="b-status" aria-live="polite"></span>
     </div>
     <div class="result" id="b-out" aria-live="polite" data-label="Result"></div>
+    <details class="more" id="d-browse"><summary>How it works</summary>
+      <p class="say">Read only, from fixed queries over an allowlist of tables and columns; nothing typed here reaches the superuser connection. The left side is the
+        superuser, the right side is <code translate="no">adce_app</code> with the purpose declared. External tools (pgAdmin, Adminer, DBeaver, psql) can be pointed at
+        the same database locally; a superuser connection bypasses row security there too.</p></details>
   </section>
+  </div>
 
-  <section id="attacks" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Attacks</h3></div><p class="shows"><b>What this shows.</b> Each button runs one statement and shows the role, the declared purpose, the SQL and what the database returned.</p><p class="todo"><b>What to do.</b> Press an attack.</p>
-    <div class="row">
-      <button class="quiet" data-attack="no-purpose">No purpose declared</button>
-      <button class="quiet" data-attack="unknown-purpose">Unknown purpose</button>
-      <button class="quiet" data-attack="owner">Table owner</button>
-      <button class="quiet" data-attack="insert">Insert under the wrong purpose</button>
-      <button class="quiet" data-attack="toggle">Switch purpose mid-statement</button>
-    </div>
-    <div class="result" id="attack" aria-live="polite" data-label="Result"></div>
+  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
+
+  <section id="ingest" class="panel" data-source="live">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg>Signed ingestion: accepted and refused</h3></div><p class="shows"><b>What this shows.</b> Signatures are checked before anything is stored. A refused document never reaches PostgreSQL.</p><p class="todo"><b>What to do.</b> Press one of the buttons to send that document.</p>
+    <div class="row" id="ingest-buttons"></div>
+    <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
+      Consent Manager key.</p></details>
   </section>
 
   <section id="scale" class="panel" data-source="live">
@@ -693,11 +740,12 @@ async function browse(page) {
   });
 }
 
-/* The withdrawal story's tabs */
-const TABS = ["withdraw", "stale", "shred", "asof"];
+/* Tabs: one tablist per story */
+const TAB_GROUPS = {lifecycle: ["withdraw", "stale", "shred", "asof"], proof: ["verifier", "attacks", "seal", "ask", "browse"], integrity: ["ingest", "audit"]};
+const GROUP_OF = Object.fromEntries(Object.entries(TAB_GROUPS).flatMap(([g, ids]) => ids.map((id) => [id, g])));
 function showTab(id, focus) {
-  if (!TABS.includes(id)) return false;
-  TABS.forEach((k) => {
+  const group = GROUP_OF[id]; if (!group) return false;
+  TAB_GROUPS[group].forEach((k) => {
     const on = k === id, tab = $("#tab-" + k), panel = $("#" + k);
     tab.setAttribute("aria-selected", on ? "true" : "false"); tab.tabIndex = on ? 0 : -1; panel.hidden = !on;
   });
@@ -706,18 +754,20 @@ function showTab(id, focus) {
   return true;
 }
 document.querySelectorAll("[data-tab]").forEach((b) => {
+  const ids = TAB_GROUPS[GROUP_OF[b.dataset.tab]];
   b.addEventListener("click", () => showTab(b.dataset.tab));
   b.addEventListener("keydown", (e) => {
-    const i = TABS.indexOf(b.dataset.tab), step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
-    if (step) { e.preventDefault(); showTab(TABS[(i + step + TABS.length) % TABS.length], true); }
-    if (e.key === "Home") { e.preventDefault(); showTab(TABS[0], true); }
-    if (e.key === "End") { e.preventDefault(); showTab(TABS[TABS.length - 1], true); }
+    const i = ids.indexOf(b.dataset.tab), step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+    if (step) { e.preventDefault(); showTab(ids[(i + step + ids.length) % ids.length], true); }
+    if (e.key === "Home") { e.preventDefault(); showTab(ids[0], true); }
+    if (e.key === "End") { e.preventDefault(); showTab(ids[ids.length - 1], true); }
   });
 });
 function tabFromHash() {
   const id = location.hash.slice(1);
-  if (showTab(id)) $("#lifecycle").scrollIntoView();
+  if (showTab(id)) document.getElementById(GROUP_OF[id]).scrollIntoView();
 }
+window.addEventListener("hashchange", tabFromHash);
 /* Details: collapsed unless the reader opened them; the choice survives a reload (storage may be blocked, so every access is guarded). */
 function persistDetails() {
   document.querySelectorAll("details[id]").forEach((d) => {
@@ -753,7 +803,6 @@ function setCurrent(demo) {
 document.querySelectorAll("#nav .tog").forEach((b) => b.addEventListener("click", () => {
   const g = b.closest("[data-group]").dataset.group; setExpanded(g, b.getAttribute("aria-expanded") !== "true");
 }));
-window.addEventListener("hashchange", tabFromHash);
 
 /* 1. Two applications (the hero) */
 function app(p, kind) {
@@ -927,38 +976,37 @@ async function ingest(kind, button) {
 }
 
 /* 4. Verifier */
-function diff(before, after) {
-  // Show what the mutation removed or added, by the longest common prefix and suffix.
+function sides(before, after) {
+  // The policy before and after a mutation, side by side: what was removed on the left, what replaced it on the right.
   let i = 0; while (i < before.length && before[i] === after[i]) i++;
   let j = 0; while (j < before.length - i && j < after.length - i &&
                     before[before.length - 1 - j] === after[after.length - 1 - j]) j++;
   const pre = esc(before.slice(0, i)), post = esc(before.slice(before.length - j));
-  return `<pre class="diff" translate="no">${pre}<del>${esc(before.slice(i, before.length - j))}</del>` +
-         `<ins>${esc(after.slice(i, after.length - j))}</ins>${post}</pre>`;
+  return [`<pre translate="no">${pre}<del>${esc(before.slice(i, before.length - j)) || "(nothing)"}</del>${post}</pre>`,
+          `<pre translate="no">${pre}<ins>${esc(after.slice(i, after.length - j)) || "(removed)"}</ins>${post}</pre>`];
 }
 async function verify() {
   const m = $("#v-mutation").value, out = $("#v-out");
   await busy($("#v-run"), out, async () => {
     const d = await getJSON(`/api/live/verifier?m=${encodeURIComponent(m)}`);
-    const clauses = `<table><tr><th>role</th><th>command</th><th>clause</th><th>outcome</th><th>solver ms</th></tr>` +
+    const clauses = `<details><summary>Show all ${d.clauses.length} clauses</summary><div class="scroll"><table><tr><th>role</th><th>command</th><th>clause</th><th>outcome</th><th>solver ms</th></tr>` +
       d.clauses.map((c) => `<tr><td>${esc(c.role)}</td><td>${esc(c.command)}</td><td>${esc(c.clause)}</td>` +
         `<td>${verdict(c.outcome === "FAITHFUL", c.outcome)}</td>` +
-        `<td class="num">${esc(c.solver_ms)}</td></tr>`).join("") + `</table>`;
+        `<td class="num">${esc(c.solver_ms)}</td></tr>`).join("") + `</table></div></details>`;
     if (!d.mutation) {
-      out.innerHTML = `<p>${verdict(d.faithful, d.faithful ? "Every clause FAITHFUL" : "Not faithful")}
-        Installed policies on <code translate="no">${esc(d.table)}</code>, ${esc(d.solver)}.</p><div class="scroll">${clauses}</div>`;
+      out.innerHTML = `<p>${verdict(d.faithful, d.faithful ? `All ${d.clauses.length} clauses FAITHFUL` : "Not faithful")}
+        The policies installed on <code translate="no">${esc(d.table)}</code> equal the specification (${esc(d.solver)}).</p>${clauses}`;
       return;
     }
-    const cx = d.counterexample;
+    const cx = d.counterexample, [left, right] = sides(d.before, d.after);
     out.innerHTML =
       `<p>${verdict(d.detected, d.detected ? "Detected" : "Not detected")}
-        ${esc(d.mutation.id)}, ${esc(d.mutation.description)}: expected ${esc(d.mutation.expected)},
-        observed <strong>${esc(d.observed)}</strong> in ${esc(d.solver_ms)} ms.</p>` +
-      `<h4>What the mutation changed in ${esc(d.mutation.policy)}</h4>${diff(d.before, d.after)}` +
-      (cx ? `<h4>Counterexample: ${esc(cx.meaning)}</h4><p class="say">${esc(cx.explanation)}</p>` +
+        ${esc(d.mutation.id)}, ${esc(d.mutation.description)}: expected ${esc(d.mutation.expected)}, observed <strong>${esc(d.observed)}</strong> in ${esc(d.solver_ms)} ms.</p>` +
+      `<div class="beforeafter"><div><h4>${esc(d.mutation.policy)} as installed</h4>${left}</div><div><h4>With the mutation</h4>${right}</div></div>` +
+      (cx ? `<div class="cx"><h4>Counterexample: ${esc(cx.meaning)}</h4><p>${esc(cx.explanation)}</p></div>` +
             (cx.repro_sql ? `<details><summary>Reproduction script (runs as the superuser, rolls back)</summary>` +
                             `<pre translate="no">${esc(cx.repro_sql)}</pre></details>` : "") : "") +
-      `<h4>Every clause of ${esc(d.table)} under the mutation</h4><div class="scroll">${clauses}</div>` +
+      clauses +
       `<p class="small">Rolled back. The installed policy is ${d.installed_after ? "still faithful" : "NOT faithful"}, checked again after the rollback.</p>`;
   });
 }
@@ -1185,8 +1233,9 @@ async function runQuery() {
 }
 
 /* 7. Attacks, 8. Scripts */
-async function attack(name, button) {
-  await busy(button, $("#attack"), async () => {
+async function attack() {
+  const name = document.querySelector('input[name="attack"]:checked').value;
+  await busy($("#at-run"), $("#attack"), async () => {
     const d = await getJSON(`/api/attack/${name}`);
     const kind = /^REFUSED/.test(d.result) ? "refused" : /^0 rows/.test(d.result) ? "zero" : /unexpected/.test(d.result) ? "stale" : "info";
     const word = {refused: "REFUSED", zero: "0 rows", stale: "UNEXPECTED", info: "RESULT"}[kind];
@@ -1250,7 +1299,7 @@ $("#sl-run").addEventListener("click", seal);
 $("#as-run").addEventListener("click", asof);
 $("#sh-run").addEventListener("click", shredDemo);
 $("#as-replay").addEventListener("click", asofReplay);
-document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
+$("#at-run").addEventListener("click", attack);
 // ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
 // who wants the page ready before the room arrives. Each still runs live.
 async function autorun() {
@@ -1259,29 +1308,31 @@ async function autorun() {
     const [what, arg] = item.split(":");
     if (what === "withdraw") { showTab("withdraw"); await withdraw(arg); revealResult("wd-box"); }
     if (what === "scale") await scale();
-    if (what === "audit") await audit();
-    if (what === "browse") { await browse(0); }
-    if (what === "sql") { $("#x-run").click(); }
+    if (what === "audit") { showTab("audit"); await audit(); }
+    if (what === "browse") { showTab("browse"); await browse(0); }
+    if (what === "sql") { showTab("ask"); $("#x-run").click(); }
     if (what === "stale") { showTab("stale"); await stale(); }
-    if (what === "seal") await seal();
+    if (what === "seal") { showTab("seal"); await seal(); }
     if (what === "asof") { showTab("asof"); await asof(); }
     if (what === "shred") { showTab("shred"); await shredDemo(); }
-    if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
+    if (what === "verifier") { showTab("verifier"); if (arg) $("#v-mutation").value = arg; await verify(); }
+    if (what === "ingest") showTab("ingest");
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
     }
   }
 }
 // Mark the demo in view. The withdrawal tabs share one place on the page, so while that story is in view the active tab is the demo.
-const spied = [...document.querySelectorAll("#nav ul a")].map((a) => document.getElementById(a.hash.slice(1))).filter((el) => el && !TABS.includes(el.id));
-spied.push($("#lifecycle"));
+const spied = [...document.querySelectorAll("#nav ul a")].map((a) => document.getElementById(a.hash.slice(1))).filter((el) => el && !GROUP_OF[el.id]);
+Object.keys(TAB_GROUPS).forEach((g) => { const el = document.getElementById(g); if (el) spied.push(el); });
 if ("IntersectionObserver" in window) {
   const seen = new Map();
   const spy = new IntersectionObserver((entries) => {
     entries.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null));
     const current = [...seen.entries()].filter(([, top]) => top !== null).sort((a, b) => a[1] - b[1])[0];
     if (!current) return;
-    setCurrent(current[0] === "lifecycle" ? TABS.find((k) => !$("#" + k).hidden) : current[0]);
+    const ids = TAB_GROUPS[current[0]];
+    setCurrent(ids ? ids.find((k) => !$("#" + k).hidden) : current[0]);
   }, {rootMargin: "-60px 0px -55% 0px"});
   spied.forEach((t) => spy.observe(t));
 }
