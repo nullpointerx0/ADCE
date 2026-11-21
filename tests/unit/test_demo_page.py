@@ -64,7 +64,7 @@ def test_every_in_page_link_resolves_to_an_element():
 
 def test_every_nav_group_link_points_at_a_section():
     page = parse()
-    for required in ("overview", "apps", "withdraw", "stale", "ingest", "verifier", "ask", "attacks", "scale",
+    for required in ("overview", "apps", "withdraw", "stale", "seal", "ingest", "verifier", "ask", "attacks", "scale",
                      "audit", "results", "e1", "scripts", "status"):
         assert f"#{required}" in page.hrefs and required in page.ids, required
 

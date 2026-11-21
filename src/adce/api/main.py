@@ -15,11 +15,13 @@ from fastapi.responses import JSONResponse, Response
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from adce.api import errors as api_errors
 from adce.audit import anchor, chain
 from adce.db import config
 from adce.ingest import evidence, service
 
 app = FastAPI(title="ADCE", version="0.1.0")
+api_errors.install(app)  # F2: one answer for a stray integrity error
 
 
 # A policy counts as verified only if the text PostgreSQL enforces now is the

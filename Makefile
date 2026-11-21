@@ -1,4 +1,4 @@
-.PHONY: wheelhouse api-image-offline anchor-keys anchor anchor-reset anchor-watch fence fence-watch install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
+.PHONY: wheelhouse api-image-offline anchor-keys anchor anchor-reset anchor-watch fence fence-watch seal-check install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -123,6 +123,12 @@ verify:
 	python -m adce.verifier.mutate --report
 	python -m adce.audit.chain verify
 	python -m adce.audit.anchor verify
+	python -m adce.seal.analyser check
+
+# Invariant check 9 (F2): no open constraint channel; every unique key lineage-prefixed or registered.
+# Exits 1 on a problem. `python -m adce.seal.analyser` prints every constraint on a governed table, classified.
+seal-check:
+	python -m adce.seal.analyser check
 
 # Anchor the audit chain's head: once, or on a timer (whenever the head has moved).
 anchor:

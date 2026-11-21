@@ -211,6 +211,7 @@
 <div class="group"><p class="gname" id="g-try-it">Try it</p><ul aria-labelledby="g-try-it">
 <li><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdraw, live</span></a></li>
 <li><a href="#stale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>Stale readers</span></a></li>
+<li><a href="#seal"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg><span>Constraint probes</span></a></li>
 <li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
 <li><a href="#verifier"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>The verifier</span></a></li>
 <li><a href="#ask"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ask"/></svg><span>Ask it yourself</span></a></li>
@@ -295,6 +296,18 @@
       its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B's connection is ended.</p>
       <p class="say">The worker's default action, cancel, does not end a session that is idle in a transaction. It may also end
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
+  </section>
+
+  <section id="seal" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Constraint probes: asking about a row you may not read</h3></div><p class="shows"><b>What this shows.</b> A duplicate key or a foreign key that holds can say that a row exists even when row security hides it. Sealing makes those answers the same whether the row exists or not; one bit is left, and shown.</p><p class="todo"><b>What to do.</b> Press <i>Probe for a hidden row</i>.</p>
+    <div class="row"><button id="sl-run">Probe for a hidden row</button><span class="small" id="sl-status" aria-live="polite"></span></div>
+    <div class="result" id="sl-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">An attacker as the application role, with one lineage of its own, sends each probe twice: once aimed at a row
+      of another lineage that it may not read, once at nothing. The table shows what it sees, in the schema as it was before
+      migration 028 (rebuilt in a transaction that rolls back) and as installed. If the two answers differ, the probe is an oracle.</p>
+      <p class="say">Sealing took the primary keys out of the application role's reach and put a check beside each foreign key that
+      runs as the session, so row security applies to it. Deleting a parent still says whether it has children the session cannot
+      read: referential integrity has to be global, so that one bit stays. Timing is not covered.</p></details>
   </section>
 
   <section id="ingest" class="panel">
@@ -492,6 +505,22 @@ async function stale() {
       `<p>${d.fence.reader_b_ended ? badge("ok", "SESSION ENDED") : badge("refused", "STILL OPEN")} The fence worker found ${d.fence.seen}
         stale session(s), ended ${d.fence.actioned}, and wrote ${d.fence.fenced_events} FENCED event(s) to the audit log.</p>` +
       `<p class="small">${esc(d.limits)}</p>`;
+  });
+}
+
+/* Constraint probes */
+async function seal() {
+  const b = $("#sl-run"), out = $("#sl-out");
+  await busy(b, out, async () => {
+    const d = await getJSON("/api/live/seal");
+    if (d.error) throw new Error(d.error);
+    const cell = (o) => `<td>${esc(o.hidden)}</td><td>${esc(o.absent)}</td>`;
+    const rows = d.probes.map((r) => `<tr><td>${esc(r.probe)}</td>${cell(r.before)}<td>${r.open_before ? badge("refused", "ORACLE") : badge("ok", "SAME")}</td>` +
+      `${cell(r.after)}<td>${r.open_after ? badge("stale", "ONE BIT LEFT") : badge("ok", "SAME")}</td></tr>`).join("");
+    out.innerHTML = `<div class="scroll"><table><caption>What the attacker sees, hidden row against nothing (one run per cell)</caption>` +
+      `<tr><th rowspan="2">Probe</th><th colspan="3">Before sealing</th><th colspan="3">After sealing</th></tr>` +
+      `<tr><th>aimed at a hidden row</th><th>aimed at nothing</th><th>same?</th><th>aimed at a hidden row</th><th>aimed at nothing</th><th>same?</th></tr>${rows}</table></div>` +
+      `<p class="small">${esc(d.note)}</p>`;
   });
 }
 
@@ -815,6 +844,7 @@ $("#a-run").addEventListener("click", audit);
 $("#v-run").addEventListener("click", verify);
 $("#q-run").addEventListener("click", runQuery);
 $("#st-run").addEventListener("click", stale);
+$("#sl-run").addEventListener("click", seal);
 document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
 // ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
 // who wants the page ready before the room arrives. Each still runs live.
@@ -826,6 +856,7 @@ async function autorun() {
     if (what === "scale") await scale();
     if (what === "audit") await audit();
     if (what === "stale") await stale();
+    if (what === "seal") await seal();
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
