@@ -244,7 +244,7 @@ These hold on freshly seeded data. After `make demo-withdraw`, the rows for the 
 Updated 2026-11-21 (S5). Signed ingestion, the erasure worker, the verifier and a first benchmark now exist and are shown; what remains outside the demonstration:
 
 - **Audit chain verification.** The consent event log is hash-chained from the first event (each entry includes a hash of the one before), but the endpoint and command that verify the chain are milestone M5 and are not built.
-- **Measurements under load.** The results panel shows the first, preliminary benchmark: one machine, one client, idle load, one data size, medians with min and max. Load levels, withdrawal-rate sweeps and the run without supporting indexes are not measured.
+- **Measurements under load.** The results panel shows the preliminary benchmarks: one machine, one client, idle load, E2 at one data size and E3 at two, medians with min and max. Load levels and withdrawal-rate sweeps are not measured. The run without supporting indexes (E3 arm 3) is in `docs/evidence/2026-11-21_t2d/`, not on the panel.
 - **Vacuuming erased rows.** The erasure role deletes rows; it cannot run VACUUM, deliberately, so dead tuples are not removed by it and that time is not measured.
 - **Some scripted steps write consent state directly.** Steps 5 and 7 and scenario e have the superuser stand in for the Consent Manager, so they need only the database, and say so on screen. The live withdrawal and ingestion panels, `make demo-withdraw` and `make smoke-http` use the signed HTTP route.
 

@@ -66,6 +66,8 @@ INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
 RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
 # E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
 RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
+# E3 arm 3, without the policy-supporting indexes (bench/e3_arm3.py).
+RESULTS_ARM3 = sorted(ROOT.glob("docs/evidence/*/*-e3arm3/results.json"))
 E1_MATRIX = sorted(ROOT.glob("docs/evidence/*_e1/matrix.json"))
 
 
@@ -86,6 +88,10 @@ def results():
         larger = json.loads(RESULTS_LARGE[-1].read_text(encoding="utf-8"))
         larger["path"] = str(RESULTS_LARGE[-1].relative_to(ROOT)).replace("\\", "/")
         data["larger"] = larger
+    if RESULTS_ARM3:
+        arm3 = json.loads(RESULTS_ARM3[-1].read_text(encoding="utf-8"))
+        arm3["path"] = str(RESULTS_ARM3[-1].relative_to(ROOT)).replace("\\", "/")
+        data["arm3"] = arm3
     return data
 
 

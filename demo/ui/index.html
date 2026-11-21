@@ -425,6 +425,11 @@ async function results() {
     `<td class="num">${fmt(v.adce_median_ms, 3)}</td><td class="num">${fmt(v.ratio, 2)}x</td>` +
     `<td class="num">${v.lookups_per_query}</td></tr>`).join("");
   const p = e3.point, f = e3.full_count, L = bench.larger, LF = L && L.e3.full_count;
+  const A3 = bench.arm3 && (() => {
+    const r = (q, arm) => bench.arm3.results.find((x) => x.query === q && x.arm === arm);
+    const ratio = (q) => r(q, "arm3").median_ms / r(q, "arm2").median_ms;
+    return {n: r("join", "arm3").n, join: ratio("join"), full_count: ratio("full_count"), path: bench.arm3.path};
+  })();
   $("#r-out").innerHTML =
     `<h3>Read overhead depends on how many rows a query reads</h3>` +
     (p && f ? `<div class="pair"><div><span class="num">${fmt(p.ratio, 2)}x</span>${esc(p.description)}: one consent check.</div>` +
@@ -457,8 +462,7 @@ async function results() {
       erased. Erased means no transaction starting after the deletion can see them.</li>` +
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
-    `<li>One machine, one client, idle load; E2 at one data size, E3 at two. Load levels, withdrawal rates and the run without
-      supporting indexes are not measured.</li>` +
+    `<li>One machine, one client, idle load; E2 at one data size, E3 at two. Load levels and withdrawal rates are not measured.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>`;
 }
 
