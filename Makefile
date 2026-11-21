@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -83,7 +83,7 @@ verify:
 fmt:
 	ruff check --fix src tests bench && ruff format src tests bench
 
-# --- Demonstration (branch demo/presentation only; never merged) ---------
+# --- Demonstration (code under demo/ only; never edits src, migrations or tests) ---
 # Recordings land in demo/recordings/. Images must already be built:
 # the demo starts the stack with --no-build, so it needs no network.
 DEMO_LOG ?= demo/recordings/run.txt
@@ -107,8 +107,8 @@ demo-psql:
 demo-ui:
 	python demo/ui/server.py
 
-# Withdraws fixture-active@testcm's consent, standing in for the Consent
-# Manager; undo with `make seed`.
+# Withdraws fixture-active@testcm's consent through the signed HTTP route;
+# undo with `make seed`.
 demo-withdraw:
 	python demo/ui/withdraw.py
 
@@ -116,3 +116,7 @@ demo-withdraw:
 # is unchanged). Needs the database make demo leaves.
 demo-scenarios:
 	python -u demo/scenarios.py
+
+# One real HTTP smoke test against the running API container (demo/smoke_http.py).
+smoke-http:
+	python -u demo/smoke_http.py

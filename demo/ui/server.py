@@ -10,9 +10,12 @@ SQL and a different declared purpose. The one exception is the attack button
 that shows the table owner is filtered too, which connects as adce_owner and
 only reads. The scenario buttons run the command-line scripts in a separate
 process, exactly as on the command line, including the superuser setup some
-of those scripts do; the page itself holds no such connection. Nothing here writes consent state: withdrawal is
-demo/ui/withdraw.py, run in a terminal. Nothing is cached; every refresh is a
-new connection and new queries.
+of those scripts do; the page itself holds no such connection. The live
+panels (verifier, signed ingestion, withdrawal) also run in separate
+processes: demo/live_*.py. Ingestion and withdrawal go to the running API
+over HTTP, signed by this clone's test Consent Manager key, so consent state
+changes only through the same route a Consent Manager uses. Nothing is
+cached; every refresh is a new connection and new queries.
 
 All data is synthetic.
 """
@@ -52,11 +55,38 @@ def run_script(name):
             "exit": proc.returncode, "output": proc.stdout + proc.stderr}
 
 
+# Live panels (S5): each runs a demo/live_*.py script in a separate process and
+# relays the JSON it prints. The verifier script holds the owner connection for
+# a rolled-back transaction; the ingestion and withdrawal scripts go to the
+# running API over HTTP, as a Consent Manager would.
+from adce.verifier.mutate import COMPILER
+
+MUTATIONS = {m.id: m.description for m in COMPILER}
+INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
+RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
+
+
+def live(script, *args):
+    proc = subprocess.run([sys.executable, "-u", f"demo/{script}", *args], cwd=ROOT, check=False,
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        return {"error": (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["failed"]}
+    return json.loads(proc.stdout)
+
+
+def results():
+    if not RESULTS:
+        return {"error": "no benchmark summary under docs/evidence/*_s4/"}
+    data = json.loads(RESULTS[-1].read_text(encoding="utf-8"))
+    data["path"] = str(RESULTS[-1].relative_to(ROOT)).replace("\\", "/")
+    return data
+
+
 def options():
     return {"purposes": query.PURPOSES,
             "principals": {k: f"{h} ({d})" for k, (h, d) in query.PRINCIPALS.items()},
             "queries": {k: v[0] for k, v in query.QUERIES.items()},
-            "scripts": list(SCRIPTS)}
+            "scripts": list(SCRIPTS), "mutations": MUTATIONS, "ingest": INGEST_CASES}
 
 PANEL_SQL = """SELECT txn_id, txn_time::date AS day, amount, merchant_category
 FROM app.txn
@@ -196,17 +226,25 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, json.dumps(query.run(args["purpose"], args["principal"],
                                                     args["query"])), "application/json")
+            elif url.path == "/api/live/verifier" and args.get("m") in ("none", *MUTATIONS):
+                self.send(200, json.dumps(live("live_verifier.py", args["m"])), "application/json")
+            elif url.path == "/api/live/ingest" and args.get("case") in INGEST_CASES:
+                self.send(200, json.dumps(live("live_ingest.py", args["case"])), "application/json")
+            elif url.path == "/api/live/withdraw":
+                self.send(200, json.dumps(live("live_withdraw.py")), "application/json")
+            elif url.path == "/api/results":
+                self.send(200, json.dumps(results()), "application/json")
             elif url.path.startswith("/api/run/") and url.path[9:] in SCRIPTS:
                 self.send(200, json.dumps(run_script(url.path[9:])), "application/json")
-            elif self.path == "/":
+            elif url.path == "/":
                 self.send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
-            elif self.path == "/api/panels":
+            elif url.path == "/api/panels":
                 self.send(200, json.dumps(panels()), "application/json")
-            elif self.path.startswith("/api/attack/") and self.path[12:] in ATTACKS:
-                self.send(200, json.dumps(ATTACKS[self.path[12:]]()), "application/json")
+            elif url.path.startswith("/api/attack/") and url.path[12:] in ATTACKS:
+                self.send(200, json.dumps(ATTACKS[url.path[12:]]()), "application/json")
             else:
                 self.send(404, "not found", "text/plain")
-        except (psycopg.Error, OSError, subprocess.TimeoutExpired) as exc:  # shown on the page, not hidden
+        except (psycopg.Error, OSError, ValueError, subprocess.TimeoutExpired) as exc:  # shown on the page, not hidden
             self.send(500, json.dumps({"error": f"{type(exc).__name__}: {exc}"}),
                       "application/json")
 

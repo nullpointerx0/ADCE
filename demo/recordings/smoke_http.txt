@@ -1,0 +1,8 @@
+PASS  GET /v1/health is 200 with every policy verified  (200 {'status': 'ok', 'postgres': 'up', 'mongo': 'up', 'pendingErasureTasks': 16, 'verifiedPolicies': 24, 'unverifiedPolicies': 0, 'failedVerifications': 0})
+PASS  POST /v1/artefacts, signed: 201  (201 {'artefactId': 'bfc81a4c-68b6-41a8-90b8-8fb193987785', 'status': 'ACTIVE', 'sourceDocId': 'bfc81a4c-68b6-41a8-90b8-8fb193987785', 'contentDigest': '1fa6ceea6ec1685b0d4b1badb2ff58ad9f9a31fd40e2472c49dec6d1cc3c0470', 'lineageId': 'bfc81a4c-68b6-41a8-90b8-8fb193987785'})
+PASS  GET /v1/artefacts/{id}/raw returns the exact bytes sent, byte for byte  (200, 965 bytes back, 965 sent)
+PASS  POST the same bytes again: 200 duplicate  (200 {'artefactId': 'bfc81a4c-68b6-41a8-90b8-8fb193987785', 'status': 'ACTIVE', 'duplicate': True, 'contentDigest': '1fa6ceea6ec1685b0d4b1badb2ff58ad9f9a31fd40e2472c49dec6d1cc3c0470'})
+PASS  POST a tampered copy: 422 SIGNATURE_INVALID, not stored  (422 {'error': 'SIGNATURE_INVALID', 'detail': 'signature does not verify', 'step': 6, 'traceId': '184ca061-9c34-44dc-84d3-448276405e7a'})
+PASS  POST /v1/artefacts/{id}/withdraw: 202  (202 {'artefactId': 'bfc81a4c-68b6-41a8-90b8-8fb193987785', 'status': 'WITHDRAWN', 'withdrawalId': '826a97f6-81dd-4c61-ab2c-ff4586415e8e', 'excludedAt': '2026-11-21T01:10:42.887848+00:00', 'erasureTaskId': 26, 'dueAt': '2026-11-21T01:10:42.887467+00:00'})
+PASS  after the withdrawal the lineage has no ACTIVE artefact  (0 active)
+7 of 7 checks passed against http://127.0.0.1:8000
