@@ -1,0 +1,32 @@
+{
+  "started_at": "2026-11-21T07:34:00.556449+00:00",
+  "git_commit": "0b15d1a2674d81a3297742aae668285df7fac52a",
+  "git_branch": "t3/step1-audit-http",
+  "git_dirty": false,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "free_disk_gb_at_start": 30.9,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows",
+  "run": "20261121T073400Z-e2load",
+  "e2_load": {
+    "duration_s": 60.0,
+    "rates_per_min": [
+      6.0,
+      30.0,
+      120.0
+    ],
+    "rows": 20,
+    "long_fraction": 0.25,
+    "long_hold_s": 2.0,
+    "calibration_seconds": 3.0
+  }
+}

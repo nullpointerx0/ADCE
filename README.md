@@ -15,12 +15,13 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | Signed ingestion over HTTP, raw evidence in MongoDB, projection as `adce_ingest`, seed through ingestion; signed format frozen (M2) | **Built** (Phase 3) |
 | Withdrawal, erasure worker (peppered, children first), expiry and data-life sweep on pg_cron (M4) | **Built** (Phase 3) |
 | Audit hash chain (M5): written by a trigger from the first event; verified by `POST /v1/audit/verify`, `GET /v1/audit/head` and `make verify`; group E attacks | **Built**, except the MongoDB archive (`docs/evidence/2026-11-21_t2c/`). Over HTTP: **not yet live in the running container**; rebuilding the API image failed on 2026-11-21 because pip in the build could not reach PyPI. The routes pass in-process; `make up` with a working network adds them, and `make smoke-http` then checks both |
-| Benchmark harness: E2 withdrawal path, E3 read overhead (M7) | **Built, preliminary results** (S4): one machine, one client, idle load |
+| Benchmark harness: E2 withdrawal path, E3 read overhead (M7) | **Built, preliminary results** (S4): one machine, one client, idle load; E2 under load is a separate row below |
 | Demonstration with live verifier, ingestion and withdrawal panels; one real HTTP smoke test | **Built** (S5): `make demo-ui`, `make smoke-http` |
 | Large demonstration seed: the default seed unchanged plus 5,000 principals, 274,017 transactions, through signed ingestion; a Scale panel | **Built**: `make seed-large`, `docs/evidence/2026-11-21_seed_large/` |
 | E1 correctness matrix: eight read attacks by three roles by five artefact states, generated from the test run | **Built**: 120 of 120 cells, `docs/evidence/2026-11-21_e1/` (`make e1`) |
 | E3 arm 3 (no supporting indexes); E4 storage overhead at two data sizes; E5 verifier repetitions (N = 10) | **Measured, preliminary**: `docs/evidence/2026-11-21_t2d/` |
-| Load levels, withdrawal-rate sweeps, E3 arm 4 (M7); the audit archive (M5); the five v2 features | **Not started** |
+| E2 under load: idle, moderate and saturated, at 6, 30 and 120 withdrawals per minute (N = 6 to 120) | **Measured, preliminary**: `docs/evidence/2026-11-21_e2_load/`; L1 and L3a did not move with load or rate |
+| E3 arm 4, the E5 complexity sweep (M7); the audit archive (M5); the five v2 features | **Not started** |
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup; on the large seed (274,017 transactions) that aggregate costs **43.36x** (`docs/evidence/2026-11-21_e3_large/`).
 
@@ -97,7 +98,7 @@ The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what t
 - A transaction opened before a withdrawal keeps seeing the rows until it ends, even after erasure.
 - Aggregates over a whole governed table cost 13.70x the unenforced query on the default seed (9,443 transactions) and 43.36x on the large seed (274,017); a three-table join 4.22x and 20.03x; a one-row lookup 1.00x and 1.12x. The cause: every row read pays one consent lookup, so the cost grows with the data.
 - The erasure role does not vacuum dead tuples, deliberately, and that time is not measured. Backups, replicas and the write-ahead log are not erased.
-- Every measurement is preliminary: one machine, one client, idle load; E2 at one data size, E3 at two. The cache comparison is simulated.
+- Every measurement is preliminary: one machine and one run per setting. E2 was measured at idle load (N = 39) and under load with up to 8 reader clients (N = 6 to 120 per cell); E3 at two data sizes by one client at idle load. The cache comparison is simulated.
 
 ## The claim this project makes
 

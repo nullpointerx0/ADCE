@@ -95,7 +95,7 @@ PRD section 3 lists six capabilities.
 5. Record every consent event in a tamper-evident log.
 6. Measure the lifecycle: withdrawal to exclusion, withdrawal to erasure, and the query cost of enforcement.
 
-As of 2026-11-21: items 1, 3 and 4 are built, item 2 is built in its verification form (one generic policy per table, proved; see below), item 5 is half built (the hash chain is written from the first event; nothing verifies it yet), and item 6 has a first, preliminary measurement at one client and idle load. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
+As of 2026-11-21: items 1, 3 and 4 are built, item 2 is built in its verification form (one generic policy per table, proved; see below), item 5 is built except the archive (the hash chain is written from the first event and verified by `POST /v1/audit/verify` and `make verify`), and item 6 has preliminary measurements: at one client and idle load, and under load at three load levels and three withdrawal rates. [Section 13](#13-what-is-built-and-what-is-not) has the detail.
 
 ### The two claimed contributions: the first is built, the second is measured in a preliminary run
 
@@ -113,7 +113,7 @@ What exists today, and what does not:
 | `src/adce/compiler/install.py` | **Built.** Renders that definition into SQL and installs it as RLS policies |
 | `src/adce/verifier/` | **Built (Phase 2).** Parses the stored policy text, encodes it in SMT, proves it against `spec.py`, decodes counterexamples, runs the mutation suite |
 | Z3 | **Built in.** `z3-solver==5.3.3.0`, pinned in `pyproject.toml` |
-| Benchmark harness | **Built (S4), preliminary results.** `bench/` (`make bench`): E2 withdrawal path and E3 read overhead at one client and idle load; load levels and the other EVALUATION.md arms are not measured |
+| Benchmark harness | **Built (S4), preliminary results.** `bench/` (`make bench`): E2 withdrawal path and E3 read overhead at one client and idle load; E2 again under three load levels and three withdrawal rates (`bench.e2_load`); E3 arms 3 and the large seed; E3 arm 4 is not measured |
 
 `make migrate` installs the policies, reads them back from `pg_policy`, proves them, and commits only if all are FAITHFUL. On 2026-11-20 it printed:
 
@@ -1065,7 +1065,7 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 | M5 audit chain | **Done except the archive (2026-11-21)** | Hash trigger from the first event, one-row head, `UNIQUE (prev_hash)`, concurrency tested; `adce.audit.chain` walks the links and recomputes every hash; `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; group E attacks E1 to E4 | MongoDB `audit_archive`; anchoring the head outside the database is left to a deployment |
 | M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
 | M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
-| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`) and arm 3 without the supporting indexes (`2026-11-21_t2d/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E4 at two data sizes and E5 repetitions (`2026-11-21_t2d/`); E5's mutation table | Load levels, withdrawal-rate sweeps, E3 arm 4, E5's complexity sweep |
+| M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`) and arm 3 without the supporting indexes (`2026-11-21_t2d/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E2 under load at three load levels and three withdrawal rates (`2026-11-21_e2_load/`); E4 at two data sizes and E5 repetitions (`2026-11-21_t2d/`); E5's mutation table | E3 arm 4, E5's complexity sweep |
 | M8 write-up | **Not started** | | |
 
 ### The five v2 features: all design, no code
@@ -1227,7 +1227,7 @@ A related edge case: a role may preset a purpose for its own future sessions wit
 
 **15. Timestamps must be second-precision.** The reference format requires it, and a Consent Manager's milliseconds cannot be normalised after signing. An official format would need its own adapter with its own canonicalisation.
 
-**16. Scale and setting.** Everything runs on a single node with synthetic data at a modest scale. The API has no authentication. Authenticity comes from document signatures, not the transport. Every measurement so far is preliminary: one machine, one client, idle load.
+**16. Scale and setting.** Everything runs on a single node with synthetic data at a modest scale. The API has no authentication. Authenticity comes from document signatures, not the transport. Every measurement so far is preliminary: one machine and one run per setting. E3 and E4 were measured by one client at idle load; E2 was measured at idle load and, in a separate run, with up to 8 concurrent reader clients.
 
 **17. Dead tuples are not vacuumed by the erasure role, deliberately.** VACUUM needs ownership or the MAINTAIN privilege; the erasure role is kept without either, so that it cannot alter or maintain the governed tables. Erased rows therefore remain as dead tuples until autovacuum or an owner's VACUUM removes them, and VACUUM cannot remove tuples an older open snapshot can still see. That time (L3b) is not measured.
 
