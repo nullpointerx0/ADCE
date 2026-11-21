@@ -1,0 +1,12 @@
+PASS  GET /v1/health is 200 with every policy verified  (200 {'status': 'ok', 'postgres': 'up', 'mongo': 'up',
+PASS  POST /v1/artefacts, signed: 201  (201 {'artefactId': 'dbb3e23c-4a0b-4e05-a55e-c681f0b63764', 'status': '
+PASS  GET /v1/artefacts/{id}/raw returns the exact bytes sent, byte for byte  (200, 965 bytes back, 965 sent)
+PASS  POST the same bytes again: 200 duplicate  (200 {'artefactId': 'dbb3e23c-4a0b-4e05-a55e-c681f0b63764', 's
+PASS  POST a tampered copy: 422 SIGNATURE_INVALID, not stored  (422 {'error': 'SIGNATURE_INVALID', 'detail': '
+PASS  POST /v1/artefacts/{id}/withdraw: 202  (202 {'artefactId': 'dbb3e23c-4a0b-4e05-a55e-c681f0b63764', 'stat
+PASS  the withdrawal's response carries an anchor written before it responded  ({'status': 'anchored', 'chainP
+PASS  after the withdrawal the lineage has no ACTIVE artefact  (0 active)
+PASS  POST /v1/audit/verify: 200, valid, every event checked  (200 {'entriesChecked': 226, 'valid': True, 'lat
+PASS  POST /v1/audit/verify: the anchors are valid and the withdrawal's anchor is the last  ({'valid': True, '
+PASS  GET /v1/audit/head: 200, equal to the head the trigger recorded  (200 {'latestEventId': 403, 'latestHash
+11 of 11 checks passed against http://127.0.0.1:8000
