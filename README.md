@@ -62,6 +62,8 @@ make demo-ui      # the demonstration page, http://127.0.0.1:8765
 
 **Large demonstration seed (optional).** `make seed-large` replaces the data with the default seed plus about 5,000 more principals (274,017 transactions). It took 5 min 55 s on this machine and the database grew to about 106 MB; allow a few hundred MB of free disk for the volume and WAL. `make seed` puts the default seed back (13 s). `make test` and CI use only the default seed; `make test-large` checks the large one.
 
+**If pip inside the API image build cannot reach PyPI** (`docker compose build api` fails with "Could not find a version that satisfies the requirement"): `make wheelhouse` downloads the image's Linux wheels on the host into `wheelhouse/` (git-ignored), and `make api-image-offline` builds the image from them with `--no-index`; then `docker compose up -d --no-build api`. It installs the same pinned dependencies as the plain build (`docker/api/Dockerfile.wheelhouse`). `make up` itself still builds from the plain Dockerfile.
+
 The PostgreSQL bootstrap (role `adce_owner`, `pg_cron`, `pgcrypto`) runs only on an empty data volume. After changing it, run `make reset` before `make up`.
 
 **If you ran `make migrate` on a checkout from commit `d414ec9` to `afb2bf7`:** migration 007 was edited once after being pushed, on 2026-11-01 (the single documented exception, see `CLAUDE.md`). Your next `make migrate` stops with
