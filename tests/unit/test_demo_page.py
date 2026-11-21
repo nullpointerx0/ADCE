@@ -50,7 +50,8 @@ def test_no_external_urls_in_the_served_page():
     found = EXTERNAL.findall(text)
     assert found == [], found
     # Nothing is loaded from elsewhere: no src, no stylesheet link, no @import, no url() to another host.
-    assert not re.search(r"""<(script|img|iframe|link)[^>]+(src|href)=["'](?!/|#)""", text)
+    # (The favicon is an inline SVG data URI, which makes no request.)
+    assert not re.search(r"""<(script|img|iframe|link)[^>]+(src|href)=["'](?!/|#|data:image/svg\+xml,)""", text)
     assert "@import" not in text
 
 
@@ -100,7 +101,7 @@ def test_every_section_says_where_its_numbers_come_from():
     missing = [s[0] for s in sections if not s[1] and s[0] != "state"]
     assert missing == [], f"sections without data-source: {missing}"
     assert {s[2] for s in sections if s[2]} == {"live", "recorded", "file"}
-    assert "docs/evidence" in text and "RECORDED" in text and "LIVE" in text
+    assert "Live, read" in text and "Recorded" in text and "docs/evidence" in text
 
 
 def test_controls_that_change_shared_data_carry_one_mark():
@@ -134,3 +135,104 @@ def test_the_default_staleness_bound_the_page_states_is_the_one_the_policies_use
 
     text = PAGE.read_text(encoding="utf-8")
     assert f"declared bound ({STALE_DEFAULT_SECONDS} s unless the session says otherwise)" in text
+
+
+# ---------------------------------------------------------------- Part C amendment: the hero and the withdrawal story
+
+def region(start_marker, end_marker):
+    text = PAGE.read_text(encoding="utf-8")
+    start = text.index(start_marker)
+    return text[start : text.index(end_marker, start)]
+
+
+HERO = lambda: region('<header id="overview"', "</header>")
+STORY = lambda: region('<div class="story" id="lifecycle">', 'id="part-try"')
+
+
+class Words(HTMLParser):
+    """Words a reader sees in a demo before its first control, outside details and stamps."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.words, self.done, self.skip, self.depth_skip = 0, False, 0, []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("button", "select", "textarea", "input"):
+            self.done = True
+        if tag in ("details", "script", "style") or "stamp" in (a.get("class") or ""):
+            self.skip += 1
+            self.depth_skip.append(tag)
+
+    def handle_endtag(self, tag):
+        if self.depth_skip and self.depth_skip[-1] == tag:
+            self.depth_skip.pop()
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if not self.done and not self.skip:
+            self.words += len(data.split())
+
+
+def test_the_hero_and_the_withdrawal_story_carry_none_of_the_template_copy():
+    for part in (HERO(), STORY()):
+        for forbidden in ("What this shows", "What to do", 'class="tag try"', "Try it"):
+            assert forbidden not in part, forbidden
+
+
+def test_each_withdrawal_demo_has_a_short_title_one_sentence_and_at_most_25_words_before_its_first_control():
+    story = STORY()
+    panels = re.findall(r'<section id="(\w+)" class="tabpanel".*?</section>', story, re.DOTALL)
+    assert panels == ["withdraw", "stale", "shred", "asof"]
+    for name in panels:
+        body = re.search(rf'<section id="{name}" class="tabpanel".*?</section>', story, re.DOTALL).group(0)
+        title = re.search(r"<h3>(.*?)</h3>", body).group(1)
+        assert ":" not in title and len(title.split()) <= 6, title
+        assert len(re.findall(r'class="shows"', body)) == 1
+        counter = Words()
+        counter.feed(body)
+        assert counter.words <= 25, (name, counter.words)
+        assert len(re.findall(r'<details class="more"', body)) == 1 and "<details class=\"more\" open" not in body
+        # one primary action: exactly one button in the controls row is not marked quiet, before the details
+        controls = body[: body.index("<details")]
+        buttons = re.findall(r"<button ([^>]*)>", controls)
+        assert sum('class="quiet' not in b for b in buttons) == 1, (name, buttons)
+
+
+def test_the_navigation_is_four_stories_plus_evidence_and_reference_with_distinct_icons_and_none_on_demos():
+    nav = re.search(r'<nav id="nav".*?</nav>', PAGE.read_text(encoding="utf-8"), re.DOTALL).group(0)
+    groups = re.findall(r'<div class="group" data-group="(\w+)"', nav)
+    assert groups == ["lifecycle", "proof", "integrity", "scale", "evidence", "reference"]
+    icons = re.findall(r'<use href="(#i-\w+)"', nav)
+    assert len(icons) == len(set(icons)) == len(groups)
+    for demos in re.findall(r"<ul id=\"n-\w+\" hidden>(.*?)</ul>", nav, re.DOTALL):
+        assert "<svg" not in demos
+    assert 'aria-expanded' in nav and 'id="crumb"' in nav
+
+
+def test_the_font_is_self_hosted_with_its_licence_and_the_page_asks_for_nothing_elsewhere():
+    ui = PAGE.parent
+    text = PAGE.read_text(encoding="utf-8")
+    for weight in ("400", "700"):
+        assert f"/fonts/atkinson-hyperlegible-latin-{weight}-normal.woff2" in text
+        assert (ui / "fonts" / f"atkinson-hyperlegible-latin-{weight}-normal.woff2").stat().st_size > 10000
+    assert "SIL OPEN FONT LICENSE" in (ui / "fonts" / "OFL.txt").read_text(encoding="utf-8").upper()
+    assert "@fontsource/atkinson-hyperlegible" in (ui / "fonts" / "NOTICE.md").read_text(encoding="utf-8")
+    assert "Atkinson Hyperlegible Next" not in text and "Hyperlegible Mono" not in text
+
+
+def test_no_inline_event_handlers_so_a_strict_csp_stays_possible():
+    assert not re.search(r"\son[a-z]+=[\"']", PAGE.read_text(encoding="utf-8"))
+
+
+def test_every_run_link_the_page_documents_is_still_handled():
+    text = PAGE.read_text(encoding="utf-8")
+    for key in ("withdraw", "verifier", "ingest", "audit", "scale", "stale", "seal", "asof", "shred", "browse", "sql"):
+        assert f'what === "{key}"' in text, key
+    assert "showTab(" in text and "revealResult(" in text
+
+
+def test_details_state_is_remembered_in_guarded_storage():
+    text = PAGE.read_text(encoding="utf-8")
+    assert "localStorage.getItem" in text and "localStorage.setItem" in text
+    assert text.count("storage unavailable") >= 2  # each access sits in try/catch

@@ -42,6 +42,8 @@ from adce.db.session import purpose_session
 from adce.seed.generate import FIXTURE_ACTIVE
 
 PORT = 8765
+FONTS = Path(__file__).with_name("fonts")
+FONT_FILES = {"atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2"}
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 MAX_BODY = 20000
 PAGE = Path(__file__).with_name("index.html")
@@ -263,6 +265,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_font(self, name):
+        data = (FONTS / name).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "font/woff2")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
+        self.wfile.write(data)
+
     def local_only(self):
         """Refuse a request whose Host is not this server's own address (DNS rebinding) or whose Origin is
         another site, so a page open in the same browser cannot drive the page server."""
@@ -350,6 +361,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, json.dumps(live("live_stale.py")), "application/json")
             elif url.path == "/api/live/audit":
                 self.send(200, json.dumps(live("live_audit.py")), "application/json")
+            elif url.path.startswith("/fonts/") and url.path[7:] in FONT_FILES:
+                self.send_font(url.path[7:])
             elif url.path == "/api/state":
                 self.send(200, json.dumps(dbtools.live_state()), "application/json")
             elif url.path == "/api/browse":
