@@ -138,7 +138,7 @@ PostgreSQL roles that exist (checked against `pg_roles` on 2026-11-20):
 - `adce_lifecycle`, migrations `010`, `012`, `019`, `024` and `025`: `DELETE` and column-scoped `SELECT` (key, `lineage_id`, `collected_at`) on governed tables, no `INSERT` or `UPDATE` on them; in schema `consent`, `SELECT` only on the erasable predicate's inputs and the erasure queue, `SELECT (principal_id, cm_handle)` and `UPDATE (cm_handle)` on `data_principal` for handle pseudonymisation (DECISIONS.md D5, amended 2026-11-21), no access to `table_category`, `EXECUTE` on `consent.lifecycle_sweep()`; runs the erasure worker and the sweep; no ownership, not superuser
 - `adce_ingest`, migration `022`: reads the signing registry and reference data; inserts principals, artefacts and their purpose and category rows, audit events and erasure tasks; updates only `consent_artefact.status`; no access to schema `app`; no ownership, not superuser (gate decision G2-12)
 
-Roles designed and not built: `adce_fence` (feature F1), `adce_auditor` (feature F5) and `adce_constraint` (feature F2), all in `FEATURES_V2.md`.
+Roles built with the v2 features (2026-11-21): `adce_fence` (F1), `adce_auditor` (F5). `adce_constraint` (F2) was not needed: the schema has no global unique constraint for the class 3 trigger it was designed for (DECISIONS D10). F3 uses a service user of the key store, not a PostgreSQL role (D12).
 
 ## 7. What is deliberately not in the architecture
 

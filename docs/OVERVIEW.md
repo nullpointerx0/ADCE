@@ -991,7 +991,7 @@ These run against the live schema in `tests/adversarial/test_invariants.py`. The
 | 6 | Every policy-referenced column is indexed | yes |
 | 7 | `consent_event` is append-only for every role but the owner. 7b: its owner is `adce_owner`. 7c (2026-11-20): `adce_app` cannot insert into it either | yes |
 | 8 | Every forced-RLS table in `app` has a category | yes, with a test showing it fails |
-| 9, 10 | Constraint sealing (feature F2) | no: feature not built |
+| 9, 10 | Constraint sealing (feature F2) | yes, built 2026-11-21 (`make seal-check`) |
 | 11 | Nothing in `src/adce/` imports from `bench/` | yes (S4), with a test showing it is not vacuous |
 | 12 | `adce_app` cannot update the tags or `collected_at`, or insert `collected_at` | yes |
 | 13 | Runtime roles cannot create functions or temporary objects, and no function sets the purpose | yes, with tests showing it fails |
@@ -1066,13 +1066,13 @@ Green is done, amber is partly done, red is not started. Status as of 2026-11-21
 | M4 lifecycle | **Done (Phase 3, 2026-11-21)** | Withdrawal in one transaction, Python erasure worker (children first, peppered digests, handle pseudonymised), `consent.lifecycle_sweep()` schedulable on pg_cron as `adce_lifecycle`, attacks D1, D2, D5, D6 | Vacuuming of erased rows by the erasure role, deliberately not granted |
 | M5 audit chain | **Done (2026-11-21), with anchors** | Hash trigger from the first event, one-row head, `UNIQUE (prev_hash)`, concurrency tested; `adce.audit.chain` walks the links and recomputes every hash; `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; `adce.audit.anchor`: ES256-signed (position, head hash) anchors in a second, authenticated MongoDB, written by an insert-only user at withdrawals (before the response) and on a timer, verified against every anchor; group E attacks E1 to E10 | The timer is a command (`make anchor-watch`), not a service the stack starts; the anchoring overhead on the withdrawal path is not measured; the limits in section 16, item 11 |
 | M6 compiler and verifier | **Done (Phase 2, 2026-11-20)** | Stored-text parser and SMT encoder, independent spec, assumption encoders with enforcement checks, read and create proofs in both directions, counterexamples with reproduction SQL, prove-then-commit installation, health counts, 18 of 18 implemented mutations detected | `/v1/policies` endpoints; mutations M11 to M15, which need features F1, F4, F5 |
-| M6b features F1 to F5 | **Not started** | Specifications in `docs/FEATURES_V2.md` | All five features |
+| M6b features F1 to F5 | **Four built (F1, F2, F3, F5), one cut (F4)**, 2026-11-21 | Specifications in `docs/FEATURES_V2.md`; deviations in DECISIONS D9 to D12; evidence `docs/evidence/2026-11-21_f1/`, `_f2/`, `_f3/`, `_f5/` | F4 (cut at gate G2; what it would require is in the README Limitations) |
 | M7 evaluation | **Partly done: preliminary** | `bench/` harness; E2 (withdrawal path) and E3 (read overhead, two arms) at one client and idle load (`docs/evidence/2026-11-21_s4/`); E3 at a second data size (`2026-11-21_e3_large/`) and arm 3 without the supporting indexes (`2026-11-21_t2d/`); E1's matrix, 120 of 120 cells (`2026-11-21_e1/`); E2 under load at three load levels and three withdrawal rates (`2026-11-21_e2_load/`, a different harness from the idle run, not comparable with it); E4 at two data sizes and E5 repetitions (`2026-11-21_t2d/`); E5's mutation table | E3 arm 4, E5's complexity sweep |
 | M8 write-up | **Not started** | | |
 
-### The five v2 features: all design, no code
+### The five v2 features: F1, F2, F3 and F5 built, F4 cut
 
-`docs/FEATURES_V2.md` specifies five features. A "v2" arm would be compared against the v1 baseline by the same harness. None of them exists.
+`docs/FEATURES_V2.md` specifies five features. Each feature that was built was measured against the baseline arm (main without it) in the same harness, because the `v1-baseline` tag cannot run these harnesses (gate G2). None of them exists.
 
 | Feature | What it would do |
 |---|---|
@@ -1141,14 +1141,14 @@ python -m venv .venv && . .venv/bin/activate   # Windows Git Bash: . .venv/Scrip
 make install     # pip install -e ".[dev]"
 make keys        # random Consent Manager key pairs into seed/keys/ (git-ignored)
 make up          # docker compose up -d --build --wait
-make migrate     # 25 migrations as adce_owner, then the policy installer
+make migrate     # 32 migrations as adce_owner, then the policy installer, the anchor store, fence role and key store provisioning
 make seed        # synthetic data, seed 20261005, loaded as the superuser
 make test        # unit, adversarial and integration suites
 ```
 
 What you should see:
 
-- `make migrate` prints one `applied NNN_...sql` line per migration on an empty database, then an `installed policies on app.<table>` line for each of the four tables and `verified 24 policies FAITHFUL with z3 5.3.3`. If any policy did not prove faithful it would print `install refused:` with the clause and verdict, and leave the policies already in force.
+- `make migrate` prints one `applied NNN_...sql` line per migration on an empty database, then an `installed policies on app.<table>` line for each of the four tables and `verified 28 policies FAITHFUL with z3 5.3.3`. If any policy did not prove faithful it would print `install refused:` with the clause and verdict, and leave the policies already in force.
 - `make seed` prints a JSON summary whose row counts match [section 5](#5-the-data-model) and whose fingerprint is `23e5968bb2e04e3238f210b78d3bffd1e0a58aec9e399a50338b58f9bbfa1c83`.
 - `make test` ends with `522 passed`.
 - `curl localhost:8000/v1/health` returns `"status":"ok"` with `"verifiedPolicies":24,"unverifiedPolicies":0,"failedVerifications":0`.
@@ -1182,7 +1182,7 @@ These are the limits of the system as built. A few are of the design itself.
 
 **1. A superuser bypasses everything.** PostgreSQL superusers ignore row-level security, forced or not (attack C2, `test_c2_superuser_is_not_filtered_documented_limitation`). ADCE is a control against application error and ordinary access, not against a compromised administrator. The design keeps every ADCE role a non-superuser, and the table owner is filtered (attack C1), but the bootstrap `postgres` role exists and is unfiltered.
 
-**2. Backups, replicas and the write-ahead log are not erased.** The design deletes governed rows. Deleted rows remain in the write-ahead log, in any base backup and on any replica. PRD section 7 puts erasure from backups out of scope and says so. Feature F3 (crypto-shredding) is the designed answer, and it is not built. Erasure of the live rows is built (the erasure worker and the sweep).
+**2. Backups, replicas and the write-ahead log are not erased.** The design deletes governed rows. Deleted rows remain in the write-ahead log, in any base backup and on any replica. PRD section 7 puts erasure from backups out of scope and says so. Feature F3 (crypto-shredding, built 2026-11-21, item 8d) narrows this for one designated column: a PostgreSQL backup holds ciphertext and no key once the key store, outside PostgreSQL, has destroyed it; a copy of the key store defeats it, and every other column is erased by `DELETE` only. Erasure of the live rows is built (the erasure worker and the sweep).
 
 **3. Snapshot staleness under `REPEATABLE READ` is bounded only by a session-declared bound, and by a worker that must be running.** A transaction whose snapshot was taken before a withdrawal committed keeps seeing the artefact as `ACTIVE`, and keeps reading the rows, for as long as it stays open. The policy's own lookup of `consent_artefact` is served from that same old snapshot, so it cannot notice. The choice of `clock_timestamp()` (decision D7) does not help, because this is MVCC visibility, not clock choice.
 
@@ -1197,7 +1197,7 @@ Under `READ COMMITTED`, each statement takes a fresh snapshot and sees the withd
 
 The composite `(artefact_id, lineage_id)` key can reveal whether a given artefact exists. Today these channels are **open**: nothing seals them, and POLICY_COMPILER section 9 lists them as out of scope.
 
-Feature F2, not built, would close the channels that can be closed. For constraints that must stay global, it would leave a **one-bit channel**: each insert attempt reveals whether a hidden row holds the value. The design states this as a residual leak, mitigated by rate limiting, not fixed.
+Feature F2 (built 2026-11-21, item 8b) closed the channels this schema had that could be closed. What stays is a **one-bit channel**: deleting a parent says whether it has children the session cannot read. It is stated as a residual leak and asserted by a test; no rate limit is built.
 
 **6. Timing channels are out of scope.** The time a query or an error takes may reveal that hidden rows exist. The project does not attempt constant-time behaviour and says so.
 

@@ -81,7 +81,7 @@ Smaller, since the trigger moved to M2.
 
 ## M6. Compiler and verifier (weeks 9 to 12) — the main contribution
 
-**Status, 2026-11-20: built, except the `/v1/policies` endpoints and the F1, F4 and F5 parts (M11 to M15), which wait for those features.** Generated policies are proven at installation; `/v1/health` reports `unverifiedPolicies: 0`. Evidence: `docs/evidence/2026-11-20_phase2/`.
+**Status, 2026-11-21: built, except the `/v1/policies` endpoints and the F4 part (M12 to M14), which waits for the cut feature (M11 and M15 are built, with F1 and F5).** Generated policies are proven at installation; `/v1/health` reports `unverifiedPolicies: 0`. Evidence: `docs/evidence/2026-11-20_phase2/`.
 
 Runs in parallel with M5. This is the milestone that must not be compressed.
 
@@ -97,7 +97,7 @@ Runs in parallel with M5. This is the milestone that must not be compressed.
 
 ## M6b. Features (Tier 3: planned, not built)
 
-None of F1 to F5 has code, tables, roles or tests as of 2026-11-20. Under the tiered schedule they come after Tier 1 and Tier 2, and any feature not fully tested and merged by the 2026-12-01 freeze is reported as designed, not built. The Tier 3 build order is F1, F2, F5, F3, F4; it supersedes the numbered order below, whose contents still apply.
+As of 2026-11-21: F1, F2, F3 and F5 are built, tested, measured and merged (tags `v2.0-f1`, `v2.0-f2`, `v2.0-f3`, `v2.0-f5`); F4 was cut at gate G2. The text below is the plan as written on 2026-11-20. Under the tiered schedule they come after Tier 1 and Tier 2, and any feature not fully tested and merged by the 2026-12-01 freeze is reported as designed, not built. The Tier 3 build order was F1, F2, F5, F3, F4 (F4 cut); it supersedes the numbered order below, whose contents still apply.
 
 Ordered by what each one blocks. F1 and F5 touch `semantics.py`, so they land while M6 is active rather than after it.
 

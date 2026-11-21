@@ -48,7 +48,7 @@ First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min
 | `docs/TESTING.md`, `docs/TESTING_V2.md` | Adversarial correctness suite, invariant checks, what counts as a failure |
 | `docs/EVALUATION.md`, `docs/EVALUATION_V2.md` | Experiments, what is measured, how results are reported |
 | `docs/FIXES.md` | The ordered corrections applied to the first version |
-| `docs/FEATURES_V2.md` | The five v2 features, designed and not built |
+| `docs/FEATURES_V2.md` | The five v2 features as specified. Built, with the deviations recorded in `docs/DECISIONS.md` D9 to D12: F1, F2, F3, F5. F4 is cut |
 | `docs/ROADMAP.md`, `docs/ROADMAP_V2.md` | Milestones and their status |
 
 ## Quick start
