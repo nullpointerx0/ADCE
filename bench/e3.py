@@ -10,8 +10,8 @@ Two arms over the same tables and data:
 
 The arms return different numbers of rows for the same query, because the
 policy filters; that is part of what enforcement costs and is reported next
-to the latency. Arms 3 (no supporting indexes) and 4 (per-artefact
-policies) are not measured.
+to the latency. Arm 3 (no supporting indexes) is bench/e3_arm3.py; arm 4
+(per-artefact policies) is not measured.
 
 Before measuring, ``VACUUM ANALYZE`` runs on the consent and governed tables
 (EVALUATION_V2.md rule 7), so the visibility map is current and the policy's

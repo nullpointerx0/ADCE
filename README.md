@@ -19,8 +19,8 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | Demonstration with live verifier, ingestion and withdrawal panels; one real HTTP smoke test | **Built** (S5): `make demo-ui`, `make smoke-http` |
 | Large demonstration seed: the default seed unchanged plus 5,000 principals, 274,017 transactions, through signed ingestion; a Scale panel | **Built**: `make seed-large`, `docs/evidence/2026-11-21_seed_large/` |
 | E1 correctness matrix: eight read attacks by three roles by five artefact states, generated from the test run | **Built**: 120 of 120 cells, `docs/evidence/2026-11-21_e1/` (`make e1`) |
-| E4 storage overhead at two data sizes; E5 verifier repetitions (N = 10) | **Measured, preliminary**: `docs/evidence/2026-11-21_t2d/` |
-| Load levels, withdrawal-rate sweeps, E3 arms 3 and 4 (M7); the audit archive (M5); the five v2 features | **Not started** |
+| E3 arm 3 (no supporting indexes); E4 storage overhead at two data sizes; E5 verifier repetitions (N = 10) | **Measured, preliminary**: `docs/evidence/2026-11-21_t2d/` |
+| Load levels, withdrawal-rate sweeps, E3 arm 4 (M7); the audit archive (M5); the five v2 features | **Not started** |
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup; on the large seed (274,017 transactions) that aggregate costs **43.36x** (`docs/evidence/2026-11-21_e3_large/`).
 

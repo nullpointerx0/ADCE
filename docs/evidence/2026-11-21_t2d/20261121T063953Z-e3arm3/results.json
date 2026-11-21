@@ -1,0 +1,101 @@
+{
+ "dropped": [
+  "artefact_category_pkey",
+  "artefact_purpose_pkey",
+  "consent_artefact_artefact_id_status_consent_start_consent_e_idx",
+  "consent_artefact_artefact_lineage_key",
+  "consent_artefact_one_active_per_lineage",
+  "consent_artefact_principal_id_idx",
+  "consent_artefact_status_consent_expiry_idx"
+ ],
+ "results": [
+  {
+   "query": "point",
+   "description": "one transaction by key",
+   "arm": "arm2",
+   "rows_returned": 1,
+   "n": 20,
+   "median_ms": 0.5209500013734214,
+   "min_ms": 0.44239999988349155,
+   "max_ms": 1.7708000013954006,
+   "server_execution_ms": 0.041
+  },
+  {
+   "query": "range",
+   "description": "one account's transactions",
+   "arm": "arm2",
+   "rows_returned": 14,
+   "n": 20,
+   "median_ms": 0.6669499962299597,
+   "min_ms": 0.5782999942312017,
+   "max_ms": 1.3965999969514087,
+   "server_execution_ms": 0.092
+  },
+  {
+   "query": "join",
+   "description": "three governed tables joined and aggregated",
+   "arm": "arm2",
+   "rows_returned": 90,
+   "n": 20,
+   "median_ms": 13.1365499983076,
+   "min_ms": 12.459400000807364,
+   "max_ms": 17.633800001931377,
+   "server_execution_ms": 15.632
+  },
+  {
+   "query": "full_count",
+   "description": "every transaction, aggregated",
+   "arm": "arm2",
+   "rows_returned": 1,
+   "n": 20,
+   "median_ms": 23.682900002313545,
+   "min_ms": 22.489700000733137,
+   "max_ms": 25.870899997244123,
+   "server_execution_ms": 26.181
+  },
+  {
+   "query": "point",
+   "description": "one transaction by key",
+   "arm": "arm3",
+   "rows_returned": 1,
+   "n": 20,
+   "median_ms": 0.5836999989696778,
+   "min_ms": 0.4704000020865351,
+   "max_ms": 1.2457999982871115,
+   "server_execution_ms": 0.121
+  },
+  {
+   "query": "range",
+   "description": "one account's transactions",
+   "arm": "arm3",
+   "rows_returned": 14,
+   "n": 20,
+   "median_ms": 1.1307500026305206,
+   "min_ms": 0.9776000006240793,
+   "max_ms": 1.5071999951032922,
+   "server_execution_ms": 0.258
+  },
+  {
+   "query": "join",
+   "description": "three governed tables joined and aggregated",
+   "arm": "arm3",
+   "rows_returned": 90,
+   "n": 20,
+   "median_ms": 152.9356999999436,
+   "min_ms": 146.76150000013877,
+   "max_ms": 177.72379999951227,
+   "server_execution_ms": 160.902
+  },
+  {
+   "query": "full_count",
+   "description": "every transaction, aggregated",
+   "arm": "arm3",
+   "rows_returned": 1,
+   "n": 20,
+   "median_ms": 310.0207500028773,
+   "min_ms": 299.9255999966408,
+   "max_ms": 330.4814000002807,
+   "server_execution_ms": 339.945
+  }
+ ]
+}

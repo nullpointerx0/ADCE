@@ -19,6 +19,19 @@ Two data sizes. `20261121T062826Z-e4`: default seed, commit `af49537`, clean tre
 
 The tag share is an upper bound on what tagging costs: some of the indexes that include the tag columns also serve the foreign keys. At 224 events the audit log's per-event figure is dominated by fixed page and index overhead. Not done: the literature comparison, which EVALUATION.md allows only as a discussion point.
 
+## E3 arm 3: the policy without its supporting indexes (`python -m bench.e3_arm3`)
+
+`20261121T063953Z-e3arm3`, commit `91f664b`, clean tree, default seed, N = 20 after 3 warm-up runs. Every index on `consent_artefact`, `artefact_purpose` and `artefact_category` except `consent_artefact`'s primary key was dropped inside a transaction that rolled back, then the queries ran as `adce_app` under LOAN_ASSESSMENT. Arm 2 was timed the same way, in its own rolled-back transaction with the indexes present, so the two are comparable with each other; their absolute times are not comparable with the main E3 run, which times separate transactions on an `adce_app` connection.
+
+| Query | arm 2 median ms | arm 3 median ms | arm 3 over arm 2 |
+|---|---|---|---|
+| point | 0.521 | 0.584 | 1.12x |
+| range | 0.667 | 1.131 | 1.70x |
+| join | 13.137 | 152.936 | 11.64x |
+| full aggregate | 23.683 | 310.021 | 13.09x |
+
+EVALUATION.md expected arm 3 to degrade sharply; it does, for every query that reads many rows, and barely for single-row lookups. Arm 4 (per-artefact policies) is not measured.
+
 ## E5: verifier repetitions (`python -m bench.e5 --repetitions 10`)
 
 `20261121T063440Z-e5`, commit `25364ac`, clean tree, z3 5.3.3, N = 10 of every item. Each of the 12 implemented compiler mutations was detected in all 10 runs, median solver time 8 to 31.5 ms per mutation (min 7, max 35). Each of the 7 installed clauses on `app.txn` was FAITHFUL in all 10 runs, max 8 ms. The six artefact mutations are not repeated here; they are deterministic checks without solver time (`2026-11-21_t2c/2026-11-21_mutations.md`). Not done: a controlled sweep of predicate complexity; the installed policies span too narrow a range of sizes to show a trend.
