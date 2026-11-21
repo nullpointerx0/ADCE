@@ -70,6 +70,8 @@ M1 delivered forced RLS, the hand-written policies, the supporting indexes, atta
 
 ## M5. Audit chain completion (weeks 9 to 10)
 
+**Status, 2026-11-21: built, except the MongoDB `audit_archive`.** Verification walks the prev_hash links and recomputes each hash (`src/adce/audit/chain.py`), `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; group E in `tests/adversarial/test_group_e_audit.py`. Evidence: `docs/evidence/2026-11-21_t2c/`.
+
 Smaller, since the trigger moved to M2.
 
 - `POST /v1/audit/verify` walking the chain, reporting the first bad entry

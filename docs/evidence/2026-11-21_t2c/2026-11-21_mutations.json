@@ -1,0 +1,164 @@
+[
+  {
+    "id": "M1",
+    "description": "drop the status_active conjunct",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 20,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status WITHDRAWN, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M2",
+    "description": "drop the purpose_in_set conjunct",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 18,
+    "detail": "row of app.txn with lineage id1; purpose 'D'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M3",
+    "description": "drop within_data_life",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 19,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86400s"
+  },
+  {
+    "id": "M4",
+    "description": "<= instead of < on consent_expiry",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 20,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t-1s to t+0s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M5",
+    "description": "compare against the wrong artefact column",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 32,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id1 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M6",
+    "description": "spurious extra conjunct amount > 0",
+    "expected": "UNDER_PERMISSIVE",
+    "observed": "UNDER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 20,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M7",
+    "description": "NULL purpose matches everything",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 20,
+    "detail": "row of app.txn with lineage id1; no purpose declared; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M8",
+    "description": "OR where AND is required between conjuncts",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 9,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status WITHDRAWN, window t+9s to t+10s, data life 9 days; row collected at t+2s"
+  },
+  {
+    "id": "M9",
+    "description": "consent start without expiry",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 18,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t-1s to t+0s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M10",
+    "description": "data life in hours rather than days",
+    "expected": "UNDER_PERMISSIVE",
+    "observed": "UNDER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 18,
+    "detail": "row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M16",
+    "description": "drop the evidence conjunct (condition 7) from create",
+    "expected": "OVER_PERMISSIVE",
+    "observed": "OVER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 18,
+    "detail": "row of app.txn with lineage id2; purpose 'A'; artefact id3 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "M17",
+    "description": "apply the evidence conjunct to UPDATE as well",
+    "expected": "UNDER_PERMISSIVE",
+    "observed": "UNDER_PERMISSIVE",
+    "detected": true,
+    "solver_ms": 19,
+    "detail": "row of app.txn with lineage id2; purpose 'A'; artefact id3 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s"
+  },
+  {
+    "id": "A1",
+    "description": "add a purpose never granted (V4)",
+    "expected": "SIGNATURE_INVALID at step 6",
+    "observed": "SIGNATURE_INVALID at step 6",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  },
+  {
+    "id": "A2",
+    "description": "extend expiry past the signed value (V6b)",
+    "expected": "SIGNATURE_INVALID at step 6",
+    "observed": "SIGNATURE_INVALID at step 6",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  },
+  {
+    "id": "A3",
+    "description": "artefact whose purpose set is empty",
+    "expected": "0 rows visible under every purpose",
+    "observed": "0 of 113 rows visible under every purpose",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  },
+  {
+    "id": "A4",
+    "description": "consent_expiry <= consent_start (V26, and the database CHECK)",
+    "expected": "SCHEMA_INVALID at step 3; database refuses",
+    "observed": "SCHEMA_INVALID at step 3; database refused: CheckViolation",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  },
+  {
+    "id": "A5",
+    "description": "lineage_id not its own and no supersedes",
+    "expected": "database refuses",
+    "observed": "database refused: CheckViolation",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  },
+  {
+    "id": "A6",
+    "description": "two ACTIVE artefacts in one lineage, inserted directly",
+    "expected": "database refuses",
+    "observed": "database refused: UniqueViolation",
+    "detected": true,
+    "solver_ms": null,
+    "detail": ""
+  }
+]

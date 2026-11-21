@@ -14,12 +14,12 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | Faithfulness verifier (M6): every installed policy proved against the specification with Z3 before commit; 18 of 18 implemented mutations detected (`make verify`) | **Built** (Phase 2) |
 | Signed ingestion over HTTP, raw evidence in MongoDB, projection as `adce_ingest`, seed through ingestion; signed format frozen (M2) | **Built** (Phase 3) |
 | Withdrawal, erasure worker (peppered, children first), expiry and data-life sweep on pg_cron (M4) | **Built** (Phase 3) |
-| Audit hash chain from the first event (M5) | **Half built**: written by a trigger; nothing verifies it yet |
+| Audit hash chain (M5): written by a trigger from the first event; verified by `POST /v1/audit/verify`, `GET /v1/audit/head` and `make verify`; group E attacks | **Built**, except the MongoDB archive (`docs/evidence/2026-11-21_t2c/`) |
 | Benchmark harness: E2 withdrawal path, E3 read overhead (M7) | **Built, preliminary results** (S4): one machine, one client, idle load |
 | Demonstration with live verifier, ingestion and withdrawal panels; one real HTTP smoke test | **Built** (S5): `make demo-ui`, `make smoke-http` |
 | Large demonstration seed: the default seed unchanged plus 5,000 principals, 274,017 transactions, through signed ingestion; a Scale panel | **Built**: `make seed-large`, `docs/evidence/2026-11-21_seed_large/` |
 | E1 correctness matrix: eight read attacks by three roles by five artefact states, generated from the test run | **Built**: 120 of 120 cells, `docs/evidence/2026-11-21_e1/` (`make e1`) |
-| Chain verification and group E attacks (M5); load levels and remaining experiments (M7); the five v2 features | **Not started** |
+| Load levels and remaining experiments (M7); the audit archive (M5); the five v2 features | **Not started** |
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup; on the large seed (274,017 transactions) that aggregate costs **43.36x** (`docs/evidence/2026-11-21_e3_large/`).
 

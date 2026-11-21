@@ -2,7 +2,8 @@
 
 Built: ``GET /v1/health``; ingestion, ``POST /v1/artefacts`` and
 ``POST /v1/artefacts/{artefactId}/withdraw`` (SIGNING.md, M2 and M4); and
-``GET /v1/artefacts/{artefactId}`` and ``/raw``. No endpoint returns governed
+``GET /v1/artefacts/{artefactId}`` and ``/raw``; ``POST /v1/audit/verify`` and
+``GET /v1/audit/head`` (M5). No endpoint returns governed
 personal data: reading it goes through SQL under row-level security.
 """
 
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from adce.audit import chain
 from adce.db import config
 from adce.ingest import evidence, service
 
@@ -112,6 +114,22 @@ async def _body(request: Request) -> bytes | None:
 def _too_large() -> JSONResponse:
     return JSONResponse({"error": "SCHEMA_INVALID", "detail": f"body larger than {MAX_BODY_BYTES} bytes",
                          "traceId": str(uuid.uuid4())}, status_code=413)
+
+
+# M5: walk the audit chain and recompute every hash. A broken chain is a
+# finding, not a server error, so both outcomes are 200 (API.md).
+@app.post("/v1/audit/verify")
+def audit_verify() -> dict:
+    with psycopg.connect(config.app_dsn()) as conn:
+        return chain.verify(conn)
+
+
+# The value to anchor outside the database: a hash chain alone cannot detect a
+# truncated tail (TESTING.md E4).
+@app.get("/v1/audit/head")
+def audit_head() -> dict:
+    with psycopg.connect(config.app_dsn()) as conn:
+        return chain.head(conn)
 
 
 @app.post("/v1/artefacts")

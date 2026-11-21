@@ -12,7 +12,7 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 
 ## Repository layout
 
-What exists today. A later phase adds `audit/`, and updates this list when it does.
+What exists today.
 
 ```
 adce/
@@ -24,6 +24,7 @@ adce/
     lifecycle/           erasure worker (holds the pepper) and the expiry and data-life sweep
     compiler/            semantics.py (the one predicate definition) and the policy installer
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
+    audit/               audit chain verification and head export (M5)
     api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read
     db/                  connection settings, migration runner, session purpose management
     seed/                synthetic data generation and Consent Manager key generation
@@ -76,7 +77,7 @@ make sweep       run the expiry and data-life sweep once; make sweep-schedule pu
 make verify      prove the installed policies, run the mutation tests, write docs/evidence/
 ```
 
-`make bench` writes `bench/results/<timestamp>/` and reloads the seed when it finishes; results quoted in documents are copied to `docs/evidence/`. `make verify` does not yet check the audit chain, which arrives with M5. Demonstration: `make demo-ui`, `make smoke-http` (needs the API container current); `make demo` step 1 deletes the database volumes.
+`make bench` writes `bench/results/<timestamp>/` and reloads the seed when it finishes; results quoted in documents are copied to `docs/evidence/`. `make verify` also verifies the audit chain. Demonstration: `make demo-ui`, `make smoke-http` (needs the API container current); `make demo` step 1 deletes the database volumes.
 
 ## What not to do
 

@@ -93,11 +93,12 @@ e1:
 bench:
 	python -m bench.run --config bench/config.json
 
-# Proves the installed policies faithful, then runs the mutation tests and
-# writes their table to docs/evidence/. The audit chain check arrives with M5.
+# Proves the installed policies faithful, runs the mutation tests (their table goes to
+# docs/evidence/), and verifies the audit chain (M5); fails if any of the three fails.
 verify:
 	python -m adce.verifier.verify
 	python -m adce.verifier.mutate --report
+	python -m adce.audit.chain verify
 
 fmt:
 	ruff check --fix src tests bench && ruff format src tests bench
