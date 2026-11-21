@@ -37,6 +37,7 @@ where = ["src"]
 testpaths = ["tests"]
 markers = [
   "attack(id): an adversarial test from docs/TESTING.md, identified by attack id",
+  "large_seed: needs the large seed loaded (make seed-large); run by make test-large, not make test",
 ]
 
 [tool.ruff]

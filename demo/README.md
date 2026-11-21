@@ -144,11 +144,15 @@ Starts the web page on http://127.0.0.1:8765 (section 5). Stop it with Ctrl-C.
 
 ### `make demo-withdraw`
 
-Withdraws consent for `fixture-active@testcm`. It stands in for the Consent Manager, because receiving a signed withdrawal is not built yet (section 7). The next query sees the change; nothing is restarted or invalidated. Undo it with `make seed`.
+Withdraws consent for `fixture-active@testcm` by sending a signed withdrawal to the running API over HTTP, as the Consent Manager would, signed with this clone's test key. The next query sees the change; nothing is restarted or invalidated. Undo it with `make seed`.
 
 ### `make seed`
 
-Reloads the synthetic data, about 1 s. The same seed always produces the same data, and the printed `fingerprint` shows it.
+Reloads the default synthetic data through signed ingestion: 13.2 s in the clean-clone run (`docs/evidence/2026-11-21_cleanclone/`). The same seed always produces the same data, and the printed `fingerprint` shows it. It also replaces the large seed.
+
+### `make seed-large`
+
+Loads the large demonstration seed: the default seed exactly as `make seed` builds it (every `fixture-*` person and the 200 `principal*` people keep their ids and rows), plus about 5,000 `pop-*` people with a heavy-tailed number of transactions each (`SCALE=demo`, the default; `SCALE=stress` is about ten times larger and was not run). Artefacts and withdrawals go through signed ingestion, so MongoDB holds the evidence; governed rows are written by the superuser with COPY, as in the default seed. Measured on this machine: 5 min 55 s, 274,017 transactions, a 106 MB database (`docs/evidence/2026-11-21_seed_large/`). Restore the default with `make seed`. `make test-large` checks the loaded large seed; `make test` and CI use only the default seed.
 
 ## 5. The UI
 
@@ -166,7 +170,15 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 **Scripted steps and scenarios.** One button per step 2 to 9 and scenario a to f. Each runs the same script as the command line and shows its output. Step 1 is not a button, because it rebuilds the database under the page.
 
-**Withdraw and reset** are terminal commands, not buttons, because changing consent state needs a more privileged role than this page holds.
+**Withdraw, live.** Ingests a fresh signed artefact over HTTP, opens a REPEATABLE READ transaction that reads its rows, withdraws it over HTTP, runs the erasure worker for that one task, and shows what the old and a new transaction see after each step. With the large seed loaded, the second button withdraws the existing person with the most transactions instead (thousands of rows). Timings are one run, N = 1.
+
+**Signed ingestion and the verifier.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample.
+
+**Measured results.** Read from the committed benchmark summary under `docs/evidence/`; nothing is typed into the page.
+
+**Scale.** People by the state of their current consent, and the same `count(*)` over `app.txn` under each declared purpose, rows visible beside rows that exist. The elapsed time is a single run, not a benchmark. Meant for the large seed; works on either.
+
+**Reset** is a terminal command, not a button: `make seed` (or `make seed-large`).
 
 ### The five labels
 

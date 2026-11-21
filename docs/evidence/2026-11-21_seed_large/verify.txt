@@ -1,0 +1,29 @@
+app.account           adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 7 ms
+app.account           adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.customer          adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.loan_application  adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 6 ms
+app.txn               adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+z3 5.3.3; 28 clauses; 157 ms

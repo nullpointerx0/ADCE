@@ -36,13 +36,17 @@ def write(out: Path) -> None:
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
     data = {"run": out.name, "commit": meta["git_commit"], "seed": meta["seed"],
             "postgresql": meta["postgresql"], "preliminary": True,
-            "conditions": "one machine, one client, idle load"}
+            "conditions": "one machine, one client, idle load", "dataset": meta.get("dataset")}
+    ds = meta.get("dataset") or {}
     lines = [
         f"# Benchmark results {out.name}",
         "",
         f"Commit `{meta['git_commit'][:12]}` on `{meta['git_branch']}`"
         + (" (working tree had uncommitted changes)" if meta["git_dirty"] else "")
-        + f"; seed {meta['seed']}; PostgreSQL {meta['postgresql']}; Python {meta['python']}; z3 {meta['z3']};"
+        + (f"; dataset {ds['name']}: {ds['principals']} principals, {ds['txn_rows']} txn rows"
+           + (f", large seed {ds['large_seed']} on top of seed {meta['seed']}" if ds.get("large_seed") else
+              f", seed {meta['seed']}") if ds else f"; seed {meta['seed']}")
+        + f"; PostgreSQL {meta['postgresql']}; Python {meta['python']}; z3 {meta['z3']};"
         f" {meta['platform']}, {meta['cpu_count']} logical CPUs. {meta['notes']}.",
         "",
         ("**Preliminary.** One machine, one client, no other load: EVALUATION.md's load levels, withdrawal"

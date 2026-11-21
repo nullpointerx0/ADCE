@@ -17,6 +17,7 @@ Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` 
 | Audit hash chain from the first event (M5) | **Half built**: written by a trigger; nothing verifies it yet |
 | Benchmark harness: E2 withdrawal path, E3 read overhead (M7) | **Built, preliminary results** (S4): one machine, one client, idle load |
 | Demonstration with live verifier, ingestion and withdrawal panels; one real HTTP smoke test | **Built** (S5): `make demo-ui`, `make smoke-http` |
+| Large demonstration seed: the default seed unchanged plus 5,000 principals, 274,017 transactions, through signed ingestion; a Scale panel | **Built**: `make seed-large`, `docs/evidence/2026-11-21_seed_large/` |
 | Chain verification and group E attacks (M5); load levels and remaining experiments (M7); the five v2 features | **Not started** |
 
 First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min and max): a withdrawal excludes the rows from the next new query in 0.0051 s (0.0013 to 0.0082, N = 39), and the erasure worker deletes them 0.0297 s (0.0264 to 0.0498) after the withdrawal commits. **Erased means no transaction starting after the deletion can see the rows; an older open transaction still can**, and did in 39 of 39 runs. Read overhead grows with the rows a query reads: 1.00x for a one-row lookup, **13.70x** for an aggregate over the whole transaction table, because every row read pays one consent lookup.
@@ -55,6 +56,8 @@ make seed
 make test
 make demo-ui      # the demonstration page, http://127.0.0.1:8765
 ```
+
+**Large demonstration seed (optional).** `make seed-large` replaces the data with the default seed plus about 5,000 more principals (274,017 transactions). It took 5 min 55 s on this machine and the database grew to about 106 MB; allow a few hundred MB of free disk for the volume and WAL. `make seed` puts the default seed back (13 s). `make test` and CI use only the default seed; `make test-large` checks the large one.
 
 The PostgreSQL bootstrap (role `adce_owner`, `pg_cron`, `pgcrypto`) runs only on an empty data volume. After changing it, run `make reset` before `make up`.
 

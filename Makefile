@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -9,6 +9,7 @@ APP_PASSWORD ?= devapp
 LIFECYCLE_PASSWORD ?= devlifecycle
 INGEST_PASSWORD ?= devingest
 SEED ?= 20261005
+SCALE ?= demo
 PG_OWNER_DSN ?= postgresql://adce_owner:$(OWNER_PASSWORD)@localhost:5432/adce
 PG_APP_DSN ?= postgresql://adce_app:$(APP_PASSWORD)@localhost:5432/adce
 PG_LIFECYCLE_DSN ?= postgresql://adce_lifecycle:$(LIFECYCLE_PASSWORD)@localhost:5432/adce
@@ -45,6 +46,12 @@ migrate:
 seed:
 	python -m adce.seed.generate --seed $(SEED)
 
+# The large demonstration seed: the default seed unchanged plus SCALE=demo
+# (about 5,000 principals) or SCALE=stress (about 50,000). make seed restores
+# the default. Evidence: docs/evidence/*_seed_large/.
+seed-large:
+	python -m adce.seed.large --scale $(SCALE)
+
 # The erasure worker needs ERASURE_PEPPER in the environment (DECISIONS.md D5).
 worker:
 	python -m adce.lifecycle.worker
@@ -69,6 +76,11 @@ adversarial:
 
 integration:
 	pytest tests/integration -v
+
+# Checks on the loaded large seed (make seed-large first). Not part of make
+# test or CI, which load only the default seed.
+test-large:
+	pytest tests/large -v
 
 # Writes bench/results/<timestamp>/ and reloads the seed when it finishes.
 bench:

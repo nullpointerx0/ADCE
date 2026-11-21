@@ -2,6 +2,7 @@
 
     python -m bench.run --config bench/config.json            E2, E3 and the cache simulation
     python -m bench.run --config bench/config.json --only e2   one experiment
+    python -m bench.run --only e3 --dataset large               E3 on the loaded large seed
 
 Every number it reports is written by this harness to
 ``bench/results/<UTC timestamp>/``, with ``meta.json`` recording the git
@@ -44,7 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the evaluation workloads.")
     parser.add_argument("--config", default="bench/config.json")
     parser.add_argument("--only", choices=["e2", "e3"], default=None)
+    parser.add_argument("--dataset", choices=["default", "large"], default="default",
+                        help="large: E3 only, on the seed make seed-large loaded; nothing is reloaded")
     args = parser.parse_args(argv)
+    if args.dataset == "large" and args.only != "e3":
+        print("bench: --dataset large runs E3 only (E2 changes the data); add --only e3", file=sys.stderr)
+        return 2
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     check = disk_guard(config["min_free_disk_gb"])
     try:
@@ -55,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     out = ROOT / "bench" / "results" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out.mkdir(parents=True)
     info = meta.collect(config, free)
+    info["dataset"] = meta.dataset(args.dataset)
+    if args.dataset == "large" and not info["dataset"]["large_principals"]:
+        print("bench: --dataset large, but no large seed is loaded; run make seed-large", file=sys.stderr)
+        return 2
     (out / "meta.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     try:
         if args.only in (None, "e2"):
@@ -67,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"bench: {exc}", file=sys.stderr)
         return 2
     finally:
-        e2.restore_seed(config)
+        if args.dataset == "default":  # E3 on the large seed changes nothing
+            e2.restore_seed(config)
     report.write(out)
     print(f"results written to {out.relative_to(ROOT)}")
     print((out / "summary.md").read_text(encoding="utf-8"))

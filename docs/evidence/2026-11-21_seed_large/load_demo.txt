@@ -1,0 +1,84 @@
+python -m adce.seed.large --scale demo
+C:\My_projects_1\DBMS_proj\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "scale": "demo",
+  "default_seed": 20261005,
+  "default_principals": 200,
+  "large_seed": 20261122,
+  "large_principals": 5000,
+  "anchor": "2026-10-05T00:00:00+00:00",
+  "mix": {
+    "state": {
+      "active": 58,
+      "withdrawn": 10,
+      "expired": 8,
+      "past_data_life": 7,
+      "superseded": 12,
+      "no_artefact": 5
+    },
+    "purposes": {
+      "LOAN_ASSESSMENT": 40,
+      "CROSS_SELL + LOAN_ASSESSMENT": 25,
+      "FRAUD_MONITORING + LOAN_ASSESSMENT": 20,
+      "CROSS_SELL + FRAUD_MONITORING + LOAN_ASSESSMENT": 15
+    },
+    "categories": {
+      "all": 60,
+      "no_loan_details": 25,
+      "contact_and_loans": 10,
+      "contact_only": 5
+    },
+    "txn_pareto_alpha": 1.6,
+    "txn_pareto_scale": 24,
+    "txn_cap": 15000,
+    "accounts": [
+      1,
+      4
+    ],
+    "loan_share": 0.5
+  },
+  "checksum": "67733574121fbd94a0957e1a3133549da2c5038268f991956f085df9e13eb219",
+  "generated": {
+    "large_population_by_state": {
+      "active": 2861,
+      "expired": 424,
+      "no_artefact": 244,
+      "past_data_life": 355,
+      "superseded": 613,
+      "withdrawn": 503
+    },
+    "txn_per_customer_with_txns": {
+      "customers": 4233,
+      "min": 6,
+      "median": 37,
+      "max": 10185,
+      "over_1000": 18
+    },
+    "principals_without_artefact": 244
+  },
+  "build_seconds": 1.7,
+  "rows": {
+    "consent.consent_manager": 2,
+    "consent.data_fiduciary": 1,
+    "consent.purpose": 3,
+    "ingested artefacts": 6162,
+    "ingested withdrawals": 519,
+    "app.customer": 4962,
+    "app.account": 10518,
+    "app.txn": 274017,
+    "app.loan_application": 1741,
+    "consent.data_principal": 5206,
+    "consent.consent_artefact": 6162,
+    "consent.artefact_purpose": 11170,
+    "consent.artefact_category": 20835,
+    "consent.consent_event": 7881,
+    "consent.erasure_task": 519
+  },
+  "load_seconds": 352.7,
+  "database_bytes": 110917299
+}
+
+real	5m54.988s
+user	0m0.000s
+sys	0m0.030s

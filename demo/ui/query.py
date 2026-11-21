@@ -28,6 +28,44 @@ PRINCIPALS = {
     "expired": (FIXTURE_EXPIRED, "artefact expired"),
     "past-life": (FIXTURE_PAST_DATA_LIFE, "rows past their 30-day data life"),
 }
+# With the large seed loaded (make seed-large), one pop-* principal per
+# consent state is offered too, picked from the consent schema adce_app may
+# read. Absent from the default seed, so the list is just the fixtures there.
+SAMPLES = {
+    "pop-active": ("active, every category", """a.status = 'ACTIVE' AND a.supersedes_id IS NULL
+        AND clock_timestamp() BETWEEN a.consent_start AND a.consent_expiry AND a.data_life_days >= 365
+        AND NOT EXISTS (SELECT 1 FROM consent.consent_artefact s WHERE s.supersedes_id = a.artefact_id)
+        AND (SELECT count(*) FROM consent.artefact_category c WHERE c.artefact_id = a.artefact_id) = 4"""),
+    "pop-withdrawn": ("withdrawn", "a.status = 'WITHDRAWN'"),
+    "pop-expired": ("artefact expired", "a.status = 'ACTIVE' AND a.consent_expiry < clock_timestamp()"),
+    "pop-past-life": ("rows past their data life", """a.status = 'ACTIVE' AND a.data_life_days < 365
+        AND clock_timestamp() BETWEEN a.consent_start AND a.consent_expiry"""),
+    "pop-superseded": ("superseded chain, current artefact active",
+                       "a.status = 'ACTIVE' AND a.supersedes_id IS NOT NULL"),
+    "pop-no-loans": ("F6 shape: no LOAN_DETAILS", """a.status = 'ACTIVE' AND a.supersedes_id IS NULL
+        AND clock_timestamp() BETWEEN a.consent_start AND a.consent_expiry AND a.data_life_days >= 365
+        AND NOT EXISTS (SELECT 1 FROM consent.artefact_category c WHERE c.artefact_id = a.artefact_id
+                        AND c.category_code = 'LOAN_DETAILS')
+        AND EXISTS (SELECT 1 FROM consent.artefact_category c WHERE c.artefact_id = a.artefact_id
+                    AND c.category_code = 'BANK_TRANSACTIONS')"""),
+}
+PAST_LIFE = {"past-life", "pop-past-life"}
+
+
+def principals():
+    """The fixtures, plus one large-seed principal per state when it is loaded."""
+    found = dict(PRINCIPALS)
+    with psycopg.connect(config.app_dsn()) as conn:
+        for key, (description, where) in SAMPLES.items():
+            row = conn.execute(
+                "SELECT min(p.cm_handle) FROM consent.consent_artefact a"
+                " JOIN consent.data_principal p USING (principal_id)"
+                f" WHERE p.cm_handle LIKE 'pop-%%' AND {where}").fetchone()
+            if row[0]:
+                found[key] = (row[0], f"large seed: {description}")
+    return found
+
+
 # Each governed table's category, as migration 016 sets it. adce_app cannot
 # read consent.table_category (migration 019), and the label is display only.
 CATEGORY = {"customer": "CONTACT_DETAILS", "account": "ACCOUNT_DETAILS",
@@ -121,8 +159,8 @@ class _Rollback(Exception):
     pass
 
 
-def run(purpose, principal_key, query_key):
-    handle, _ = PRINCIPALS[principal_key]
+def run(purpose, principal_key, query_key, offered=None):
+    handle, _ = (offered or PRINCIPALS)[principal_key]
     _title, tables, statement = QUERIES[query_key]
     artefacts, registered = consent_state(handle)
     current = next((a for a in artefacts if a[6]), artefacts[0])
@@ -153,7 +191,7 @@ def run(purpose, principal_key, query_key):
         return out
     out.update(holder)
     out["agrees"] = (out["count"] > 0) == (case == "COVERED") or (
-        case == "COVERED" and principal_key == "past-life")
+        case == "COVERED" and principal_key in PAST_LIFE)
     return out
 
 

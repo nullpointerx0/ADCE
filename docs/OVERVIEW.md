@@ -1122,7 +1122,8 @@ What it shows:
 - seven **negative controls** (`make demo-controls`). Since the verifier, the three policy controls are refused at install and never reach the tables; the code controls and the lifecycle control show their tests failing, then everything is restored;
 - a read-only catalog of the live database, a `psql` prompt as `adce_app`, and six scenarios;
 - a local page (`make demo-ui`, http://127.0.0.1:8765) with: the two applications side by side; **a live withdrawal** that leads with the stale-reader finding and shows the old transaction still reading rows after the erasure committed; **signed ingestion** accepted and refused over HTTP; **the verifier** proving the installed policy or a chosen mutation, with its counterexample; **the measured results**, read from the benchmark's `summary.json`; the query bar, attack console and scripted steps;
-- one real HTTP smoke test against the running API container (`make smoke-http`).
+- one real HTTP smoke test against the running API container (`make smoke-http`);
+- an optional large seed (`make seed-large`): the default seed unchanged plus 5,000 synthetic principals and 274,017 transactions, through signed ingestion, with a Scale panel on the page and a withdrawal of a principal with thousands of rows (`docs/evidence/2026-11-21_seed_large/`).
 
 How to run it, and everything about it, is in `demo/README.md`, with the presenter's run sheet in `demo/RUNSHEET.md`.
 

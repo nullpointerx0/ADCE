@@ -16,6 +16,21 @@ def _git(*args) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
 
 
+def dataset(name: str) -> dict:
+    """What is loaded: row counts, read from the database, and the seeds that made it."""
+    from adce.seed import large
+
+    with psycopg.connect(dbconfig.superuser_dsn()) as conn:
+        counts = conn.execute("""SELECT
+            (SELECT count(*) FROM consent.data_principal),
+            (SELECT count(*) FROM consent.data_principal WHERE cm_handle LIKE 'pop-%'),
+            (SELECT count(*) FROM consent.consent_artefact), (SELECT count(*) FROM app.txn),
+            pg_database_size(current_database())""").fetchone()
+    return {"name": name, "principals": counts[0], "large_principals": counts[1],
+            "artefacts": counts[2], "txn_rows": counts[3], "database_bytes": counts[4],
+            "large_seed": large.LARGE_SEED if counts[1] else None}
+
+
 def collect(config: dict, free_disk_gb: float) -> dict:
     with psycopg.connect(dbconfig.superuser_dsn()) as conn:
         server = conn.execute("SHOW server_version").fetchone()[0]

@@ -84,7 +84,7 @@ def results():
 
 def options():
     return {"purposes": query.PURPOSES,
-            "principals": {k: f"{h} ({d})" for k, (h, d) in query.PRINCIPALS.items()},
+            "principals": {k: f"{h} ({d})" for k, (h, d) in query.principals().items()},
             "queries": {k: v[0] for k, v in query.QUERIES.items()},
             "scripts": list(SCRIPTS), "mutations": MUTATIONS, "ingest": INGEST_CASES}
 
@@ -218,20 +218,24 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/options":
                 self.send(200, json.dumps(options()), "application/json")
             elif url.path == "/api/query":
+                offered = query.principals()
                 if (args.get("purpose") not in query.PURPOSES
-                        or args.get("principal") not in query.PRINCIPALS
+                        or args.get("principal") not in offered
                         or args.get("query") not in query.QUERIES):
                     self.send(400, json.dumps({"error": "not one of the offered choices"}),
                               "application/json")
                     return
                 self.send(200, json.dumps(query.run(args["purpose"], args["principal"],
-                                                    args["query"])), "application/json")
+                                                    args["query"], offered)), "application/json")
             elif url.path == "/api/live/verifier" and args.get("m") in ("none", *MUTATIONS):
                 self.send(200, json.dumps(live("live_verifier.py", args["m"])), "application/json")
             elif url.path == "/api/live/ingest" and args.get("case") in INGEST_CASES:
                 self.send(200, json.dumps(live("live_ingest.py", args["case"])), "application/json")
             elif url.path == "/api/live/withdraw":
-                self.send(200, json.dumps(live("live_withdraw.py")), "application/json")
+                extra = ["--large"] if args.get("source") == "large" else []
+                self.send(200, json.dumps(live("live_withdraw.py", *extra)), "application/json")
+            elif url.path == "/api/live/scale":
+                self.send(200, json.dumps(live("live_scale.py")), "application/json")
             elif url.path == "/api/results":
                 self.send(200, json.dumps(results()), "application/json")
             elif url.path.startswith("/api/run/") and url.path[9:] in SCRIPTS:

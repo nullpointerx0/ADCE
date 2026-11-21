@@ -1,6 +1,7 @@
 """A live withdrawal over HTTP, timed on the database clock, with a stale reader beside it.
 
-    python demo/live_withdraw.py
+    python demo/live_withdraw.py            a fresh artefact with 20 transactions
+    python demo/live_withdraw.py --large    the large seed's heaviest active principal
 
 One run (N = 1, not a distribution; the benchmark's distribution is in
 docs/evidence/2026-11-21_s4/). A fresh artefact is ingested through the
@@ -13,6 +14,11 @@ The point the panel leads with: erased means no transaction *starting after
 the deletion* can see the rows. An older open transaction still can, until
 it ends (DECISIONS.md G2-11, amended 2026-11-21).
 
+With --large (make seed-large first), nothing is ingested or written: the
+withdrawal targets the pop-* principal whose ACTIVE, unchained, in-window
+artefact covers the most transactions, so the erasure removes thousands of
+rows. Each run consumes one such principal; make seed-large restores them.
+
 The erasure pepper comes from ERASURE_PEPPER when set; otherwise a fixed
 demonstration value, which is not a secret and is labelled as such.
 Prints one JSON object.
@@ -20,6 +26,7 @@ Prints one JSON object.
 
 import json
 import os
+import sys
 from datetime import datetime
 
 import live_common as lc
@@ -43,15 +50,40 @@ def _physical(lineage):
         return conn.execute("SELECT count(*) FROM app.txn WHERE lineage_id = %s", (lineage,)).fetchone()[0]
 
 
-def main() -> dict:
+HEAVIEST = """
+SELECT p.cm_handle, a.artefact_id::text, a.lineage_id::text, count(t.txn_id)
+FROM consent.consent_artefact a
+JOIN consent.data_principal p USING (principal_id)
+JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id AND ap.purpose_code = %s
+JOIN app.txn t ON t.lineage_id = a.lineage_id
+WHERE p.cm_handle LIKE 'pop-%%' AND a.status = 'ACTIVE' AND a.supersedes_id IS NULL
+  AND a.data_life_days >= 365
+  AND clock_timestamp() BETWEEN a.consent_start AND a.consent_expiry
+  AND NOT EXISTS (SELECT 1 FROM consent.consent_artefact s WHERE s.supersedes_id = a.artefact_id)
+GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 1
+"""
+
+
+def heaviest():
+    with psycopg.connect(config.superuser_dsn()) as conn:
+        return conn.execute(HEAVIEST, (lc.PURPOSE,)).fetchone()
+
+
+def main(large: bool = False) -> dict:
     cm_id, fiduciary, key = lc.consent_manager()
-    who = lc.handle("withdraw")
-    doc = lc.artefact(cm_id, fiduciary, who)
-    status, body = lc.http("POST", "/v1/artefacts", lc.signed_bytes(doc, key))
-    if status != 201:
-        return {"error": f"ingestion returned {status}: {body}"}
-    lineage, artefact_id = body["lineageId"], doc["artefactId"]
-    lc.governed_rows(lineage, artefact_id, who, TXNS)
+    if large:
+        found = heaviest()
+        if not found:
+            return {"error": "no active large-seed principal left; run `make seed-large`"}
+        who, artefact_id, lineage, written = found
+    else:
+        who = lc.handle("withdraw")
+        doc = lc.artefact(cm_id, fiduciary, who)
+        status, body = lc.http("POST", "/v1/artefacts", lc.signed_bytes(doc, key))
+        if status != 201:
+            return {"error": f"ingestion returned {status}: {body}"}
+        lineage, artefact_id, written = body["lineageId"], doc["artefactId"], TXNS
+        lc.governed_rows(lineage, artefact_id, who, TXNS)
     steps = []
 
     def step(actor, what, rows, at=None):
@@ -102,7 +134,8 @@ def main() -> dict:
         old.close()
 
     return {
-        "artefact": artefact_id, "lineage": lineage, "rows_written": TXNS,
+        "artefact": artefact_id, "lineage": lineage, "principal": who, "rows_written": written,
+        "source": "large seed" if large else "fresh artefact",
         "pepper_from_environment": bool(os.environ.get("ERASURE_PEPPER")),
         "steps": steps,
         "headline": {"stale_rows_after_erasure": stale, "new_rows_after_erasure": n_new,
@@ -112,4 +145,4 @@ def main() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(), default=str))
+    print(json.dumps(main(large="--large" in sys.argv[1:]), default=str))
