@@ -1,0 +1,20 @@
+app.account            account_collected_at_range                   check        row-local-check                  
+app.account            account_artefact_id_fkey                     foreign key  fk-references-readable-table     
+app.account            account_customer_id_fkey                     foreign key  fk-unscoped                      OPEN one-bit
+app.account            account_lineage_evidence_fkey                foreign key  fk-references-readable-table     
+app.account            account_pkey                                 primary key  unique-supplyable                OPEN 
+app.customer           customer_collected_at_range                  check        row-local-check                  
+app.customer           customer_artefact_id_fkey                    foreign key  fk-references-readable-table     
+app.customer           customer_lineage_evidence_fkey               foreign key  fk-references-readable-table     
+app.customer           customer_principal_id_fkey                   foreign key  fk-references-readable-table     
+app.customer           customer_pkey                                primary key  unique-supplyable                OPEN 
+app.loan_application   loan_application_collected_at_range          check        row-local-check                  
+app.loan_application   loan_application_artefact_id_fkey            foreign key  fk-references-readable-table     
+app.loan_application   loan_application_customer_id_fkey            foreign key  fk-unscoped                      OPEN one-bit
+app.loan_application   loan_application_lineage_evidence_fkey       foreign key  fk-references-readable-table     
+app.loan_application   loan_application_pkey                        primary key  unique-supplyable                OPEN 
+app.txn                txn_collected_at_range                       check        row-local-check                  
+app.txn                txn_account_id_fkey                          foreign key  fk-unscoped                      OPEN one-bit
+app.txn                txn_artefact_id_fkey                         foreign key  fk-references-readable-table     
+app.txn                txn_lineage_evidence_fkey                    foreign key  fk-references-readable-table     
+app.txn                txn_pkey                                     primary key  unique-supplyable                OPEN 

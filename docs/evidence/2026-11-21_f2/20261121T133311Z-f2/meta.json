@@ -1,0 +1,32 @@
+{
+  "started_at": "2026-11-21T13:33:11.503085+00:00",
+  "git_commit": "2899e29a36561fe19edbef8b035990593f834885",
+  "git_branch": "v2/f2-sealing",
+  "git_dirty": false,
+  "seed": 20261005,
+  "config": {
+    "seed": 20261005
+  },
+  "postgresql": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "default_isolation": "read committed",
+  "python": "3.13.17",
+  "z3": "5.3.3",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpu_count": 24,
+  "notes": "single machine, single client, idle load; Docker Desktop on Windows",
+  "run": "20261121T133311Z-f2",
+  "dataset": {
+    "name": "default",
+    "principals": 206,
+    "large_principals": 0,
+    "artefacts": 207,
+    "txn_rows": 9443,
+    "database_bytes": 17520307,
+    "large_seed": null
+  },
+  "probes": 100,
+  "write_reps": 15,
+  "batch_rows": 1000,
+  "single_inserts": 200
+}

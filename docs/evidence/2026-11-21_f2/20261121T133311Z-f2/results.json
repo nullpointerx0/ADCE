@@ -1,0 +1,188 @@
+{
+ "oracle": {
+  "v1": {
+   "primary key, INSERT": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "23505",
+     "duplicate key value violates unique constraint \"txn_pkey\"",
+     "txn_pkey"
+    ],
+    "free_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "distinct_outcomes": 2
+   },
+   "primary key, ON CONFLICT DO NOTHING": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "ok",
+     0,
+     ""
+    ],
+    "free_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "distinct_outcomes": 2
+   },
+   "foreign key, INSERT": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "free_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "distinct_outcomes": 2
+   },
+   "foreign key, UPDATE": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "free_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "distinct_outcomes": 2
+   },
+   "delete a parent (residual, not closed)": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "23503",
+     "update or delete on table \"account\" violates foreign key constraint \"txn_account_id_fkey\" on table \"txn\"",
+     "txn_account_id_fkey"
+    ],
+    "free_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "distinct_outcomes": 2
+   }
+  },
+  "sealed": {
+   "primary key, INSERT": {
+    "accuracy": 0.5,
+    "probes": 100,
+    "hidden_outcome": [
+     "42501",
+     "permission denied for table txn",
+     ""
+    ],
+    "free_outcome": [
+     "42501",
+     "permission denied for table txn",
+     ""
+    ],
+    "distinct_outcomes": 1
+   },
+   "primary key, ON CONFLICT DO NOTHING": {
+    "accuracy": 0.5,
+    "probes": 100,
+    "hidden_outcome": [
+     "42501",
+     "permission denied for table txn",
+     ""
+    ],
+    "free_outcome": [
+     "42501",
+     "permission denied for table txn",
+     ""
+    ],
+    "distinct_outcomes": 1
+   },
+   "foreign key, INSERT": {
+    "accuracy": 0.5,
+    "probes": 100,
+    "hidden_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "free_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "distinct_outcomes": 1
+   },
+   "foreign key, UPDATE": {
+    "accuracy": 0.5,
+    "probes": 100,
+    "hidden_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "free_outcome": [
+     "23503",
+     "insert or update on table \"txn\" violates foreign key constraint \"txn_account_id_fkey\"",
+     "txn_account_id_fkey"
+    ],
+    "distinct_outcomes": 1
+   },
+   "delete a parent (residual, not closed)": {
+    "accuracy": 1.0,
+    "probes": 100,
+    "hidden_outcome": [
+     "23503",
+     "update or delete on table \"account\" violates foreign key constraint \"txn_account_id_fkey\" on table \"txn\"",
+     "txn_account_id_fkey"
+    ],
+    "free_outcome": [
+     "ok",
+     1,
+     ""
+    ],
+    "distinct_outcomes": 2
+   }
+  }
+ },
+ "write": {
+  "v1": {
+   "batch_s": {
+    "n": 15,
+    "median": 0.042877100000623614,
+    "min": 0.03905979999399278,
+    "max": 0.05092280000098981
+   },
+   "single_median_s": {
+    "n": 15,
+    "median": 0.0005254000025161076,
+    "min": 0.0005103000003146008,
+    "max": 0.0005621500022243708
+   }
+  },
+  "sealed": {
+   "batch_s": {
+    "n": 15,
+    "median": 0.059021799999754876,
+    "min": 0.05570189999707509,
+    "max": 0.0647640000024694
+   },
+   "single_median_s": {
+    "n": 15,
+    "median": 0.0005649500017170794,
+    "min": 0.0005319499941833783,
+    "max": 0.0005946999990555923
+   }
+  }
+ }
+}
