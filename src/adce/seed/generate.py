@@ -5,15 +5,25 @@ seed, then loads them. The same seed always produces byte-identical data:
 ids come from the seeded RNG and every timestamp is fixed relative to
 ``ANCHOR``, never to the wall clock.
 
-Loading runs as the bootstrap superuser. Governed rows carry collection
-times in the past, and no ordinary role may supply ``collected_at``
-(migration 018), so the seed loader is the one bootstrap tool allowed past
-the policies. Seeded artefacts do not go through ingestion yet (FIXES.md
-item 12), so they carry ``source_doc_id = 'seed:<artefact_id>'`` rather than
-claiming a MongoDB evidence document that does not exist. Each artefact is
-still built as a document in the signed format (docs/SIGNING.md section 1),
-and its ``content_digest`` is the sha256 of that document's signing input,
-the same definition ingestion uses.
+Loading has three steps (FIXES.md item 12, gate decision G2-13):
+
+1. Reference data (the Consent Managers with this deployment's public keys,
+   the fiduciary, the purposes), as the bootstrap superuser.
+2. Every artefact through real ingestion: signed with its Consent Manager's
+   private key from ``seed/keys/`` and POSTed to the FastAPI application
+   in-process, so the route handlers verify the signature, store the raw
+   document in MongoDB and project it as ``adce_ingest``. Withdrawn artefacts
+   then receive a signed withdrawal the same way, which also queues their
+   erasure tasks. Every seeded artefact therefore has evidence in MongoDB and
+   ``source_doc_id`` set to its document id (CLAUDE.md invariants 5 and 9).
+3. The governed rows, as the bootstrap superuser: they carry collection times
+   in the past, and no ordinary role may supply ``collected_at`` (migration
+   018), so the loader is the one tool allowed to write them.
+
+Principal ids are derived from the handle (``service.principal_id_for``), the
+same way ingestion derives them, so the governed rows reference the
+principals ingestion creates. Each artefact's ``content_digest`` in the
+dataset is the sha256 of its signing input, as ingestion computes it.
 
 All data is synthetic. Names and phone numbers are generated placeholders.
 """
@@ -31,8 +41,15 @@ from decimal import Decimal
 import psycopg
 
 from adce.db import config
+from adce.ingest import service, signing
 from adce.ingest.signing import signing_input
-from adce.seed.keys import CONSENT_MANAGERS, KeysMissing, read_public_keys
+from adce.seed.keys import (
+    CONSENT_MANAGERS,
+    KEYS_DIR,
+    KeysMissing,
+    private_key_file,
+    read_public_keys,
+)
 
 ANCHOR = datetime(2026, 10, 5, tzinfo=UTC)
 DEFAULT_SEED = 20261005
@@ -196,7 +213,7 @@ class _Builder:
             )
 
     def principal(self, handle: str) -> uuid.UUID:
-        principal_id = self.new_id()
+        principal_id = service.principal_id_for(handle)
         self.handle_of[principal_id] = handle
         self.ds.data_principal.append({
             "principal_id": principal_id,
@@ -261,7 +278,7 @@ class _Builder:
             "supersedes_id": supersedes,
             # DECISIONS.md D4: a root is its own lineage, a successor inherits.
             "lineage_id": self.lineage_of[supersedes] if supersedes else artefact_id,
-            "source_doc_id": f"seed:{artefact_id}",
+            "source_doc_id": str(artefact_id),  # the MongoDB _id ingestion uses
             # SIGNING.md section 6a item 5: sha256 of the signing input.
             "content_digest": hashlib.sha256(signing_input(document)).hexdigest(),
             "ingested_at": start,
@@ -436,9 +453,84 @@ IDENTITY_COLUMNS = {
 }
 
 
-def load(ds: Dataset, dsn: str) -> dict[str, int]:
-    """Replace all consent and governed data with ``ds`` in one transaction."""
-    counts = {}
+REFERENCE_TABLES = ("consent.consent_manager", "consent.data_fiduciary", "consent.purpose")
+GOVERNED_TABLES = ("app.customer", "app.account", "app.txn", "app.loan_application")
+
+
+def _copy(conn, ds: Dataset, tables, counts) -> None:
+    rows_by_table = dict(ds.tables())
+    for table in tables:
+        rows = rows_by_table[table]
+        counts[table] = len(rows)
+        if not rows:
+            continue
+        columns = list(rows[0])
+        with conn.cursor().copy(f"COPY {table} ({', '.join(columns)}) FROM STDIN") as copy:
+            for row in rows:
+                copy.write_row([row[c] for c in columns])
+
+
+def _private_keys(keys_dir=KEYS_DIR) -> dict:
+    from cryptography.hazmat.primitives import serialization
+
+    keys = {}
+    for registration_no, sig_alg, stem in CONSENT_MANAGERS:
+        path = keys_dir / private_key_file(stem)
+        if not path.exists():
+            raise KeysMissing(f"no private key {path}; run `make keys`")
+        keys[registration_no] = (serialization.load_pem_private_key(path.read_bytes(), None), sig_alg)
+    return keys
+
+
+def withdrawal_document(artefact: dict, handle: str) -> dict:
+    issued = artefact["consent_start"] + timedelta(days=1)
+    return {
+        "docType": "CONSENT_WITHDRAWAL",
+        "withdrawalId": str(uuid.uuid5(service.PRINCIPAL_NAMESPACE, f"withdrawal:{artefact['artefact_id']}")),
+        "targetArtefactId": str(artefact["artefact_id"]),
+        "consentManager": {"cmId": str(artefact["cm_id"]), "handle": handle},
+        "issuedAt": issued.strftime(TIMESTAMP_FORMAT),
+    }
+
+
+def ingest_all(ds: Dataset, keys: dict) -> dict[str, int]:
+    """Sign every artefact and withdrawal and POST it to the application in-process."""
+    from fastapi.testclient import TestClient  # in-process: the real route handlers
+
+    from adce.api.main import app
+
+    registration = {cm["cm_id"]: cm["registration_no"] for cm in ds.consent_manager}
+    handles = {p["principal_id"]: p["cm_handle"] for p in ds.data_principal}
+    counts = {"artefacts": 0, "withdrawals": 0}
+    with TestClient(app) as client:
+        for row in ds.consent_artefact:  # roots precede the artefacts that supersede them
+            key, alg = keys[registration[row["cm_id"]]]
+            signed = signing.sign(ds.documents[row["artefact_id"]], key, alg)
+            response = client.post("/v1/artefacts", content=json.dumps(signed, ensure_ascii=False).encode())
+            if response.status_code != 201:
+                raise RuntimeError(f"ingestion refused seeded artefact {row['artefact_id']}:"
+                                   f" {response.status_code} {response.text}")
+            counts["artefacts"] += 1
+        for row in ds.consent_artefact:
+            if row["status"] != "WITHDRAWN":
+                continue
+            key, alg = keys[registration[row["cm_id"]]]
+            doc = signing.sign(withdrawal_document(row, handles[row["principal_id"]]), key, alg)
+            response = client.post(f"/v1/artefacts/{row['artefact_id']}/withdraw",
+                                   content=json.dumps(doc).encode())
+            if response.status_code != 202:
+                raise RuntimeError(f"ingestion refused the withdrawal of {row['artefact_id']}:"
+                                   f" {response.status_code} {response.text}")
+            counts["withdrawals"] += 1
+    return counts
+
+
+def load(ds: Dataset, dsn: str, keys: dict | None = None) -> dict[str, int]:
+    """Replace all consent and governed data with ``ds``, the artefacts through ingestion."""
+    from adce.ingest import evidence
+
+    keys = keys or _private_keys()
+    counts: dict = {}
     with psycopg.connect(dsn) as conn, conn.transaction():
         # The policy installation records are not seed data: they say which
         # installed policy text was proven (POLICY_COMPILER.md section 8). The
@@ -458,22 +550,21 @@ def load(ds: Dataset, dsn: str) -> dict[str, int]:
             conn.execute(
                 f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'),"
                 f" (SELECT coalesce(max({column}), 0) + 1 FROM {table}), false)")
-        for table, rows in ds.tables():
-            if not rows:
-                counts[table] = 0
-                continue
-            columns = list(rows[0])
-            statement = f"COPY {table} ({', '.join(columns)}) FROM STDIN"
-            with conn.cursor().copy(statement) as copy:
-                for row in rows:
-                    copy.write_row([row[c] for c in columns])
-            counts[table] = len(rows)
+        _copy(conn, ds, REFERENCE_TABLES, counts)
+    # The synthetic evidence goes with the synthetic data it records.
+    evidence.reset()
+    counts.update({f"ingested {k}": v for k, v in ingest_all(ds, keys).items()})
+    with psycopg.connect(dsn) as conn, conn.transaction():
+        _copy(conn, ds, GOVERNED_TABLES, counts)
         # COPY wrote explicit identity values; move each sequence past them.
         for table, column in IDENTITY_COLUMNS.items():
             conn.execute(
                 f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'),"
                 f" (SELECT coalesce(max({column}), 0) + 1 FROM {table}), false)"
             )
+        for table in ("consent.data_principal", "consent.consent_artefact", "consent.artefact_purpose",
+                      "consent.artefact_category", "consent.consent_event", "consent.erasure_task"):
+            counts[table] = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
     return counts
 
 

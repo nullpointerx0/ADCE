@@ -23,18 +23,17 @@ encode(sha256(convert_to(prev_hash || chr(30) || artefact_id::text || chr(30) ||
 
 @pytest.fixture
 def clean_log(owner_conn):
-    """Run on an empty log and leave it empty, with the head back at genesis."""
+    """Remove the entries a test appends and move the head back. The seed's
+    own events (written by ingestion) stay untouched."""
     owner_conn.rollback()
-    if owner_conn.execute("SELECT count(*) FROM consent.consent_event").fetchone()[0]:
-        pytest.skip("the audit log already has entries; this test runs on an empty log")
-
-    def reset():
-        owner_conn.rollback()
-        owner_conn.execute("DELETE FROM consent.consent_event")
-        owner_conn.execute("UPDATE consent.audit_chain_head SET hash = repeat('0', 64), event_id = NULL")
-        owner_conn.commit()
-    yield
-    reset()
+    last = owner_conn.execute("SELECT coalesce(max(event_id), 0) FROM consent.consent_event").fetchone()[0]
+    head = owner_conn.execute("SELECT hash, event_id FROM consent.audit_chain_head").fetchone()
+    owner_conn.commit()
+    yield head
+    owner_conn.rollback()
+    owner_conn.execute("DELETE FROM consent.consent_event WHERE event_id > %s", (last,))
+    owner_conn.execute("UPDATE consent.audit_chain_head SET hash = %s, event_id = %s", head)
+    owner_conn.commit()
 
 
 def _walk(conn) -> list:
@@ -67,9 +66,9 @@ def test_fifty_concurrent_inserts_form_one_unbroken_chain(owner_conn, clean_log)
     for t in threads:
         t.join()
     assert errors == []
-    assert owner_conn.execute("SELECT count(*) FROM consent.consent_event").fetchone()[0] == 50
+    total = owner_conn.execute("SELECT count(*) FROM consent.consent_event").fetchone()[0]
     chain = _walk(owner_conn)
-    assert len(chain) == 50  # one chain through every entry: no fork, no gap
+    assert len(chain) == total  # one chain through every entry, old and new: no fork, no gap
     head = owner_conn.execute("SELECT hash FROM consent.audit_chain_head").fetchone()[0]
     assert head == chain[-1]
     mismatched = owner_conn.execute(
@@ -82,8 +81,9 @@ def test_a_supplied_hash_is_overridden(owner_conn, clean_log):
     owner_conn.execute(
         "INSERT INTO consent.consent_event (artefact_id, event_type, actor, prev_hash, hash)"
         " VALUES (%s, 'GRANTED', 'test', repeat('a', 64), repeat('b', 64))", (artefact,))
-    prev, stored = owner_conn.execute("SELECT prev_hash, hash FROM consent.consent_event").fetchone()
-    assert prev == "0" * 64 and stored != "b" * 64
+    prev, stored = owner_conn.execute(
+        "SELECT prev_hash, hash FROM consent.consent_event ORDER BY event_id DESC LIMIT 1").fetchone()
+    assert prev == clean_log[0] and stored != "b" * 64
     owner_conn.commit()
 
 

@@ -1,11 +1,21 @@
-"""HTTP API. Only the health endpoint exists so far; see docs/API.md."""
+"""HTTP API, docs/API.md.
+
+Built: ``GET /v1/health``; ingestion, ``POST /v1/artefacts`` and
+``POST /v1/artefacts/{artefactId}/withdraw`` (SIGNING.md, M2 and M4); and
+``GET /v1/artefacts/{artefactId}`` and ``/raw``. No endpoint returns governed
+personal data: reading it goes through SQL under row-level security.
+"""
+
+import uuid
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 from adce.db import config
+from adce.ingest import evidence, service
 
 app = FastAPI(title="ADCE", version="0.1.0")
 
@@ -79,3 +89,81 @@ def health() -> dict:
         "unverifiedPolicies": unverified,
         "failedVerifications": failed,
     }
+
+
+# Larger than any document the schemas admit (every string and array is
+# bounded, SIGNING.md section 6a item 10), so nothing valid is refused; an
+# oversized body is refused before it is parsed.
+MAX_BODY_BYTES = 256 * 1024
+
+
+def _respond(outcome: service.Outcome) -> JSONResponse:
+    body = dict(outcome.body)
+    if outcome.status >= 400:
+        body.setdefault("traceId", str(uuid.uuid4()))
+    return JSONResponse(body, status_code=outcome.status)
+
+
+async def _body(request: Request) -> bytes | None:
+    raw = await request.body()
+    return None if len(raw) > MAX_BODY_BYTES else raw
+
+
+def _too_large() -> JSONResponse:
+    return JSONResponse({"error": "SCHEMA_INVALID", "detail": f"body larger than {MAX_BODY_BYTES} bytes",
+                         "traceId": str(uuid.uuid4())}, status_code=413)
+
+
+@app.post("/v1/artefacts")
+async def post_artefact(request: Request):
+    raw = await _body(request)
+    if raw is None:
+        return _too_large()
+    source = request.client.host if request.client else "unknown"
+    return _respond(service.ingest_artefact(raw, source))
+
+
+@app.post("/v1/artefacts/{artefact_id}/withdraw")
+async def post_withdrawal(artefact_id: str, request: Request):
+    raw = await _body(request)
+    if raw is None:
+        return _too_large()
+    source = request.client.host if request.client else "unknown"
+    return _respond(service.ingest_withdrawal(artefact_id, raw, source))
+
+
+@app.get("/v1/artefacts/{artefact_id}")
+def get_artefact(artefact_id: str):
+    with psycopg.connect(config.ingest_dsn()) as conn:
+        row = conn.execute(
+            "SELECT art.artefact_id::text, p.cm_handle, art.status::text, art.consent_start, art.consent_expiry,"
+            " art.data_life_days, art.lineage_id::text, art.supersedes_id::text, art.source_doc_id, art.content_digest,"
+            " ARRAY(SELECT purpose_code FROM consent.artefact_purpose ap WHERE ap.artefact_id = art.artefact_id"
+            "       ORDER BY 1),"
+            " ARRAY(SELECT category_code FROM consent.artefact_category ac WHERE ac.artefact_id = art.artefact_id"
+            "       ORDER BY 1)"
+            " FROM consent.consent_artefact art JOIN consent.data_principal p USING (principal_id)"
+            " WHERE art.artefact_id::text = %s", (artefact_id,)).fetchone()
+    if row is None:
+        return JSONResponse({"error": "ARTEFACT_NOT_FOUND", "detail": "no such artefact",
+                             "traceId": str(uuid.uuid4())}, status_code=404)
+    keys = ("artefactId", "principalHandle", "status", "consentStart", "consentExpiry", "dataLifeDays",
+            "lineageId", "supersedes", "sourceDocId", "contentDigest", "purposes", "categories")
+    body = dict(zip(keys, row))
+    for k in ("consentStart", "consentExpiry"):
+        body[k] = body[k].isoformat()
+    return body
+
+
+@app.get("/v1/artefacts/{artefact_id}/raw")
+def get_raw(artefact_id: str):
+    try:
+        raw = evidence.fetch_raw(artefact_id)
+    except evidence.EvidenceUnavailable:
+        return JSONResponse({"error": "EVIDENCE_STORE_UNAVAILABLE", "detail": "evidence store unavailable",
+                             "traceId": str(uuid.uuid4())}, status_code=503)
+    if raw is None:
+        return JSONResponse({"error": "ARTEFACT_NOT_FOUND", "detail": "no stored evidence",
+                             "traceId": str(uuid.uuid4())}, status_code=404)
+    return Response(content=raw.encode("utf-8"), media_type="application/json")
+

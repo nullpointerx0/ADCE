@@ -1,4 +1,4 @@
-.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt
+.PHONY: install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -44,6 +44,19 @@ migrate:
 
 seed:
 	python -m adce.seed.generate --seed $(SEED)
+
+# The erasure worker needs ERASURE_PEPPER in the environment (DECISIONS.md D5).
+worker:
+	python -m adce.lifecycle.worker
+
+sweep:
+	python -m adce.lifecycle.sweep
+
+sweep-schedule:
+	python -m adce.lifecycle.sweep --schedule
+
+sweep-unschedule:
+	python -m adce.lifecycle.sweep --unschedule
 
 test:
 	pytest tests/unit tests/adversarial tests/integration -v

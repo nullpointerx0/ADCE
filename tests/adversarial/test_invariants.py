@@ -408,6 +408,9 @@ LIFECYCLE_CONSENT_READABLE = {
     "artefact_purpose": None,  # None: every column
     "artefact_category": None,
     "erasure_task": None,
+    # D5, amended 2026-11-21: the erasure worker targets a principal by key and
+    # rewrites its handle; it reads no other column of data_principal.
+    "data_principal": {"principal_id", "cm_handle"},
 }
 
 
@@ -429,17 +432,43 @@ def test_lifecycle_reads_only_its_predicate_inputs_in_consent(owner_conn):
     assert readable == expected
 
 
-def test_lifecycle_has_no_access_to_principals(owner_conn):
+def test_lifecycle_access_to_principals_is_exactly_the_d5_columns(owner_conn):
+    # DECISIONS.md D5, amended 2026-11-21: SELECT (principal_id, cm_handle) and
+    # UPDATE (cm_handle), column-scoped, and no table-level privilege at all.
     for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES"):
         assert not owner_conn.execute(
             "SELECT has_table_privilege('adce_lifecycle', 'consent.data_principal', %s)",
             (privilege,),
         ).fetchone()[0], privilege
-    for privilege in ("SELECT", "INSERT", "UPDATE", "REFERENCES"):
-        assert not owner_conn.execute(
-            "SELECT has_any_column_privilege('adce_lifecycle', 'consent.data_principal', %s)",
-            (privilege,),
-        ).fetchone()[0], privilege
+    columns = owner_conn.execute(
+        """
+        SELECT a.attname, p.privilege FROM pg_attribute a
+        CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) AS p(privilege)
+        WHERE a.attrelid = 'consent.data_principal'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+          AND has_column_privilege('adce_lifecycle', a.attrelid, a.attnum, p.privilege)
+        ORDER BY 1, 2
+        """
+    ).fetchall()
+    assert columns == [("cm_handle", "SELECT"), ("cm_handle", "UPDATE"), ("principal_id", "SELECT")]
+
+
+def test_lifecycle_can_rewrite_a_handle_with_only_those_columns(lifecycle_conn):
+    # PostgreSQL needs SELECT on every column the statement reads: here cm_handle
+    # in the SET expression and principal_id in the WHERE clause. Rolled back.
+    import psycopg
+
+    with lifecycle_conn.transaction(force_rollback=True):
+        principal = lifecycle_conn.execute(
+            "SELECT principal_id FROM consent.data_principal LIMIT 1").fetchone()[0]
+        changed = lifecycle_conn.execute(
+            "UPDATE consent.data_principal SET cm_handle = 'erased:' || md5(cm_handle)"
+            " WHERE principal_id = %s", (principal,)).rowcount
+        assert changed == 1
+    for statement in ("SELECT created_at FROM consent.data_principal LIMIT 1",
+                      "UPDATE consent.data_principal SET principal_id = principal_id",
+                      "DELETE FROM consent.data_principal"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), lifecycle_conn.transaction():
+            lifecycle_conn.execute(statement)
 
 
 def test_7c_adce_app_cannot_write_the_audit_log(owner_conn):
