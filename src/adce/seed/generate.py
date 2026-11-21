@@ -428,7 +428,7 @@ TRUNCATE = """
 TRUNCATE app.txn, app.loan_application, app.account, app.customer,
          consent.verification_result, consent.policy_version, consent.processing_log,
          consent.erasure_task, consent.consent_event, consent.withdrawal_fence, consent.artefact_category,
-         consent.consent_artefact_history, consent.artefact_purpose_history, consent.artefact_category_history,
+         consent.consent_artefact_history, consent.artefact_purpose_history, consent.artefact_category_history, consent.lineage_key,
          consent.artefact_purpose, consent.consent_artefact, consent.data_principal,
          consent.data_fiduciary, consent.consent_manager, consent.purpose
 RESTART IDENTITY
@@ -538,6 +538,9 @@ def reset_anchors() -> None:
 
     try:
         anchor.reset(config.anchor_admin_uri(), config.anchor_database())
+        from adce.crypto import shred
+
+        shred.reset(config.anchor_admin_uri(), config.key_database())   # F3: the seed's keys go with its data
     except PyMongoError as exc:
         print(f"warning: the anchor store was not reset ({type(exc).__name__}); run `make anchor-reset`"
               " once it is up, or verification against anchors will report a cut tail")

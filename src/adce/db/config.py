@@ -101,6 +101,20 @@ def anchor_admin_uri() -> str:
         "anchor_admin", "ANCHOR_ADMIN_PASSWORD", "devanchoradmin", auth_db="admin")
 
 
+# The key store (F3): a keys database on the same second MongoDB, one service user with find, insert and remove on
+# one collection. Key destruction at withdrawal runs when KEY_SERVICE_URI is set in the environment.
+def key_database() -> str:
+    return os.environ.get("KEY_DATABASE", "adce_keys")
+
+
+def key_service_uri(database: str | None = None) -> str:
+    return os.environ.get("KEY_SERVICE_URI") or anchor_uri("key_service", "KEY_SERVICE_PASSWORD", "devkeyservice", database or key_database())
+
+
+def key_service_configured() -> bool:
+    return bool(os.environ.get("KEY_SERVICE_URI"))
+
+
 def anchoring_configured() -> bool:
     return bool(os.environ.get("ANCHOR_WRITER_URI"))
 

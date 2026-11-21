@@ -211,6 +211,7 @@
 <div class="group"><p class="gname" id="g-try-it">Try it</p><ul aria-labelledby="g-try-it">
 <li><a href="#withdraw"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg><span>Withdraw, live</span></a></li>
 <li><a href="#stale"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>Stale readers</span></a></li>
+<li><a href="#shred"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg><span>Shredding a key</span></a></li>
 <li><a href="#asof"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg><span>The past, judged</span></a></li>
 <li><a href="#seal"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg><span>Constraint probes</span></a></li>
 <li><a href="#ingest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg><span>Signed ingestion</span></a></li>
@@ -243,8 +244,8 @@
         long until they are deleted; preliminary measurements.</li>
     </ul>
     <p class="status-line"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span><b>Status.</b> Enforcement, the verifier, signed ingestion,
-      withdrawal and erasure, and audit chain verification with signed anchors are built and tested, as are three v2 features, bounded staleness (F1), constraint channel sealing (F2) and authorisation time travel (F5); F3 is not built yet and
-      F4 is cut. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
+      withdrawal and erasure, and audit chain verification with signed anchors are built and tested, as are four v2 features, bounded staleness (F1), constraint channel sealing (F2), authorisation time travel (F5) and crypto-shredding (F3); F4
+      is cut. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
     <div class="legend" role="note" aria-label="How to read this page">
       <span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><span>Panels with a filled button: press it and the result
         appears in the box marked Result.</span>
@@ -297,6 +298,19 @@
       its bound, then the fence worker runs as its own role with <code translate="no">terminate</code> and B's connection is ended.</p>
       <p class="say">The worker's default action, cancel, does not end a session that is idle in a transaction. It may also end
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
+  </section>
+
+  <section id="shred" class="panel">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>Shredding a key: what a backup can still read</h3></div><p class="shows"><b>What this shows.</b> A sensitive column is stored encrypted under a per-person key that lives outside PostgreSQL. When the person withdraws, the key is destroyed, so a backup of the database holds ciphertext and nothing that decrypts it.</p><p class="todo"><b>What to do.</b> Press <i>Encrypt, back up, withdraw</i>.</p>
+    <div class="row"><button id="sh-run">Encrypt, back up, withdraw</button><span class="small" id="sh-status" aria-live="polite"></span></div>
+    <div class="result" id="sh-out" aria-live="polite" data-label="Result"></div>
+    <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh artefact, stores a synthetic national identifier encrypted
+      with AES-GCM under a key for that person, and takes a copy of everything PostgreSQL holds about them. The key, wrapped under a deployment key from
+      the environment, sits in a separate key store, not in any PostgreSQL table. The withdrawal marks the key destroyed in its own transaction, and
+      the key is then deleted from the store. This is the technique of Scope et al. (DEXA 2021), not a new one.</p>
+      <p class="say">The limits: a copy of the key store taken before the withdrawal still decrypts; the deployment key is in the application process (a key
+      management service in production, not built); losing it loses every encrypted column; decryption happens in the application, not in SQL; only a
+      withdrawal destroys a key.</p></details>
   </section>
 
   <section id="asof" class="panel">
@@ -520,6 +534,18 @@ async function stale() {
       `<tr><th>Who</th><th>What</th><th>Rows read</th><th>Note</th></tr>${rows}</table></div>` +
       `<p>${d.fence.reader_b_ended ? badge("ok", "SESSION ENDED") : badge("refused", "STILL OPEN")} The fence worker found ${d.fence.seen}
         stale session(s), ended ${d.fence.actioned}, and wrote ${d.fence.fenced_events} FENCED event(s) to the audit log.</p>` +
+      `<p class="small">${esc(d.limits)}</p>`;
+  });
+}
+
+/* Shredding a key */
+async function shredDemo() {
+  const b = $("#sh-run"), out = $("#sh-out");
+  await busy(b, out, async () => {
+    const d = await getJSON("/api/live/shred");
+    if (d.error) throw new Error(d.error);
+    const rows = d.steps.map((s) => `<tr><td>${esc(s.actor)}</td><td>${esc(s.what)}</td><td>${esc(s.outcome)}</td><td>${esc(s.note)}</td></tr>`).join("");
+    out.innerHTML = `<div class="scroll"><table><caption>One run, N = 1, synthetic data</caption><tr><th>Who</th><th>What</th><th>Outcome</th><th>Note</th></tr>${rows}</table></div>` +
       `<p class="small">${esc(d.limits)}</p>`;
   });
 }
@@ -890,6 +916,7 @@ $("#q-run").addEventListener("click", runQuery);
 $("#st-run").addEventListener("click", stale);
 $("#sl-run").addEventListener("click", seal);
 $("#as-run").addEventListener("click", asof);
+$("#sh-run").addEventListener("click", shredDemo);
 $("#as-replay").addEventListener("click", asofReplay);
 document.querySelectorAll("[data-attack]").forEach((b) => b.addEventListener("click", () => attack(b.dataset.attack, b)));
 // ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
@@ -904,6 +931,7 @@ async function autorun() {
     if (what === "stale") await stale();
     if (what === "seal") await seal();
     if (what === "asof") await asof();
+    if (what === "shred") await shredDemo();
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));

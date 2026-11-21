@@ -430,3 +430,36 @@ def test_without_anchoring_the_response_has_no_anchor_member(client, world, monk
     monkeypatch.delenv("ANCHOR_WRITER_URI", raising=False)
     _, response = _withdraw(client, world)
     assert response.status_code == 202 and "auditAnchor" not in response.json()
+
+
+# ---------------------------------------------------------------- key destruction at a withdrawal (F3)
+
+def test_a_withdrawal_deletes_the_lineages_key_from_the_store_before_it_responds(client, world, keys, monkeypatch):
+    from adce.crypto import shred
+
+    monkeypatch.setenv("KEY_SERVICE_URI", shred.service_uri())
+    doc = artefact(world)
+    ingested = ingest(client, world, doc)
+    lineage = ingested["lineageId"]
+    with psycopg.connect(config.superuser_dsn()) as su:
+        shred.ensure_key(su, lineage)
+        su.commit()
+    assert shred.key_in_store(lineage)
+    response = client.post(f"/v1/artefacts/{ingested['artefactId']}/withdraw",
+                           content=body(world["A"].sign(withdrawal(world, ingested["artefactId"], handle=doc["principal"]["handle"]))))
+    assert response.status_code == 202, response.text
+    assert response.json()["keyDestruction"] == {"status": "destroyed"}
+    assert not shred.key_in_store(lineage)
+    with psycopg.connect(config.superuser_dsn()) as su:
+        assert su.execute("SELECT destroyed_at IS NOT NULL FROM consent.lineage_key WHERE lineage_id = %s", (lineage,)).fetchone()[0]
+        su.execute("DELETE FROM consent.lineage_key WHERE lineage_id = %s", (lineage,))
+        su.commit()
+
+
+def test_without_a_key_service_the_response_has_no_key_destruction_member(client, world, monkeypatch):
+    monkeypatch.delenv("KEY_SERVICE_URI", raising=False)
+    doc = artefact(world)
+    ingested = ingest(client, world, doc)
+    response = client.post(f"/v1/artefacts/{ingested['artefactId']}/withdraw",
+                           content=body(world["A"].sign(withdrawal(world, ingested["artefactId"], handle=doc["principal"]["handle"]))))
+    assert response.status_code == 202 and "keyDestruction" not in response.json()

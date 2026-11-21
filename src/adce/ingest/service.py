@@ -36,6 +36,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from adce.audit import anchor
+from adce.crypto import shred
 from adce.db import config
 from adce.ingest import evidence, signing
 
@@ -210,6 +211,12 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
     response = {"artefactId": target, "status": "WITHDRAWN", "withdrawalId": doc["withdrawalId"],
                 "excludedAt": excluded_at.isoformat(), "erasureTaskId": task_id,
                 "dueAt": due_at.isoformat()}
+    if config.key_service_configured():
+        # F3: the lineage's key was marked destroyed in the withdrawal's own transaction (migration 032), so nothing
+        # decrypts already; this deletes it from the key store. An unreachable store is reported, and `reconcile` retries.
+        with psycopg.connect(config.ingest_dsn()) as conn:
+            lineage = conn.execute("SELECT lineage_id FROM consent.consent_artefact WHERE artefact_id = %s", (target,)).fetchone()[0]
+        response["keyDestruction"] = shred.destroy_for_withdrawal(lineage)
     if config.anchoring_configured():
         # After the commit, so the anchored head is never one that rolled back, and before the
         # response. The withdrawal has already taken effect: if the anchor store cannot take the

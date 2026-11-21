@@ -150,3 +150,24 @@ def anchor_env(anchors, anchor_key, tmp_path, monkeypatch) -> dict:
     monkeypatch.setenv("ANCHOR_DATABASE", anchors["db"])
     monkeypatch.setenv("ANCHOR_KEY_DIR", str(tmp_path))
     return {**anchors, "key": anchor_key}
+
+
+# ------------------------------------------------------------ the key store (F3)
+
+@pytest.fixture
+def keys(anchors, monkeypatch):
+    """A test key store (its own database on the second MongoDB), a random KEK, emptied before and after."""
+    import os
+
+    from adce.crypto import shred
+
+    database = "adce_keys_test"
+    monkeypatch.setenv("ADCE_KEK", os.urandom(32).hex())
+    monkeypatch.setenv("KEY_DATABASE", database)
+    shred.provision(config.anchor_admin_uri(), database)
+    shred.reset(config.anchor_admin_uri(), database)
+    yield {"database": database, "admin": config.anchor_admin_uri()}
+    shred.reset(config.anchor_admin_uri(), database)
+    shred._cache.clear()
+
+

@@ -64,6 +64,9 @@ services:
       ANCHOR_WRITER_URI: mongodb://anchor_writer:${ANCHOR_WRITER_PASSWORD:-devanchorwriter}@mongo-anchor:27017/?authSource=adce_anchor
       ANCHOR_READER_URI: mongodb://anchor_reader:${ANCHOR_READER_PASSWORD:-devanchorreader}@mongo-anchor:27017/?authSource=adce_anchor
       ANCHOR_KEY_DIR: /run/anchor_keys
+      # F3: key destruction at withdrawal. ADCE_KEK is a development value here; a deployment sets its own (a KMS in production).
+      KEY_SERVICE_URI: mongodb://key_service:${KEY_SERVICE_PASSWORD:-devkeyservice}@mongo-anchor:27017/?authSource=adce_keys
+      ADCE_KEK: ${ADCE_KEK:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
       PG_APP_DSN: postgresql://adce_app:${APP_PASSWORD:-devapp}@postgres:5432/adce
       PG_INGEST_DSN: postgresql://adce_ingest:${INGEST_PASSWORD:-devingest}@postgres:5432/adce
       PG_OWNER_DSN: postgresql://adce_owner:${OWNER_PASSWORD:-devpassword}@postgres:5432/adce
