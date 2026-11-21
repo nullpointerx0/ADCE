@@ -22,7 +22,7 @@ page served from this checkout and again on the page served from a clean clone o
 | `?run=withdraw:large` | on the default seed shows its defined message ("no active large-seed principal left; run `make seed-large`"), changes nothing |
 | Links to a demo inside collapsed details (`#scripts`) | open it and scroll to it |
 | Details state | open or closed is remembered across a reload (storage guarded); every collapsed fold holds Level 3 content only |
-| Tests | `make test`: 885 passed on the branch (237 of them the unit suite, 33 of those the page); ruff clean |
+| Tests | `make test`: 885 passed on the branch (237 of them the unit suite, 27 of those the page); ruff clean |
 | Web Interface Guidelines | re-run on the full page: `guidelines_audit.md` (five fixes made, three deviations stated) |
 
 Clean-clone run of the branch (commit 673eea3; later commits are documents only): `make api-image-offline` 8 s, `docker compose up --wait` 8 s,
