@@ -80,12 +80,29 @@ def _tampered(recompute: bool, anchors=None, public=None, mode: str = "edit") ->
                          (chain.entry_hash(*fields), target))
         result = chain.verify(conn)
         anchored = anchor.verify_anchored(conn, anchors, public) if anchors is not None else None
+        blocks = _blocks(conn, order, position)
     what = (f"actor {before[1]!r} of a {before[0]} event, suffixed ' (edited)'"
             + ("; its own hash recomputed" if recompute else "")
             + ("; every hash from there on recomputed" if mode == "rewrite" else ""))
     return {"edited_event_id": target, "position": position + 1, "of": len(order), "edit": what,
             "next_event_id": order[position + 1] if position + 1 < len(order) else None,
-            "result": result, "anchored": anchored, "rolled_back": True}
+            "result": result, "anchored": anchored, "blocks": blocks, "rolled_back": True}
+
+
+def _blocks(conn, order, position, span=2):
+    """The entries around the edited one, as the chain stands inside the (rolled-back) transaction: what each
+    stores, what its contents hash to now, and whether its prev_hash is the stored hash of the entry before it."""
+    out, previous = [], None
+    for i in range(max(0, position - span), min(len(order), position + span + 1)):
+        event_id, event_type, prev_hash, stored, *fields = conn.execute(
+            "SELECT event_id, event_type::text, prev_hash, hash, artefact_id::text, event_type::text, actor, payload::text,"
+            " to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US')"
+            " FROM consent.consent_event WHERE event_id = %s", (order[i],)).fetchone()
+        recomputed = chain.entry_hash(prev_hash, *fields)
+        out.append({"position": i + 1, "event_id": event_id, "event_type": event_type, "prev_hash": prev_hash, "hash": stored,
+                    "recomputed": recomputed, "edited": i == position, "link_ok": previous is None or prev_hash == previous})
+        previous = stored
+    return out
 
 
 class RouteMissing(Exception):

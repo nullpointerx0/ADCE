@@ -272,3 +272,24 @@ def examples() -> list[dict]:
         {"id": "two", "label": "Two statements", "purpose": "LOAN_ASSESSMENT", "sql": "SELECT 1; SELECT 2"},
         {"id": "set-role", "label": "Switch role", "purpose": "LOAN_ASSESSMENT", "sql": "SET ROLE adce_owner"},
     ]
+
+
+# ------------------------------------------------------------------ the chain, live
+
+def live_chain(n: int = 5) -> dict:
+    """The last ``n`` entries of the audit chain as ``adce_app`` reads them, and whether the whole chain verifies."""
+    with psycopg.connect(config.app_dsn()) as conn:
+        rows = conn.execute(chain.ENTRIES).fetchall()
+    result = chain.verify_rows(rows)
+    by_prev = {r[1]: r for r in rows}
+    ordered, expected = [], chain.GENESIS
+    while expected in by_prev:
+        row = by_prev.pop(expected)
+        ordered.append(row)
+        expected = row[2]
+    shown = ordered[-n:]
+    first = len(ordered) - len(shown)
+    blocks = [{"position": first + i + 1, "event_id": r[0], "event_type": r[4], "prev_hash": r[1], "hash": r[2]}
+              for i, r in enumerate(shown)]
+    return {"read_at": _now(), "valid": result["valid"], "entries": result["entriesChecked"], "blocks": blocks,
+            "failure": None if result["valid"] else {k: result.get(k) for k in ("firstBadEventId", "reason")}}

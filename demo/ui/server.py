@@ -363,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, json.dumps(live("live_audit.py")), "application/json")
             elif url.path.startswith("/fonts/") and url.path[7:] in FONT_FILES:
                 self.send_font(url.path[7:])
+            elif url.path == "/api/chain":
+                self.send(200, json.dumps(dbtools.live_chain()), "application/json")
             elif url.path == "/api/state":
                 self.send(200, json.dumps(dbtools.live_state()), "application/json")
             elif url.path == "/api/browse":

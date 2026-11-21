@@ -158,7 +158,8 @@ def story(name):
     return text[start : min(e for e in ends if e > 0)]
 
 
-REDONE = {"lifecycle": ["withdraw", "stale", "shred", "asof"], "proof": ["verifier", "attacks", "seal", "ask", "browse"]}
+REDONE = {"lifecycle": ["withdraw", "stale", "shred", "asof"], "proof": ["verifier", "attacks", "seal", "ask", "browse"],
+          "integrity": ["ingest", "audit"]}
 
 
 class Words(HTMLParser):
@@ -208,7 +209,8 @@ def test_each_demo_has_a_short_title_one_sentence_and_at_most_25_words_before_it
             # one primary action: one button before the details is not marked quiet (a choice set uses radios)
             controls = body[: body.index('<details class="more"')]
             buttons = re.findall(r"<button ([^>]*)>", controls)
-            assert sum('class="quiet' not in b for b in buttons) == 1, (demo, buttons)
+            if 'id="ingest-buttons"' not in controls:  # the ingestion buttons are built by the script, one primary among them
+                assert sum('class="quiet' not in b for b in buttons) == 1, (demo, buttons)
 
 
 def test_attacks_are_a_choice_set_and_the_sql_box_defaults_to_preview():
@@ -267,3 +269,13 @@ def test_details_state_is_remembered_in_guarded_storage():
     text = PAGE.read_text(encoding="utf-8")
     assert "localStorage.getItem" in text and "localStorage.setItem" in text
     assert text.count("storage unavailable") >= 2  # each access sits in try/catch
+
+
+def test_the_audit_chain_is_shown_as_linked_blocks_with_the_tampered_one_marked_and_the_live_chain_valid_on_load():
+    text = PAGE.read_text(encoding="utf-8")
+    assert 'class="chain"' in text and "function tamperedChain" in text and "function liveChain" in text
+    assert '".block.bad"' not in text and ".block.bad {" in text  # the highlighted state exists
+    assert 'id="a-live"' in text and '"/api/chain"' in text
+    # state is a word as well as a colour
+    for word in ("not reached", "contents no longer match its hash", "prev does not match the entry before", "valid, edited"):
+        assert word in text

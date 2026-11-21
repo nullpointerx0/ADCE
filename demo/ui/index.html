@@ -253,6 +253,21 @@
   .cx h4 { margin: 0 0 4px; font-size: 16px; color: var(--refused); }
   .cx p { margin: 0 0 6px; max-width: 80ch; }
 
+  /* The audit chain: entries as linked blocks. State is a word as well as a colour. */
+  .chain { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; gap: 0; align-items: stretch; }
+  .block { flex: 1 1 0; min-width: 0; background: var(--surface); border: 2px solid var(--visible); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; position: relative; }
+  .block + .block { margin-left: 26px; }
+  .block + .block::before { content: ""; position: absolute; left: -26px; top: 50%; width: 26px; border-top: 3px solid var(--ink); }
+  .block + .block::after { content: ""; position: absolute; left: -9px; top: calc(50% - 6px); border: 6px solid transparent; border-left: 9px solid var(--ink); border-right: 0; }
+  .block.bad { border-color: var(--refused); background: var(--refused-bg); box-shadow: 0 0 0 3px var(--refused-bg), 0 0 0 5px var(--refused); }
+  .block.unchecked { border-color: var(--rule); border-style: dashed; color: var(--muted); }
+  .block.bad + .block::before, .block.unchecked::before { border-top-style: dashed; border-top-color: var(--muted); }
+  .block .bid { font-weight: 800; }
+  .block .bs { font-weight: 800; margin-top: 2px; }
+  .block.ok .bs { color: var(--visible); } .block.bad .bs { color: var(--refused); }
+  .block code { font-size: 12.5px; }
+  .chain-note { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+
   /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in docs/evidence). */
   .src { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
          border: 1px solid var(--rule); background: var(--surface); color: var(--muted); white-space: nowrap; }
@@ -307,6 +322,10 @@
     h1 { font-size: 31px; }
     section.panel { padding: 16px 14px 14px; }
     .result.apps, .pair, .browser-pair, .hero-apps, .beforeafter { grid-template-columns: minmax(0, 1fr); }
+    .chain { flex-direction: column; }
+    .block + .block { margin: 22px 0 0 0; }
+    .block + .block::before { left: 50%; top: -22px; width: 0; height: 22px; border-top: 0; border-left: 3px solid var(--ink); }
+    .block + .block::after { left: calc(50% - 6px); top: -9px; border: 6px solid transparent; border-top: 9px solid var(--ink); border-bottom: 0; }
     .timeline li { grid-template-columns: minmax(0, 1fr) max-content; }
     .timeline .lbl { grid-column: 1; grid-row: 1; }
     .timeline .t { grid-column: 2; grid-row: 1; }
@@ -543,33 +562,45 @@
   </section>
   </div>
 
-  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
+  <div class="story" id="integrity">
+  <h2 class="part" id="in-h">Integrity</h2>
+  <div class="tabs" role="tablist" aria-label="Integrity">
+    <button type="button" class="tab" role="tab" id="tab-ingest" aria-controls="ingest" aria-selected="true" data-tab="ingest">Signed ingestion</button>
+    <button type="button" class="tab" role="tab" id="tab-audit" aria-controls="audit" aria-selected="false" tabindex="-1" data-tab="audit">The audit chain</button>
+  </div>
 
-  <section id="ingest" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-ingest"/></svg>Signed ingestion: accepted and refused</h3></div><p class="shows"><b>What this shows.</b> Signatures are checked before anything is stored. A refused document never reaches PostgreSQL.</p><p class="todo"><b>What to do.</b> Press one of the buttons to send that document.</p>
+  <section id="ingest" class="tabpanel" role="tabpanel" aria-labelledby="tab-ingest" data-source="live">
+    <div class="demo-head"><h3>Signed ingestion</h3>
+      <p class="shows">Signatures are checked before anything is stored; a refused document never reaches PostgreSQL.</p></div>
     <div class="row" id="ingest-buttons"></div>
     <div class="result" id="ingest-out" aria-live="polite" data-label="Result"></div>
-    <details class="more"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
-      Consent Manager key.</p></details>
+    <details class="more" id="d-ingest"><summary>How it works</summary><p class="say">Each button sends one document to the running API over HTTP, signed with this clone's test
+      Consent Manager key.</p><p class="say">The document sent is shown under each result. Verification runs before anything else: a document that fails is never written
+      to PostgreSQL and never produces a policy. The raw signed bytes are kept as evidence in MongoDB and are never modified.</p></details>
   </section>
 
-  <section id="scale" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Scale: who is in each state, and what each purpose sees</h3></div><p class="shows"><b>What this shows.</b> Counts of people by the state of their current consent, read as the superuser, which row-level security does not filter. Then the same statement, <code translate='no'>SELECT count(*) FROM app.txn</code>, as <code translate='no'>adce_app</code> under each declared purpose: rows visible beside rows that exist.</p><p class="todo"><b>What to do.</b> Press <i>Count again</i>. Meant for the large seed (<code translate='no'>make seed-large</code>); works on either.</p>
-    <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
-    <div class="result" id="s-out" aria-live="polite" data-label="Result"></div>
-  </section>
-
-  <section id="audit" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg>The audit chain: verify it, then tamper with it</h3></div><p class="shows"><b>What this shows.</b> Every consent event is hashed onto the one before it. Verification finds an edited or deleted entry at that entry. By itself the chain cannot see a rewrite from an edit onward or a cut tail; the signed anchors, kept in a separate store, can, up to the last anchor.</p><p class="todo"><b>What to do.</b> Press <i>Verify and tamper</i>.</p>
-    <div class="row"><button id="a-run" class="mutates" data-mutates>Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
+  <section id="audit" class="tabpanel" role="tabpanel" aria-labelledby="tab-audit" data-source="live" hidden>
+    <div class="demo-head"><h3>The audit chain</h3>
+      <p class="shows">Each consent event is hashed onto the one before it; edit one and verification fails at exactly that entry.</p></div>
+    <div id="a-live" aria-live="polite"></div>
+    <div class="row"><button id="a-run" class="mutates" data-mutates>Tamper with a copy</button><span class="stamp" data-stamp="audit"></span><span class="small" id="a-status" aria-live="polite"></span></div>
     <div class="result" id="a-out" aria-live="polite" data-label="Result"></div>
-    <details class="more"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
+    <details class="more" id="d-audit"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
       always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
       own hash. If the anchor store is up, the head is anchored first, and two more rolled-back tamperings are
       judged by the chain alone and against the anchors: every hash recomputed from the edit onward, and the last three
       entries deleted. The anchors are ES256-signed (position, head hash) records that the application can only insert
       into; the signing key is not in PostgreSQL. They do not cover entries added after the last anchor, or an attacker
       who controls the database, the anchor store and the key.</p></details>
+  </section>
+  </div>
+
+  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
+
+  <section id="scale" class="panel" data-source="live">
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Scale: who is in each state, and what each purpose sees</h3></div><p class="shows"><b>What this shows.</b> Counts of people by the state of their current consent, read as the superuser, which row-level security does not filter. Then the same statement, <code translate='no'>SELECT count(*) FROM app.txn</code>, as <code translate='no'>adce_app</code> under each declared purpose: rows visible beside rows that exist.</p><p class="todo"><b>What to do.</b> Press <i>Count again</i>. Meant for the large seed (<code translate='no'>make seed-large</code>); works on either.</p>
+    <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
+    <div class="result" id="s-out" aria-live="polite" data-label="Result"></div>
   </section>
 
   <h2 class="part" id="part-evidence">Evidence</h2>
@@ -641,7 +672,7 @@ function who(d) {
 // "Recorded 2026-11-21, commit abc1234" on a block read from docs/evidence.
 const STAMPS = [["/api/panels", "apps"], ["/api/live/withdraw", "withdraw"], ["/api/live/stale", "stale"], ["/api/live/shred", "shred"],
                 ["/api/live/asof", "asof"], ["/api/live/replay", "asof"], ["/api/live/seal", "seal"], ["/api/live/ingest", "ingest"],
-                ["/api/live/verifier", "verifier"], ["/api/live/audit", "audit"], ["/api/live/scale", "scale"], ["/api/query", "ask"],
+                ["/api/live/verifier", "verifier"], ["/api/live/audit", "audit"], ["/api/chain", "audit"], ["/api/live/scale", "scale"], ["/api/query", "ask"],
                 ["/api/attack/", "attacks"], ["/api/run/", "scripts"], ["/api/browse", "browse"]];
 function setStamp(id, text) {
   const section = document.getElementById(id) || document; let el = section.querySelector(`[data-stamp="${id}"]`);
@@ -675,6 +706,7 @@ async function refreshState() {
       <div><dt>Audit log</dt><dd><span class="num">${d.auditEntries.toLocaleString("en")}</span> entries. ${chainText}<br>head <code translate="no">${esc(short(d.latestHash))}</code> (event ${esc(d.latestEventId)})</dd></div>
       <div><dt>Signed anchors</dt><dd>${anchorText}</dd></div></dl>`;
     $("#state-when").textContent = live(d.read_at);
+    refreshChain();
   } catch (e) { $("#state-out").innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`; $("#state-when").textContent = "Live state could not be read"; }
   finally { b.disabled = false; }
 }
@@ -970,7 +1002,8 @@ async function ingest(kind, button) {
       return `<p>${verdict(ok, `${word}, HTTP ${e.status}`)} ${esc(e.request)}</p>` +
              `<pre translate="no">${esc(JSON.stringify(e.response, null, 1))}</pre>`;
     }).join("");
-    out.innerHTML = `<h4>${esc(d.description)}</h4><pre translate="no">${esc(JSON.stringify(d.document, null, 1))}</pre>${ex}` +
+    out.innerHTML = `<h4>${esc(d.description)}</h4>${ex}` +
+      `<details><summary>Show the document sent</summary><pre translate="no">${esc(JSON.stringify(d.document, null, 1))}</pre></details>` +
       `<p>In PostgreSQL afterwards: ${d.in_postgres ? badge("info", "stored") : badge("zero", "nothing stored")}</p>`;
   });
 }
@@ -1132,27 +1165,51 @@ function anchorBlock(d) {
     `<tr><th>Tampering</th><th>Chain alone</th><th>Against the anchors</th><th>Why</th></tr>${rows}</table></div>`;
 }
 
+const chainBadge = (valid) => valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
+function blockHtml(b, state, note) {
+  return `<li class="block ${state}"><span class="bid">Entry ${b.position}, event ${esc(b.event_id)}</span><span>${esc(b.event_type)}</span>` +
+    `<span>hash <code translate="no">${esc(short(b.hash))}</code></span><span>prev <code translate="no">${esc(short(b.prev_hash))}</code></span>` +
+    `<span class="bs">${esc(note)}</span></li>`;
+}
+function liveChain(d) {
+  const blocks = d.blocks.map((b) => blockHtml(b, d.valid ? "ok" : "unchecked", d.valid ? "valid" : "not checked")).join("");
+  return `<p>${chainBadge(d.valid)} <strong>${d.entries.toLocaleString("en")}</strong> entries in the live chain; the latest ${d.blocks.length} are shown.` +
+    (d.valid ? "" : ` Verification stops at event ${esc(d.failure.firstBadEventId)}: ${esc(d.failure.reason)}.`) + `</p><ol class="chain" aria-label="Latest audit entries">${blocks}</ol>`;
+}
+async function refreshChain() {
+  try { $("#a-live").innerHTML = liveChain(await getJSON("/api/chain")); }
+  catch (e) { $("#a-live").innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`; }
+}
+// The entries around an edit, as the verifier meets them: valid up to the first one that fails, that one marked, the rest not reached.
+function tamperedChain(blocks) {
+  let failed = false;
+  return `<ol class="chain" aria-label="Entries around the edit, on a copy">` + blocks.map((b) => {
+    const bad = !failed && (b.recomputed !== b.hash || !b.link_ok);
+    const state = failed ? "unchecked" : bad ? "bad" : "ok";
+    if (bad) failed = true;
+    const note = state === "unchecked" ? "not reached" : state === "ok" ? (b.edited ? "valid, edited" : "valid")
+      : b.recomputed !== b.hash ? "contents no longer match its hash" : "prev does not match the entry before";
+    return blockHtml(b, state, note);
+  }).join("") + `</ol>`;
+}
 async function audit() {
   const b = $("#a-run");
   b.disabled = true; $("#a-status").textContent = "Running…"; $("#a-out").innerHTML = "";
   try {
     const d = await getJSON("/api/live/audit");
     if (d.error) throw new Error(d.error);
-    const v = d.verify, e = d.edit, r = d.edit_and_rehash, a = d.after_rollback;
-    const chainBadge = (x) => x.valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
+    const e = d.edit, r = d.edit_and_rehash, a = d.after_rollback;
     $("#a-out").innerHTML =
-      `<p class="small">Verification: ${esc(d.via ? d.via.verify : "")}. Tampering: ${esc(d.via ? d.via.tamper : "")}.</p>` +
-      `<p><span class="src live">LIVE chain</span> ${chainBadge(v)} ${v.entriesChecked.toLocaleString("en")} entries checked. Head of the chain (the value that is anchored):
-        <code translate="no">${esc(v.latestHash)}</code> (event ${esc(v.latestEventId)}).</p>` +
-      `<p><span class="src">TAMPERED COPY, rolled back</span> ${chainBadge(e.result)} After editing event ${e.edited_event_id} (entry ${e.position} of ${e.of}; ${esc(e.edit)}):
-        verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.
-        ${esc(e.result.reason || "")}.</p>` +
-      `<p><span class="src">TAMPERED COPY, rolled back</span> ${chainBadge(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
-        <strong>${esc(r.result.firstBadEventId)}</strong>, the entry after it (${esc(r.next_event_id)}).</p>` +
-      `<p><span class="src live">LIVE chain</span> ${chainBadge(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact. BROKEN above is the verifier catching an edit on a copy that was then discarded; the database was not changed.</p>` +
-      anchorBlock(d) +
-      `<p class="small">${esc(d.limits)}</p>`;
+      `<h4>On a copy that is then discarded</h4>` +
+      `<p>${chainBadge(e.result.valid)} Edit event ${esc(e.edited_event_id)} (entry ${e.position} of ${e.of}): verification stops at event <strong>${esc(e.result.firstBadEventId)}</strong> after ${e.result.entriesChecked} good entries.</p>` +
+      tamperedChain(e.blocks) +
+      `<p>${chainBadge(r.result.valid)} The same edit with that entry's hash recomputed: verification stops at the entry after it, event <strong>${esc(r.result.firstBadEventId)}</strong>.</p>` +
+      tamperedChain(r.blocks) +
+      `<p>${chainBadge(a.valid)} The live chain after both copies were discarded: ${a.entriesChecked.toLocaleString("en")} entries, intact. Nothing was committed.</p>` +
+      `<details><summary>Against the signed anchors</summary>` + anchorBlock(d) +
+      `<p class="small">Verification: ${esc(d.via ? d.via.verify : "")}. Tampering: ${esc(d.via ? d.via.tamper : "")}.</p><p class="small">${esc(d.limits)}</p></details>`;
     $("#a-status").textContent = "";
+    refreshChain();
   } catch (err) { $("#a-status").innerHTML = `<span class="err" role="alert">${esc(err.message)}</span>`; }
   finally { b.disabled = false; }
 }

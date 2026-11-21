@@ -173,3 +173,25 @@ def test_a_chain_rewound_while_anchors_survive_is_reported_by_the_anchors_and_th
         assert rewound["anchors"]["failure"] == "CHAIN_SHORTER_THAN_ANCHOR"
     finally:
         pass  # the module teardown of test_ingestion.py removes the artefact left behind
+
+
+def test_the_live_chain_view_and_the_tampered_blocks_say_what_the_verifier_sees(app_conn):
+    live = dbtools.live_chain(5)
+    assert live["valid"] is True and live["failure"] is None and len(live["blocks"]) == 5
+    positions = [b["position"] for b in live["blocks"]]
+    assert positions == list(range(live["entries"] - 4, live["entries"] + 1))
+    # each block links to the one before it
+    for earlier, later in zip(live["blocks"], live["blocks"][1:], strict=False):
+        assert later["prev_hash"] == earlier["hash"]
+
+    edit = live_audit._tampered(recompute=False)
+    edited = next(b for b in edit["blocks"] if b["edited"])
+    assert edited["recomputed"] != edited["hash"] and edited["event_id"] == edit["edited_event_id"]
+    assert all(b["link_ok"] for b in edit["blocks"])  # an edit alone leaves the links in place
+
+    rehashed = live_audit._tampered(recompute=True)
+    edited = next(b for b in rehashed["blocks"] if b["edited"])
+    assert edited["recomputed"] == edited["hash"]  # its own hash was recomputed, so it matches itself
+    after = next(b for b in rehashed["blocks"] if b["event_id"] == rehashed["next_event_id"])
+    assert after["link_ok"] is False  # the entry after it no longer links to it
+    assert chain.verify(app_conn)["valid"] is True  # both were rolled back
