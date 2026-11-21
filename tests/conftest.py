@@ -94,3 +94,59 @@ def seeded() -> dict[str, dict]:
     print(f"seeded data: seed={os.environ.get('SEED', generate.DEFAULT_SEED)} txn_rows={total}")
     return fixtures
 
+
+
+# ------------------------------------------------------------ the audit anchor store
+
+ANCHOR_TEST_DB = "adce_anchor_test"
+
+
+@pytest.fixture(scope="session")
+def anchor_store() -> dict:
+    """The anchor store (a second, authenticated MongoDB), test database, roles provisioned.
+
+    A store that cannot be reached is a failure, as for the other services.
+    """
+    from pymongo.errors import PyMongoError
+
+    from adce.audit import anchor
+
+    try:
+        anchor.provision(config.anchor_admin_uri(), ANCHOR_TEST_DB)
+    except PyMongoError as exc:
+        pytest.fail(f"cannot reach the anchor store; run `make up migrate` first: {exc}")
+    return {
+        "db": ANCHOR_TEST_DB,
+        "writer": config.anchor_uri("anchor_writer", "ANCHOR_WRITER_PASSWORD", "devanchorwriter", ANCHOR_TEST_DB),
+        "reader": config.anchor_uri("anchor_reader", "ANCHOR_READER_PASSWORD", "devanchorreader", ANCHOR_TEST_DB),
+        "admin": config.anchor_admin_uri(),
+    }
+
+
+@pytest.fixture
+def anchors(anchor_store) -> dict:
+    """The test anchor store, emptied before the test."""
+    from adce.audit import anchor
+
+    anchor.reset(anchor_store["admin"], anchor_store["db"])
+    return anchor_store
+
+
+@pytest.fixture
+def anchor_key():
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture
+def anchor_env(anchors, anchor_key, tmp_path, monkeypatch) -> dict:
+    """Anchoring switched on for the code under test: the test store and a throwaway signing key."""
+    from adce.audit import anchor
+
+    anchor.write_key_pair(tmp_path, anchor_key)
+    monkeypatch.setenv("ANCHOR_WRITER_URI", anchors["writer"])
+    monkeypatch.setenv("ANCHOR_READER_URI", anchors["reader"])
+    monkeypatch.setenv("ANCHOR_DATABASE", anchors["db"])
+    monkeypatch.setenv("ANCHOR_KEY_DIR", str(tmp_path))
+    return {**anchors, "key": anchor_key}

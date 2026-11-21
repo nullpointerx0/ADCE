@@ -47,3 +47,50 @@ def superuser_dsn() -> str:
 
 def mongo_uri() -> str:
     return os.environ.get("MONGO_URI", "mongodb://localhost:27017/adce_evidence")
+
+
+# The audit anchor store (docs/DATA_MODEL.md section 8): a second MongoDB, with
+# authentication on, kept apart from the evidence store. Three identities, so
+# that the one the application writes with can do nothing but insert:
+#
+# - anchor_writer: insert on the ``anchors`` collection and nothing else.
+# - anchor_reader: find on it and nothing else; used by verification.
+# - anchor_admin: the store's root user; provisions the roles and resets the
+#   store when the seed reloads. Never used on the request path.
+#
+# Anchoring is switched on by ANCHOR_WRITER_URI being set in the environment
+# (the Compose api service sets it); with it unset nothing is anchored.
+
+def anchor_database() -> str:
+    return os.environ.get("ANCHOR_DATABASE", "adce_anchor")
+
+
+def anchor_uri(user: str, password_var: str, default_password: str,
+               database: str | None = None, auth_db: str | None = None) -> str:
+    host = os.environ.get("ANCHOR_HOST", "localhost")
+    port = os.environ.get("ANCHOR_PORT", "27018")
+    password = os.environ.get(password_var, default_password)
+    return f"mongodb://{user}:{password}@{host}:{port}/?authSource={auth_db or database or anchor_database()}"
+
+
+def anchor_writer_uri(database: str | None = None) -> str:
+    return os.environ.get("ANCHOR_WRITER_URI") or anchor_uri(
+        "anchor_writer", "ANCHOR_WRITER_PASSWORD", "devanchorwriter", database)
+
+
+def anchor_reader_uri(database: str | None = None) -> str:
+    return os.environ.get("ANCHOR_READER_URI") or anchor_uri(
+        "anchor_reader", "ANCHOR_READER_PASSWORD", "devanchorreader", database)
+
+
+def anchor_admin_uri() -> str:
+    return os.environ.get("ANCHOR_ADMIN_URI") or anchor_uri(
+        "anchor_admin", "ANCHOR_ADMIN_PASSWORD", "devanchoradmin", auth_db="admin")
+
+
+def anchoring_configured() -> bool:
+    return bool(os.environ.get("ANCHOR_WRITER_URI"))
+
+
+def anchor_verification_configured() -> bool:
+    return bool(os.environ.get("ANCHOR_READER_URI"))

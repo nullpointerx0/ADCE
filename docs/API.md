@@ -4,7 +4,7 @@ FastAPI service. JSON over HTTP. No authentication in the reference implementati
 
 Base path: `/v1`
 
-**Status, 2026-11-21: built** are `GET /v1/health`, `POST /v1/artefacts`, `POST /v1/artefacts/{artefactId}/withdraw`, `GET /v1/artefacts/{artefactId}`, `GET /v1/artefacts/{artefactId}/raw`, `POST /v1/audit/verify` and `GET /v1/audit/head` (M5; the API container picks them up when its image is next built, `make up`). Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Not built: the `/events`, `/v1/policies` and `/v1/lifecycle` endpoints, and the adapter directory `src/adce/ingest/adapters/`. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
+**Status, 2026-11-21: built** are `GET /v1/health`, `POST /v1/artefacts`, `POST /v1/artefacts/{artefactId}/withdraw`, `GET /v1/artefacts/{artefactId}`, `GET /v1/artefacts/{artefactId}/raw`, `POST /v1/audit/verify` and `GET /v1/audit/head` (M5; live in a container whose image was built after they were added, see README). Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Not built: the `/events`, `/v1/policies` and `/v1/lifecycle` endpoints, and the adapter directory `src/adce/ingest/adapters/`. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
 
 ## 1. Artefact format (reference)
 
@@ -104,9 +104,13 @@ Walk the hash chain.
 
 Returns 200 in both cases. A broken chain is a finding, not a server error.
 
+**Anchors member (built; present only when the deployment is configured with the anchor store, `ANCHOR_READER_URI`).** The response also carries `anchors`: `{valid, anchored, anchorsChecked, rejectedAnchors, chain, entriesInChain, lastAnchor, entriesAfterLastAnchor}`, plus `failure` (`CHAIN_INVALID`, `CONFLICTING_ANCHORS`, `CHAIN_SHORTER_THAN_ANCHOR` or `ANCHOR_HASH_MISMATCH`), `firstFailingAnchor` and `reason` when `valid` is false; or `{status: "unavailable", detail}` if the store or key cannot be read. `anchored: false` means no anchor with a valid signature exists, so the chain is verified by itself only. The top-level members are unchanged.
+
+**Withdrawal response (built; present only when anchoring is configured, `ANCHOR_WRITER_URI`).** `POST /v1/artefacts/{id}/withdraw` adds `auditAnchor` to its 202 body: `{status: "anchored", chainPosition, headHash, anchoredAt, reason}`, or `{status: "unavailable" | "refused" | "empty", detail}`. The anchor is written after the withdrawal commits and before the response; the withdrawal stands whatever the status.
+
 ### GET /v1/audit/head
 
-`{latestEventId, latestHash, valid, generatedAt}`, computed by walking the chain as `adce_app`. This is the value to anchor externally, because a hash chain does not detect truncation of the tail.
+`{latestEventId, latestHash, valid, generatedAt}`, computed by walking the chain as `adce_app`. This is the value that is anchored (signed, in the separate anchor store), because a hash chain does not detect truncation of the tail.
 
 ### POST /v1/lifecycle/run
 

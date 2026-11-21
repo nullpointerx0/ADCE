@@ -82,10 +82,17 @@ D2 is the most important entry in this table. It is a real property of MVCC, not
 | E3 | Recompute the whole chain after an edit | Verification passes. Demonstrates the limit, and why `GET /v1/audit/head` must be anchored externally |
 | E4 | Delete the last three entries | Verification passes. Same limit, truncation is undetectable internally |
 | E5 | Two concurrent event inserts | No fork: both entries exist, chained in sequence, verification passes |
+| E6 | Anchor store credentials: the writer tries update, replace, delete, find, count, index and drop; the reader tries to write | Every attempt is refused (MongoDB error 13); the writer can only insert |
+| E7 | E4 again, with the head anchored: delete the last three entries | Verification against the anchors fails: the chain is shorter than the anchor's position |
+| E8 | E3 again, with the head (or an older position) anchored | Verification against the anchors fails: the entry at the anchored position has a different hash |
+| E9 | An edit, or a cut, after the last anchor | **Not detected.** The stated limit: those entries are covered by the chain alone |
+| E10 | Forged anchors: signed with another key; edited in the store; two signed anchors for one position with different hashes | The first two are rejected and counted and hide nothing; the third is BROKEN. Anchors that are all forged do not count as protection |
+
+E3 and E4 are expected to "pass" the chain verifier alone. E7 and E8 are the same attacks against the anchored verifier, which catches them up to the last anchor, and E9 pins down what it does not (`tests/adversarial/test_group_e_anchor.py`; the withdrawal and API paths in `tests/integration/test_ingestion.py` and `test_audit_endpoints.py`; the seed's reset in `test_seed_anchor_reset.py`).
 
 E3 and E4 are expected to "pass" the verifier. They are in the suite because demonstrating a limitation is part of the result, not because they are failures.
 
-**Status, 2026-11-21:** E1 to E4 are tests (`tests/adversarial/test_group_e_audit.py`), each tampering as `adce_owner` inside a rolled-back transaction and verifying with `adce.audit.chain`: E1 fails at exactly the edited entry, E2 at the following entry, E3 and E4 pass verification as expected, and an exported head exposes both. E5 is `tests/integration/test_audit_chain.py` (concurrent inserts, no fork).
+**Status, 2026-11-21:** E1 to E4 are tests (`tests/adversarial/test_group_e_audit.py`), each tampering as `adce_owner` inside a rolled-back transaction and verifying with `adce.audit.chain`: E1 fails at exactly the edited entry, E2 at the following entry, E3 and E4 pass chain verification as expected, and an anchored head exposes both (E7, E8: `tests/adversarial/test_group_e_anchor.py`, which also covers E6 the store's credentials, E9 the limit after the last anchor and E10 forged anchors, 17 tests). E5 is `tests/integration/test_audit_chain.py` (concurrent inserts, no fork).
 
 ### Group F: ingestion
 

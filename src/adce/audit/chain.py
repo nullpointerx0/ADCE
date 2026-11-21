@@ -14,10 +14,12 @@ PostgreSQL supplies the field texts (payload as jsonb text, occurred_at in
 UTC as YYYY-MM-DD"T"HH24:MI:SS.US), exactly as the trigger serialises them;
 the hashing and the walk are independent of the trigger's code.
 
-Reads as adce_app, which may SELECT the log and nothing more. What a hash
-chain cannot detect, by itself: a chain recomputed from an edit onward, and
-a truncated tail (TESTING.md E3, E4). That is why the head is exported, to be
-anchored outside the database.
+Reads as adce_app, which may SELECT the log and nothing more.
+
+The chain detects an edited or deleted entry at that entry. By itself it does
+not detect a full rewrite from an edit onward, or a cut tail (TESTING.md E3,
+E4). adce.audit.anchor closes both up to the last anchor, by recording
+(position, head hash) outside the database; what it leaves open is stated there.
 """
 
 import hashlib
@@ -45,7 +47,27 @@ def entry_hash(prev_hash, artefact_id, event_type, actor, payload, occurred_at) 
 
 
 def verify(conn: psycopg.Connection) -> dict:
-    rows = conn.execute(ENTRIES).fetchall()
+    return verify_rows(conn.execute(ENTRIES).fetchall())
+
+
+def hashes_in_order(conn: psycopg.Connection) -> list[str]:
+    """The stored hash of each entry along the prev_hash links from the genesis entry:
+    element ``p - 1`` is the entry at chain position ``p``. It stops where the links
+    stop. The position is the one found by walking, never a stored counter."""
+    return hashes_of(conn.execute(ENTRIES).fetchall())
+
+
+def hashes_of(rows) -> list[str]:
+    by_prev = {r[1]: r for r in rows}
+    out, expected_prev = [], GENESIS
+    while expected_prev in by_prev:
+        row = by_prev.pop(expected_prev)
+        out.append(row[2])
+        expected_prev = row[2]
+    return out
+
+
+def verify_rows(rows) -> dict:
     by_prev = {r[1]: r for r in rows}
     checked, expected_prev, latest = 0, GENESIS, None
     while expected_prev in by_prev:

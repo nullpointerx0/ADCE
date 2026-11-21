@@ -525,6 +525,23 @@ def ingest_all(ds: Dataset, keys: dict) -> dict[str, int]:
     return counts
 
 
+def reset_anchors() -> None:
+    """Empty the audit anchor store. The chain restarted from its genesis entry with the log, so
+    the anchors recorded for the old chain would read as a cut tail. A deliberate reset with the
+    store's admin credential (adce.audit.anchor). An unreachable store is reported, not fatal:
+    until it is reset, verification against anchors will say the chain is shorter than they record."""
+    from pymongo.errors import PyMongoError
+
+    from adce.audit import anchor
+    from adce.db import config
+
+    try:
+        anchor.reset(config.anchor_admin_uri(), config.anchor_database())
+    except PyMongoError as exc:
+        print(f"warning: the anchor store was not reset ({type(exc).__name__}); run `make anchor-reset`"
+              " once it is up, or verification against anchors will report a cut tail")
+
+
 def load(ds: Dataset, dsn: str, keys: dict | None = None) -> dict[str, int]:
     """Replace all consent and governed data with ``ds``, the artefacts through ingestion."""
     from adce.ingest import evidence
@@ -553,6 +570,7 @@ def load(ds: Dataset, dsn: str, keys: dict | None = None) -> dict[str, int]:
         _copy(conn, ds, REFERENCE_TABLES, counts)
     # The synthetic evidence goes with the synthetic data it records.
     evidence.reset()
+    reset_anchors()
     counts.update({f"ingested {k}": v for k, v in ingest_all(ds, keys).items()})
     with psycopg.connect(dsn) as conn, conn.transaction():
         _copy(conn, ds, GOVERNED_TABLES, counts)

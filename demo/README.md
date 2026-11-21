@@ -172,7 +172,7 @@ On a 1440x900 screen the two application panels sit below the fold, so scroll do
 
 **Withdraw, live.** Ingests a fresh signed artefact over HTTP, opens a REPEATABLE READ transaction that reads its rows, withdraws it over HTTP, runs the erasure worker for that one task, and shows what the old and a new transaction see after each step. With the large seed loaded, the second button withdraws the existing person with the most transactions instead (thousands of rows). Timings are one run, N = 1.
 
-**Signed ingestion, the verifier, the audit chain.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample; the audit chain verified, then edited inside a rolled-back owner transaction to show where verification breaks.
+**Signed ingestion, the verifier, the audit chain.** Accepted and refused documents over HTTP; the verifier proving the installed policy or a chosen mutation, with its counterexample; the audit chain verified, then edited inside a rolled-back owner transaction to show where verification breaks; and, when the anchor store is up, a chain rewritten from the edit onward and a chain with its last three entries deleted, each judged by the chain alone (VALID) and against the signed anchors (BROKEN).
 
 **Measured results and E1.** Read from the committed benchmark summaries and the E1 matrix under `docs/evidence/`; nothing is typed into the page.
 
@@ -243,7 +243,7 @@ These hold on freshly seeded data. After `make demo-withdraw`, the rows for the 
 
 Updated 2026-11-21 (S5). Signed ingestion, the erasure worker, the verifier and a first benchmark now exist and are shown; what remains outside the demonstration:
 
-- **Audit chain verification.** The consent event log is hash-chained from the first event (each entry includes a hash of the one before), but the endpoint and command that verify the chain are milestone M5 and are not built.
+- **What the anchors do not cover.** The audit chain is verified by `POST /v1/audit/verify` and `make verify`, and its head is anchored, signed, in a separate MongoDB (`make anchor-watch` runs the timer; withdrawals anchor before they respond). Entries added after the last anchor are covered by the chain alone, and an attacker who controls the database, the anchor store and the signing key can forge both. The timer is a command, not a service the stack starts, and the anchoring overhead on a withdrawal is not measured.
 - **Measurements under load.** The results panel shows the preliminary benchmarks: one machine, E2 at idle load and, in a separate harness whose numbers are not comparable, under load, E3 at two data sizes by one client at idle load, medians with min and max. E2 under load covers three load levels and three withdrawal rates, one run per cell; other long-reader fractions and hold times are not measured. E3 arm 3 (no supporting indexes) is stated in the limitations on the panel.
 - **Vacuuming erased rows.** The erasure role deletes rows; it cannot run VACUUM, deliberately, so dead tuples are not removed by it and that time is not measured.
 - **Some scripted steps write consent state directly.** Steps 5 and 7 and scenario e have the superuser stand in for the Consent Manager, so they need only the database, and say so on screen. The live withdrawal and ingestion panels, `make demo-withdraw` and `make smoke-http` use the signed HTTP route.

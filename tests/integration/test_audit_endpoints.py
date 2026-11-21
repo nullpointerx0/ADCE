@@ -26,3 +26,26 @@ def test_verify_never_writes(app_conn):
     app_conn.rollback()
     TestClient(app).post("/v1/audit/verify")
     assert app_conn.execute("SELECT count(*), max(event_id) FROM consent.consent_event").fetchone() == before
+
+
+def test_verify_endpoint_has_no_anchors_member_unless_verification_is_configured(monkeypatch):
+    monkeypatch.delenv("ANCHOR_READER_URI", raising=False)
+    assert "anchors" not in TestClient(app).post("/v1/audit/verify").json()
+
+
+def test_verify_endpoint_reports_the_anchors_when_configured(app_conn, anchor_env):
+    from adce.audit import anchor
+
+    anchor.anchor_now("timer", private_key=anchor_env["key"], writer_uri=anchor_env["writer"],
+                      database=anchor_env["db"])
+    body = TestClient(app).post("/v1/audit/verify").json()
+    assert body["valid"] is True
+    assert body["anchors"]["valid"] is True and body["anchors"]["anchorsChecked"] == 1
+    assert body["anchors"]["entriesAfterLastAnchor"] == 0
+
+
+def test_verify_endpoint_says_so_when_the_anchor_store_cannot_be_read(anchor_env, monkeypatch):
+    monkeypatch.setenv("ANCHOR_READER_URI", "mongodb://anchor_reader:x@127.0.0.1:1/?authSource=x")
+    monkeypatch.setenv("ANCHOR_TIMEOUT_MS", "300")
+    body = TestClient(app).post("/v1/audit/verify").json()
+    assert body["valid"] is True and body["anchors"]["status"] == "unavailable"

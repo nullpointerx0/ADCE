@@ -81,7 +81,7 @@ A PostgreSQL-based system that:
 - FR5.2 Each event stores the hash of the previous event and its own hash over canonical content.
 - FR5.3 Concurrent inserts are serialised so the chain cannot fork.
 - FR5.4 A verification routine walks the chain and reports the first mismatching entry.
-- FR5.5 The latest hash is exportable for external anchoring, because a hash chain does not detect truncation of the tail.
+- FR5.5 The latest hash is exportable for external anchoring, because a hash chain does not detect truncation of the tail. *(Built 2026-11-21 as signed anchors in a separate, authenticated MongoDB: `adce.audit.anchor`.)*
 
 ### FR6 Evaluation harness
 - FR6.1 Generate workloads mixing queries with consent lifecycle events at configurable rates.

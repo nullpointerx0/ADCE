@@ -9,3 +9,5 @@ bench/results/
 seed/keys/
 # Local wheelhouse for an offline API image build (make wheelhouse, make api-image-offline).
 wheelhouse/
+# The audit anchor signing key (make anchor-keys).
+seed/anchor_keys/

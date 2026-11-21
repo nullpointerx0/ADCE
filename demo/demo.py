@@ -75,6 +75,7 @@ def step1():
     banner(1, "From empty volumes: reset, up, migrate, seed, test")
     print("  Images are prebuilt; --no-build means no network is needed.\n")
     run("docker compose down -v", quiet=True)
+    Path("seed/anchor_keys").mkdir(parents=True, exist_ok=True)  # see the Makefile's up target
     run("docker compose up -d --no-build --wait", quiet=True)
     run("make migrate", quiet=True)
     run("make seed", quiet=True)

@@ -14,7 +14,11 @@ SIGNATURE_INVALID (422) and is not in PostgreSQL; the withdrawal is accepted
 (202); and a new adce_app transaction then reads zero rows of the lineage.
 Then the audit chain (M5): POST /v1/audit/verify reports the whole chain
 valid, and GET /v1/audit/head returns the head the database's trigger
-recorded.
+recorded. Finally the anchors: the withdrawal's response carries an anchor
+the container wrote to the anchor store before responding, and
+POST /v1/audit/verify reports that anchor valid and nothing after it. The
+container is configured for anchoring by docker-compose.yml, so a container
+built before anchoring existed fails these two checks, which is the point.
 """
 
 import json
@@ -63,6 +67,10 @@ def main() -> int:
     status, body = lc.http("POST", f"/v1/artefacts/{doc['artefactId']}/withdraw",
                            lc.signed_bytes(lc.withdrawal(cm_id, who, doc["artefactId"]), key))
     check("POST /v1/artefacts/{id}/withdraw: 202", status == 202, f"{status} {body}")
+    anchor_response = body.get("auditAnchor") or {}
+    check("the withdrawal's response carries an anchor written before it responded",
+          anchor_response.get("status") == "anchored" and anchor_response.get("reason") == "withdrawal",
+          f"{anchor_response}")
 
     with psycopg.connect(config.app_dsn()) as conn, conn.transaction():
         conn.execute(f"SET LOCAL app.purpose = '{lc.PURPOSE}'")
@@ -77,6 +85,11 @@ def main() -> int:
     check("POST /v1/audit/verify: 200, valid, every event checked",
           status == 200 and verified.get("valid") is True and verified.get("entriesChecked") == events,
           f"{status} {verified}")
+    anchors = verified.get("anchors") or {}
+    check("POST /v1/audit/verify: the anchors are valid and the withdrawal's anchor is the last",
+          anchors.get("valid") is True and anchors.get("anchorsChecked", 0) >= 1
+          and (anchors.get("lastAnchor") or {}).get("chainPosition") == anchor_response.get("chainPosition")
+          and anchors.get("entriesAfterLastAnchor") == 0, f"{anchors}")
     status, head = lc.http("GET", "/v1/audit/head")
     check("GET /v1/audit/head: 200, equal to the head the trigger recorded",
           status == 200 and (head.get("latestHash"), head.get("latestEventId")) == tuple(trigger_head),

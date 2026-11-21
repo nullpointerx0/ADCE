@@ -37,19 +37,47 @@ services:
       interval: 5s
       retries: 10
 
+  # The audit anchor store (docs/DATA_MODEL.md section 8): a second MongoDB, kept apart
+  # from the evidence store, with authentication on. The root user is made by the image on
+  # first start; `make migrate` (python -m adce.audit.anchor provision) creates the
+  # insert-only anchor_writer and the read-only anchor_reader.
+  mongo-anchor:
+    image: mongo:7.0.14
+    command: ["mongod", "--auth"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: anchor_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${ANCHOR_ADMIN_PASSWORD:-devanchoradmin}
+    ports: ["27018:27017"]
+    volumes:
+      - anchordata:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u anchor_admin -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping')\""]
+      interval: 5s
+      retries: 10
+
   api:
     build: .
     environment:
+      # Anchoring: the application writes with the insert-only user and signs with a key that
+      # lives in the mounted directory below (seed/anchor_keys, made by `make anchor-keys`),
+      # never in PostgreSQL.
+      ANCHOR_WRITER_URI: mongodb://anchor_writer:${ANCHOR_WRITER_PASSWORD:-devanchorwriter}@mongo-anchor:27017/?authSource=adce_anchor
+      ANCHOR_READER_URI: mongodb://anchor_reader:${ANCHOR_READER_PASSWORD:-devanchorreader}@mongo-anchor:27017/?authSource=adce_anchor
+      ANCHOR_KEY_DIR: /run/anchor_keys
       PG_APP_DSN: postgresql://adce_app:${APP_PASSWORD:-devapp}@postgres:5432/adce
       PG_INGEST_DSN: postgresql://adce_ingest:${INGEST_PASSWORD:-devingest}@postgres:5432/adce
       PG_OWNER_DSN: postgresql://adce_owner:${OWNER_PASSWORD:-devpassword}@postgres:5432/adce
       MONGO_URI: mongodb://mongo:27017/adce_evidence
       SOLVER_TIMEOUT_SECONDS: 30
+    volumes:
+      - ./seed/anchor_keys:/run/anchor_keys:ro
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       mongo: {condition: service_healthy}
+      mongo-anchor: {condition: service_healthy}
 
 volumes:
   pgdata:
   mongodata:
+  anchordata:

@@ -88,7 +88,7 @@ Built ahead of M4: the `adce_lifecycle` role and its erasable `SELECT` and `DELE
 - [x] Insert trigger with advisory lock, genesis entry handling (migration 023, pulled forward per FIXES.md item 7; 50 concurrent inserts form one chain).
 - [ ] `POST /v1/audit/verify` and `GET /v1/audit/head`.
 - [ ] Group E tests, including E3 and E4 which demonstrate the truncation limit.
-- [ ] Archive path to MongoDB for old entries.
+- [x] Anchors in a separate MongoDB instead of an archive of old entries (2026-11-21, `adce.audit.anchor`); the archive of old entries itself is not built.
 
 **Done when:** a single-row edit is detected at the correct entry, concurrent inserts do not fork the chain, and the truncation limitation is demonstrated in a test rather than described in prose.
 
@@ -143,7 +143,7 @@ The contribution. Protect this time.
 If time runs short, cut in this order:
 
 1. Per-artefact specialisation experiment (E3 arm 4).
-2. Audit archive to MongoDB.
+2. Audit anchors in MongoDB (built 2026-11-21).
 3. The Sieve-style caching comparison arm in E2, replaced by the TTL simulation.
 4. The consent portability extension, which was never in the core scope.
 

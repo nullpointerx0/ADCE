@@ -1,4 +1,4 @@
-.PHONY: wheelhouse api-image-offline install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
+.PHONY: wheelhouse api-image-offline anchor-keys anchor anchor-reset anchor-watch install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -9,6 +9,7 @@ APP_PASSWORD ?= devapp
 LIFECYCLE_PASSWORD ?= devlifecycle
 INGEST_PASSWORD ?= devingest
 SEED ?= 20261005
+ANCHOR_INTERVAL_SECONDS ?= 60
 SCALE ?= demo
 PG_OWNER_DSN ?= postgresql://adce_owner:$(OWNER_PASSWORD)@localhost:5432/adce
 PG_APP_DSN ?= postgresql://adce_app:$(APP_PASSWORD)@localhost:5432/adce
@@ -27,8 +28,17 @@ install:
 # Refuses to overwrite: delete the files to rotate (docs/SIGNING.md section 5).
 keys:
 	python -m adce.seed.keys
+	python -m adce.audit.anchor keygen
 
+# The audit anchor signing key, kept apart from the Consent Manager keys: seed/anchor_keys/
+# (git-ignored). Refuses to overwrite. A clone that already has Consent Manager keys runs this alone.
+anchor-keys:
+	python -m adce.audit.anchor keygen
+
+# seed/anchor_keys is created first so Docker does not create it (as root, on Linux) when it
+# mounts it into the api container; the anchor signing key is written there by `make keys`.
 up:
+	mkdir -p seed/anchor_keys
 	docker compose up -d --build --wait
 
 # The API image without network access from inside the build: wheels for the image's
@@ -45,7 +55,7 @@ api-image-offline:
 down:
 	docker compose down
 
-# Drops both database volumes. The postgres bootstrap only runs on an empty volume.
+# Drops all three volumes (PostgreSQL, the evidence MongoDB, the anchor MongoDB). The postgres bootstrap only runs on an empty volume.
 reset:
 	docker compose down -v
 
@@ -53,6 +63,7 @@ reset:
 migrate:
 	python -m adce.db.migrate --dsn "$(PG_OWNER_DSN)" --dir migrations
 	python -m adce.compiler.install --dsn "$(PG_OWNER_DSN)"
+	python -m adce.audit.anchor provision
 
 seed:
 	python -m adce.seed.generate --seed $(SEED)
@@ -110,6 +121,17 @@ verify:
 	python -m adce.verifier.verify
 	python -m adce.verifier.mutate --report
 	python -m adce.audit.chain verify
+	python -m adce.audit.anchor verify
+
+# Anchor the audit chain's head: once, or on a timer (whenever the head has moved).
+anchor:
+	python -m adce.audit.anchor once
+
+anchor-reset:
+	python -m adce.audit.anchor reset
+
+anchor-watch:
+	python -m adce.audit.anchor loop --interval $(ANCHOR_INTERVAL_SECONDS)
 
 fmt:
 	ruff check --fix src tests bench && ruff format src tests bench

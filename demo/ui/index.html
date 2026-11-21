@@ -240,7 +240,7 @@
         long until they are deleted; preliminary measurements.</li>
     </ul>
     <p class="status-line"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span><b>Status.</b> Enforcement, the verifier, signed ingestion,
-      withdrawal and erasure, and audit chain verification are built and tested; the audit archive and the five v2
+      withdrawal and erasure, and audit chain verification with signed anchors are built and tested; the five v2
       features are not built. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
     <div class="legend" role="note" aria-label="How to read this page">
       <span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><span>Panels with a filled button: press it and the result
@@ -333,12 +333,16 @@
   </section>
 
   <section id="audit" class="panel">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg>The audit chain: verify it, then tamper with it</h3></div><p class="shows"><b>What this shows.</b> Every consent event is hashed onto the one before it. Verification finds an edited entry at that entry.</p><p class="todo"><b>What to do.</b> Press <i>Verify and tamper</i>.</p>
+    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-audit"/></svg>The audit chain: verify it, then tamper with it</h3></div><p class="shows"><b>What this shows.</b> Every consent event is hashed onto the one before it. Verification finds an edited or deleted entry at that entry. By itself the chain cannot see a rewrite from an edit onward or a cut tail; the signed anchors, kept in a separate store, can, up to the last anchor.</p><p class="todo"><b>What to do.</b> Press <i>Verify and tamper</i>.</p>
     <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
     <div class="result" id="a-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
       always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry's
-      own hash.</p></details>
+      own hash. If the anchor store is up, the head is anchored first, and two more rolled-back tamperings are
+      judged by the chain alone and against the anchors: every hash recomputed from the edit onward, and the last three
+      entries deleted. The anchors are ES256-signed (position, head hash) records that the application can only insert
+      into; the signing key is not in PostgreSQL. They do not cover entries added after the last anchor, or an attacker
+      who controls the database, the anchor store and the key.</p></details>
   </section>
 
   <h2 class="part" id="part-evidence">Evidence</h2>
@@ -579,6 +583,7 @@ async function results() {
     `<li>Dead tuples are not vacuumed by the erasure role, and that time is not measured. This is deliberate: VACUUM
       needs ownership or the MAINTAIN privilege, and the erasure role is kept without either.</li>` +
     `<li>One machine and one run per setting; E2 was measured twice with different harnesses (idle, and under load; not comparable), E3 at two data sizes by one client at idle load.` + (A3 ? ` Without the supporting indexes (E3 arm 3, default seed, N = ${A3.n}) the join takes ${fmt(A3.join, 2)}x and the full aggregate ${fmt(A3.full_count, 2)}x as long as with them (<code translate="no">${esc(A3.path)}</code>).` : "") + `</li>` +
+    `<li>The audit chain finds an edited or deleted entry at that entry. A rewrite from an edit onward and a cut tail are found only up to the last signed anchor; entries after it, and an attacker who controls the database, the anchor store and the key, are not covered. The E2 timings were made without anchoring, and its cost is not measured.</li>` +
     `<li>A superuser bypasses row-level security. The application never connects as one.</li></ul>` +
     `<h4>Scaling</h4><p class="say">The policy runs one consent lookup for every row a query reads, so the cost of a query that reads
       many rows grows with the number of rows read: ${f ? fmt(f.ratio, 2) + "x" : "n/a"} on the default seed${LF ? ` and ${fmt(LF.ratio, 2)}x on the large seed` : ""}
@@ -610,6 +615,30 @@ function loadTable(d, warm) {
 }
 
 /* The audit chain */
+function anchorBlock(d) {
+  const A = d.anchoring;
+  if (!A || !A.available) {
+    return `<p>${badge("info", "NO ANCHORS")} The anchor store or its key is not available${A && A.detail ? ": " + esc(A.detail) : ""}.
+      Without anchors only the chain alone is checked, so a rewrite from an edit onward and a cut tail go unseen.</p>`;
+  }
+  const o = A.outcome || {};
+  const anchored = o.status === "anchored"
+    ? `Anchored the head at position ${esc(o.chainPosition)}.`
+    : o.status === "already anchored" ? "The head was already anchored." : `Anchoring: ${esc(o.status)}${o.detail ? " (" + esc(o.detail) + ")" : ""}.`;
+  const cell = (r) => r && r.valid ? badge("ok", "VALID") : badge("refused", "BROKEN");
+  const rows = [
+    ["Edit one entry", d.edit],
+    ["Edit one entry and recompute its own hash", d.edit_and_rehash],
+    ["Recompute every hash from the edit onward", d.rewrite_from_edit],
+    ["Delete the last three entries", d.cut_tail],
+  ].filter(([, x]) => x && x.anchored).map(([what, x]) =>
+    `<tr><td>${esc(what)}</td><td>${cell(x.result)}</td><td>${cell(x.anchored)}</td>` +
+    `<td>${x.anchored.failure ? esc(x.anchored.failure) : ""}</td></tr>`).join("");
+  return `<p class="small">${anchored} The store holds ${esc(A.count)} signed anchor${A.count === 1 ? "" : "s"}.</p>` +
+    `<div class="scroll"><table><caption>The same tamperings, judged by the chain alone and against the anchors (each rolled back)</caption>` +
+    `<tr><th>Tampering</th><th>Chain alone</th><th>Against the anchors</th><th>Why</th></tr>${rows}</table></div>`;
+}
+
 async function audit() {
   const b = $("#a-run");
   b.disabled = true; $("#a-status").textContent = "Running…"; $("#a-out").innerHTML = "";
@@ -628,6 +657,7 @@ async function audit() {
       `<p>${chainBadge(r.result)} After the same edit with that entry's hash recomputed: verification stops at event
         <strong>${esc(r.result.firstBadEventId)}</strong>, the entry after it (${esc(r.next_event_id)}).</p>` +
       `<p>${chainBadge(a)} After both transactions rolled back: ${a.entriesChecked.toLocaleString("en")} entries, intact.</p>` +
+      anchorBlock(d) +
       `<p class="small">${esc(d.limits)}</p>`;
     $("#a-status").textContent = "";
   } catch (err) { $("#a-status").innerHTML = `<span class="err" role="alert">${esc(err.message)}</span>`; }

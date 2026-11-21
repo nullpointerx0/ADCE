@@ -5,7 +5,7 @@ Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DA
 ## Stack
 
 - PostgreSQL 16 or later. Row-level security is the enforcement mechanism, not an optional extra.
-- MongoDB 7 for raw artefact documents only.
+- MongoDB 7 for raw artefact documents and, in a second instance (`mongo-anchor`, authentication on), the signed audit anchors. Evidence only; never enforcement state.
 - Python 3.11 or later. psycopg 3 for PostgreSQL, pymongo for MongoDB, FastAPI for HTTP, pytest for tests, cryptography, jsonschema and rfc8785 (pinned) for signing.
 - z3-solver (pinned) for policy verification.
 - Docker Compose for local services. No cloud dependencies.
@@ -24,7 +24,7 @@ adce/
     lifecycle/           erasure worker (holds the pepper) and the expiry and data-life sweep
     compiler/            semantics.py (the one predicate definition) and the policy installer
     verifier/            parse stored policies, encode them in SMT, prove them against spec.py; mutations
-    audit/               audit chain verification and head export (M5)
+    audit/               audit chain verification and head export; signed anchors in a second MongoDB (M5)
     api/                 FastAPI app: health, artefact ingestion, withdrawal, artefact read
     db/                  connection settings, migration runner, session purpose management
     seed/                synthetic data generation and Consent Manager key generation
@@ -68,7 +68,7 @@ These are correctness requirements, not style preferences. If a change would vio
 make install     pip install -e ".[dev]"
 make keys        generate this clone's Consent Manager key pairs into seed/keys/
 make up          docker compose up -d --build --wait
-make reset       docker compose down -v (drops both database volumes)
+make reset       docker compose down -v (drops the PostgreSQL, evidence and anchor volumes)
 make migrate     apply migrations in order, then install the policies
 make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration

@@ -14,6 +14,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Created here so Docker does not create it as root when it mounts it into the api container.
+      - name: Anchor key directory
+        run: mkdir -p seed/anchor_keys
+
       - name: Start services
         run: docker compose up -d --build --wait
 

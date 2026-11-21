@@ -70,14 +70,14 @@ M1 delivered forced RLS, the hand-written policies, the supporting indexes, atta
 
 ## M5. Audit chain completion (weeks 9 to 10)
 
-**Status, 2026-11-21: built, except the MongoDB `audit_archive`.** Verification walks the prev_hash links and recomputes each hash (`src/adce/audit/chain.py`), `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; group E in `tests/adversarial/test_group_e_audit.py`. Evidence: `docs/evidence/2026-11-21_t2c/`.
+**Status, 2026-11-21: built, including signed anchors in a second MongoDB (`src/adce/audit/anchor.py`, `docs/evidence/2026-11-21_anchor/`); the designed `audit_archive` of old entries is not built.** Verification walks the prev_hash links and recomputes each hash (`src/adce/audit/chain.py`), `POST /v1/audit/verify`, `GET /v1/audit/head`, `make verify`; group E in `tests/adversarial/test_group_e_audit.py`. Evidence: `docs/evidence/2026-11-21_t2c/`.
 
 Smaller, since the trigger moved to M2.
 
 - `POST /v1/audit/verify` walking the chain, reporting the first bad entry
 - `GET /v1/audit/head` for external anchoring
 - Group E, including E3 (chain rebuilt after an edit) and E4 (tail truncated), both of which are expected to pass verification and exist to show that a hash chain cannot detect them alone
-- MongoDB `audit_archive`. Second on the cut list
+- MongoDB `audit_archive` (old entries). Not built; the anchors above are what was built for the chain's tail and rewrite limits
 
 ## M6. Compiler and verifier (weeks 9 to 12) — the main contribution
 
@@ -128,7 +128,7 @@ Tag `v1-baseline` and `v2-features` before measuring, and do not commit to eithe
 
 ## Cut list, in order
 
-1. MongoDB audit archive
+1. MongoDB audit archive (replaced by built anchors; the archive of old entries is not built)
 2. F3 crypto-shredding
 3. F4 multi-Consent-Manager resolution
 4. Per-artefact specialisation experiment

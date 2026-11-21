@@ -8,3 +8,4 @@ seed/keys/
 .ruff_cache/
 bench/results/
 .env
+seed/anchor_keys/

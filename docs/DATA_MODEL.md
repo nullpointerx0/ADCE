@@ -258,7 +258,9 @@ ALTER TABLE app.txn ADD FOREIGN KEY (artefact_id, lineage_id)
 |---|---|---|---|
 | `artefacts_raw` | `{_id: artefact_id, raw: <string>, received_at, cm_id, signature_valid}` | On receipt, before projection | Never |
 | `cm_messages` | `{_id, kind, raw, raw_length, raw_sha256, source, received_at, outcome, error}` | Every inbound message including rejected ones. For a rejected one `raw` is truncated to the first N kilobytes (SIGNING.md section 3); `raw_length` and `raw_sha256` describe the whole | Never |
-| `audit_archive` | `{_id: event_id, entry: {...}, archived_at}` | When old audit entries are archived | Never |
+| `anchors` (in a **second** MongoDB, `mongo-anchor`, authentication on; database `adce_anchor`) | `{payload: {v, chainPosition, headHash, anchoredAt, reason}, signature, keyId}` | After a withdrawal commits (before the response) and on a timer when the head has moved | Never: the application's user has `insert` on this collection and nothing else |
+
+The designed `audit_archive` collection (old entries copied to MongoDB) is **not built**; the anchors above are what was built against a rewritten chain and a cut tail.
 
 `raw` is stored as the exact received string, not as parsed BSON, because the signature verifies over those bytes. Parsing and re-serialising would change key order and whitespace and break verification.
 
@@ -339,6 +341,8 @@ where `RS` is `chr(30)`. `jsonb` is used rather than `json` because it normalise
 The insert trigger takes a transaction-scoped advisory lock before reading the tail row, so two concurrent events cannot both chain onto the same predecessor and fork the chain. *(As built, migration 023, 2026-11-21: the tail is a one-row table, `consent.audit_chain_head`, updated under the lock, because identity values are assigned before the trigger runs and so event_id order can differ from lock order; `UNIQUE (prev_hash)` makes a fork impossible; the trigger is SECURITY DEFINER so inserting roles need INSERT only.)*
 
 Genesis entry uses `repeat('0',64)` as `prev_hash`.
+
+**Anchors (built 2026-11-21, `src/adce/audit/anchor.py`).** A chain position is the entry's place along the `prev_hash` links from the genesis entry, found by walking, not read from a stored counter. An anchor is `{v: 1, chainPosition, headHash, anchoredAt, reason}` signed with ES256 over `"adce-anchor-v1:" || JCS(payload)` (RFC 8785), by a key kept in files (`seed/anchor_keys/`, `make anchor-keys`), never in PostgreSQL. Verification checks every anchor: one whose signature does not verify is rejected and counted; two valid anchors for one position with different hashes are BROKEN; a position beyond the chain's length is a cut tail; a different hash at an anchored position is a rewrite. The chain detects an edited or deleted entry at that entry; with anchors it also detects a rewrite from an edit onward and a cut tail, up to the last anchor. Open: entries after the last anchor, and an attacker who controls the database, the anchor store (admin credential included) and the key. The seed's reload restarts the chain, and also empties the anchors, with the admin credential.
 
 ## 9. Grants
 

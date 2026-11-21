@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from adce.audit import chain
+from adce.audit import anchor, chain
 from adce.db import config
 from adce.ingest import evidence, service
 
@@ -121,7 +121,12 @@ def _too_large() -> JSONResponse:
 @app.post("/v1/audit/verify")
 def audit_verify() -> dict:
     with psycopg.connect(config.app_dsn()) as conn:
-        return chain.verify(conn)
+        result = chain.verify(conn)
+        # With the anchor store configured the chain is also checked against every anchor
+        # (adce.audit.anchor). The chain's own members are unchanged.
+        if config.anchor_verification_configured():
+            result = {**result, "anchors": anchor.verify_configured(conn)}
+        return result
 
 
 # The value to anchor outside the database: a hash chain alone cannot detect a

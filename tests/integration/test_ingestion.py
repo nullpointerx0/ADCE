@@ -384,3 +384,48 @@ def test_reconciliation_projects_evidence_stranded_by_a_crash(client, world):
     result = service.reconcile()
     assert result["projected"] >= 1
     assert client.get(f"/v1/artefacts/{doc['artefactId']}").json()["status"] == "ACTIVE"
+
+
+# ---------------------------------------------------------------- anchoring at a withdrawal
+
+def _withdraw(client, world):
+    doc = artefact(world)
+    target = ingest(client, world, doc)["artefactId"]
+    response = client.post(f"/v1/artefacts/{target}/withdraw",
+                           content=body(world["A"].sign(withdrawal(world, target,
+                                                                   handle=doc["principal"]["handle"]))))
+    return target, response
+
+
+def test_a_withdrawal_anchors_the_chain_head_before_it_responds(client, world, anchor_env):
+    from adce.audit import anchor, chain
+
+    _, response = _withdraw(client, world)
+    assert response.status_code == 202, response.text
+    result = response.json()["auditAnchor"]
+    assert result["status"] == "anchored"
+    with psycopg.connect(config.app_dsn()) as conn:
+        head = chain.verify(conn)
+        found = anchor.read_anchors(anchor_env["reader"], anchor_env["db"])
+        verdict = anchor.verify_anchored(conn, found, anchor_env["key"].public_key())
+    assert result["chainPosition"] == head["entriesChecked"] and result["headHash"] == head["latestHash"]
+    assert [a["payload"]["reason"] for a in found] == ["withdrawal"]
+    assert verdict["valid"] and verdict["anchorsChecked"] == 1 and verdict["entriesAfterLastAnchor"] == 0
+
+
+def test_a_withdrawal_stands_when_the_anchor_store_is_unreachable(client, world, anchor_env, monkeypatch):
+    monkeypatch.setenv("ANCHOR_WRITER_URI", "mongodb://anchor_writer:x@127.0.0.1:1/?authSource=x")
+    monkeypatch.setenv("ANCHOR_TIMEOUT_MS", "300")
+    target, response = _withdraw(client, world)
+    assert response.status_code == 202, response.text
+    assert response.json()["auditAnchor"]["status"] == "unavailable"
+    with psycopg.connect(config.superuser_dsn()) as conn:
+        status = conn.execute("SELECT status::text FROM consent.consent_artefact WHERE artefact_id = %s",
+                              (target,)).fetchone()[0]
+    assert status == "WITHDRAWN"
+
+
+def test_without_anchoring_the_response_has_no_anchor_member(client, world, monkeypatch):
+    monkeypatch.delenv("ANCHOR_WRITER_URI", raising=False)
+    _, response = _withdraw(client, world)
+    assert response.status_code == 202 and "auditAnchor" not in response.json()

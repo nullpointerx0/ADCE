@@ -2,6 +2,8 @@
 
 `python -m bench.e2_load` (defaults), run `20261121T073400Z-e2load`, commit `0b15d1a`, clean working tree at the start, seed 20261005, PostgreSQL 17.11, one machine (Windows 11, Docker Desktop, 24 logical CPUs). **Preliminary**: one run per cell, and N per cell is the withdrawal rate times 60 s. Medians with min and max; no percentiles. Every number below is copied from `20261121T073400Z-e2load/summary.md`, which the script generated from `raw/`.
 
+Anchoring was not configured for this run (nor for the idle run); the anchor written before a withdrawal responds, when anchoring is on, is not in these times and is not measured.
+
 ## What each E2 run times, side by side
 
 | | Idle run (S4, `python -m bench.run`) | Load run (`python -m bench.e2_load`) |

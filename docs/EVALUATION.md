@@ -29,6 +29,8 @@ Five experiments. E2 is the one that is not in the prior work, so it gets the mo
 
 **The idle run and the load run are different measures.** The idle run's L1 starts a new transaction on a connection the poller already holds and starts the erasure worker straight after the response; the load run's L1 uses a new connection (setup included) and starts the worker after the first zero-row read, so its L3a includes L1. Their numbers are not comparable, and part of the L3a gap between them is not explained. Side by side: `docs/evidence/2026-11-21_e2_load/README.md`.
 
+Every E2 run so far was made without anchoring configured (the benchmark processes do not set ANCHOR_WRITER_URI), so the withdrawal path it times does not include the anchor written before the response when anchoring is on. That added cost is not measured.
+
 **Question:** how long after a withdrawal arrives do queries stop returning the data, and how long until it is physically erased, under load?
 
 Existing work measures the read path, meaning the cost of policy checks during queries. This measures the write path.

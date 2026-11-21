@@ -22,6 +22,10 @@ A withdrawal (``ingest_withdrawal``) follows the same order, and its
 transaction sets the artefact WITHDRAWN, writes the WITHDRAWN event and queues
 an erasure task with the principal's id, atomically (PRD FR4.1). Exclusion
 holds from that commit: the policies read the status on every query.
+
+When anchoring is configured (ANCHOR_WRITER_URI), the chain's head is then anchored
+outside the database before the response, and the response carries ``auditAnchor``.
+The withdrawal does not depend on it: an unreachable anchor store is reported, not an error.
 """
 
 import logging
@@ -31,6 +35,7 @@ from dataclasses import dataclass, field
 import psycopg
 from psycopg.types.json import Jsonb
 
+from adce.audit import anchor
 from adce.db import config
 from adce.ingest import evidence, signing
 
@@ -202,9 +207,15 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
             return _reject(raw, source, "CONSENT_WITHDRAWAL", "INVALID_STATE_TRANSITION", 409,
                            "the artefact stopped being ACTIVE before the withdrawal applied")
     task_id, due_at, excluded_at = result
-    return Outcome(202, {"artefactId": target, "status": "WITHDRAWN", "withdrawalId": doc["withdrawalId"],
-                         "excludedAt": excluded_at.isoformat(), "erasureTaskId": task_id,
-                         "dueAt": due_at.isoformat()})
+    response = {"artefactId": target, "status": "WITHDRAWN", "withdrawalId": doc["withdrawalId"],
+                "excludedAt": excluded_at.isoformat(), "erasureTaskId": task_id,
+                "dueAt": due_at.isoformat()}
+    if config.anchoring_configured():
+        # After the commit, so the anchored head is never one that rolled back, and before the
+        # response. The withdrawal has already taken effect: if the anchor store cannot take the
+        # anchor this says so and the timer takes the head up (adce.audit.anchor).
+        response["auditAnchor"] = anchor.anchor_now("withdrawal")
+    return Outcome(202, response)
 
 
 def apply_withdrawal(conn, verified):
