@@ -1,7 +1,8 @@
 # What every element of the demo page reads, and what refreshes it (Part A, step 2), 2026-11-21
 
-Three kinds of source, each shown on the page in one small tag: **LIVE** (a query or script run against the running database or API),
-**RECORDED** (a file under `docs/evidence/`, shown with its date and commit), **FILE** (the README, read when opened). Nothing on the page is
+Three kinds of source, each shown on the page as one small line of text after a result exists (not a badge): **Live, read hh:mm:ss UTC** (a query or script run
+against the running database or API), **Recorded date, commit hash** (a file under `docs/evidence/`), **FILE** (the README). Updated after the Part C rollout
+(2026-11-21): the demos now sit in four stories plus Evidence and Reference; the rows below say which. Nothing on the page is
 hard-coded data; the few numbers written into prose are listed at the end and each is checked by a test against the code that defines it.
 
 | Element | Source | Refreshed by |
@@ -45,3 +46,17 @@ Prose claims without numbers (the status paragraph, the lead paragraph) are stat
 Marked with the `mutates` class and the `data-mutates` attribute, shown with the same label (`changes data`): the withdrawal buttons, stale
 readers, shredding, as-of, the audit panel (it writes an anchor), every ingestion button, every scripted step, Apply for real and Reset demo
 data. The one attribute is what Part B hides in public mode.
+
+
+## After the Part C rollout (2026-11-21)
+
+| Element | Source | Refreshed by |
+|---|---|---|
+| Audit chain, live blocks (the latest five entries, VALID or BROKEN) | LIVE: `GET /api/chain`, `adce.audit.chain` rows read as `adce_app` | page load, and after every action that refreshes the strip |
+| Audit chain, tampered blocks | LIVE: `demo/live_audit.py`, edits inside transactions that roll back; the block data comes from `_blocks` | the Tamper with a copy button |
+| Scale chart, overhead against rows read | RECORDED: `docs/evidence/*_s4/*/summary.json` (default seed) and `*_e3_large/*/summary.json`, each with its date and commit in the stamp | page load |
+| People and purposes | LIVE: `demo/live_scale.py` | the Count again button |
+| Status (Built, Measured, Cut) | Written in the page from the README's status table; `tests/unit/test_demo_page.py` checks that the README holds each claim it makes | edited with the README |
+| Measured results (one key sentence, tables, methodology) | RECORDED: the same summary files, and `*_e2_load`, `*-e3arm3` | page load |
+| Attack matrix (E1 grid and full table) | RECORDED: `docs/evidence/*_e1/matrix.json`, with date and commit in the stamp | page load |
+| Page fonts | `demo/ui/fonts/` (Atkinson Hyperlegible 400 and 700, OFL; source in `NOTICE.md`) | never |
