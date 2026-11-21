@@ -1,0 +1,551 @@
+=== clone at 7aa4c7e
+=== volumes the clone would use
+    name: adce_cleancheck3_anchordata
+    name: adce_cleancheck3_mongodata
+    name: adce_cleancheck3_pgdata
+=== python -m venv .venv
+=== python -m venv .venv exit 0 in 4 s
+=== make install
+python -m pip install -e ".[dev]"
+Obtaining file:///C:/My_projects_1/DBMS_proj_cleancheck3
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting psycopg<3.3,>=3.2 (from psycopg[binary,pool]<3.3,>=3.2->adce==0.1.0)
+  Using cached psycopg-3.2.13-py3-none-any.whl.metadata (4.5 kB)
+Collecting pymongo<5,>=4.8 (from adce==0.1.0)
+  Using cached pymongo-4.20.1-cp313-cp313-win_amd64.whl.metadata (10 kB)
+Collecting fastapi<1,>=0.115 (from adce==0.1.0)
+  Using cached fastapi-0.165.0-py3-none-any.whl.metadata (27 kB)
+Collecting uvicorn<1,>=0.30 (from adce==0.1.0)
+  Using cached uvicorn-0.54.0-py3-none-any.whl.metadata (6.6 kB)
+Collecting cryptography<51,>=50 (from adce==0.1.0)
+  Using cached cryptography-50.0.2-cp311-abi3-win_amd64.whl.metadata (4.4 kB)
+Collecting jsonschema<5,>=4.26 (from adce==0.1.0)
+  Using cached jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+Collecting rfc8785==0.1.4 (from adce==0.1.0)
+  Using cached rfc8785-0.1.4-py3-none-any.whl.metadata (3.4 kB)
+Collecting z3-solver==5.3.3.0 (from adce==0.1.0)
+  Using cached z3_solver-5.3.3.0-py3-none-win_amd64.whl.metadata (777 bytes)
+Collecting pytest<9,>=8.3 (from adce==0.1.0)
+  Using cached pytest-8.4.2-py3-none-any.whl.metadata (7.7 kB)
+Collecting httpx<1,>=0.27 (from adce==0.1.0)
+  Using cached httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+Collecting ruff>=0.6 (from adce==0.1.0)
+  Using cached ruff-0.17.6-py3-none-win_amd64.whl.metadata (21 kB)
+Collecting cffi>=2.0.0 (from cryptography<51,>=50->adce==0.1.0)
+  Using cached cffi-2.1.1-cp313-cp313-win_amd64.whl.metadata (2.6 kB)
+Collecting starlette>=1.6.0 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+Collecting anyio>=4.1.0 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting pydantic>=2.9.0 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+Collecting typing-extensions>=4.8.0 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting typing-inspection>=0.4.2 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting annotated-doc>=0.0.2 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+Collecting opentelemetry-api>=1.44.0 (from fastapi<1,>=0.115->adce==0.1.0)
+  Using cached opentelemetry_api-1.45.2-py3-none-any.whl.metadata (1.4 kB)
+Collecting certifi (from httpx<1,>=0.27->adce==0.1.0)
+  Using cached certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting httpcore==1.* (from httpx<1,>=0.27->adce==0.1.0)
+  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+Collecting idna (from httpx<1,>=0.27->adce==0.1.0)
+  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting h11>=0.16 (from httpcore==1.*->httpx<1,>=0.27->adce==0.1.0)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting attrs>=22.2.0 (from jsonschema<5,>=4.26->adce==0.1.0)
+  Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting jsonschema-specifications>=2023.03.6 (from jsonschema<5,>=4.26->adce==0.1.0)
+  Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+Collecting referencing>=0.28.4 (from jsonschema<5,>=4.26->adce==0.1.0)
+  Using cached referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+Collecting rpds-py>=0.25.0 (from jsonschema<5,>=4.26->adce==0.1.0)
+  Using cached rpds_py-2026.9.1-cp313-cp313-win_amd64.whl.metadata (4.2 kB)
+Collecting tzdata (from psycopg<3.3,>=3.2->psycopg[binary,pool]<3.3,>=3.2->adce==0.1.0)
+  Using cached tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+Collecting psycopg-binary==3.2.13 (from psycopg[binary,pool]<3.3,>=3.2->adce==0.1.0)
+  Using cached psycopg_binary-3.2.13-cp313-cp313-win_amd64.whl.metadata (2.9 kB)
+Collecting psycopg-pool (from psycopg[binary,pool]<3.3,>=3.2->adce==0.1.0)
+  Using cached psycopg_pool-3.3.3-py3-none-any.whl.metadata (2.8 kB)
+Collecting dnspython<3.0.0,>=2.7.0 (from pymongo<5,>=4.8->adce==0.1.0)
+  Using cached dnspython-2.9.2-py3-none-any.whl.metadata (5.8 kB)
+Collecting colorama>=0.4 (from pytest<9,>=8.3->adce==0.1.0)
+  Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+Collecting iniconfig>=1 (from pytest<9,>=8.3->adce==0.1.0)
+  Using cached iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+Collecting packaging>=20 (from pytest<9,>=8.3->adce==0.1.0)
+  Using cached packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Collecting pluggy<2,>=1.5 (from pytest<9,>=8.3->adce==0.1.0)
+  Using cached pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+Collecting pygments>=2.7.2 (from pytest<9,>=8.3->adce==0.1.0)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting click>=7.0 (from uvicorn<1,>=0.30->adce==0.1.0)
+  Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting pycparser (from cffi>=2.0.0->cryptography<51,>=50->adce==0.1.0)
+  Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Collecting annotated-types>=0.6.0 (from pydantic>=2.9.0->fastapi<1,>=0.115->adce==0.1.0)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic>=2.9.0->fastapi<1,>=0.115->adce==0.1.0)
+  Using cached pydantic_core-2.50.5-cp313-cp313-win_amd64.whl.metadata (6.7 kB)
+Using cached rfc8785-0.1.4-py3-none-any.whl (9.2 kB)
+Using cached z3_solver-5.3.3.0-py3-none-win_amd64.whl (16.9 MB)
+Using cached cryptography-50.0.2-cp311-abi3-win_amd64.whl (3.8 MB)
+Using cached fastapi-0.165.0-py3-none-any.whl (159 kB)
+Using cached httpx-0.28.1-py3-none-any.whl (73 kB)
+Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Using cached jsonschema-4.26.0-py3-none-any.whl (90 kB)
+Using cached psycopg-3.2.13-py3-none-any.whl (206 kB)
+Using cached psycopg_binary-3.2.13-cp313-cp313-win_amd64.whl (2.9 MB)
+Using cached pymongo-4.20.1-cp313-cp313-win_amd64.whl (826 kB)
+Using cached dnspython-2.9.2-py3-none-any.whl (360 kB)
+Using cached pytest-8.4.2-py3-none-any.whl (365 kB)
+Using cached pluggy-1.7.0-py3-none-any.whl (27 kB)
+Using cached uvicorn-0.54.0-py3-none-any.whl (87 kB)
+Using cached annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Using cached attrs-26.1.0-py3-none-any.whl (67 kB)
+Using cached cffi-2.1.1-cp313-cp313-win_amd64.whl (185 kB)
+Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Using cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Using cached idna-3.20-py3-none-any.whl (69 kB)
+Using cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+Using cached opentelemetry_api-1.45.2-py3-none-any.whl (60 kB)
+Using cached packaging-26.3-py3-none-any.whl (129 kB)
+Using cached pydantic-2.14.4-py3-none-any.whl (494 kB)
+Using cached pydantic_core-2.50.5-cp313-cp313-win_amd64.whl (2.3 MB)
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Using cached referencing-0.37.0-py3-none-any.whl (26 kB)
+Using cached rpds_py-2026.9.1-cp313-cp313-win_amd64.whl (222 kB)
+Using cached ruff-0.17.6-py3-none-win_amd64.whl (10.4 MB)
+Using cached starlette-1.10.0-py3-none-any.whl (80 kB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Using cached certifi-2026.11.20-py3-none-any.whl (127 kB)
+Using cached psycopg_pool-3.3.3-py3-none-any.whl (40 kB)
+Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Building wheels for collected packages: adce
+  Building editable for adce (pyproject.toml): started
+  Building editable for adce (pyproject.toml): finished with status 'done'
+  Created wheel for adce: filename=adce-0.1.0-0.editable-py3-none-any.whl size=1369 sha256=11c89c9928708cfeaec97f86ab4a64ba1387d51e16f9e924e5e0315bfcd16adf
+  Stored in directory: C:\Users\user\AppData\Local\Temp\pip-ephem-wheel-cache-0k1l5jjc\wheels\ce\75\8f\1f56a43e977096c62a5896c12d0139d5f051dd8cbaf4382dee
+Successfully built adce
+Installing collected packages: z3-solver, tzdata, typing-extensions, ruff, rpds-py, rfc8785, pygments, pycparser, psycopg-binary, pluggy, packaging, iniconfig, idna, h11, dnspython, colorama, click, certifi, attrs, annotated-types, annotated-doc, uvicorn, typing-inspection, referencing, pytest, pymongo, pydantic-core, psycopg-pool, psycopg, opentelemetry-api, httpcore, cffi, anyio, starlette, pydantic, jsonschema-specifications, httpx, cryptography, jsonschema, fastapi, adce
+
+Successfully installed adce-0.1.0 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 attrs-26.1.0 certifi-2026.11.20 cffi-2.1.1 click-8.5.1 colorama-0.4.6 cryptography-50.0.2 dnspython-2.9.2 fastapi-0.165.0 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.20 iniconfig-2.3.1 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 opentelemetry-api-1.45.2 packaging-26.3 pluggy-1.7.0 psycopg-3.2.13 psycopg-binary-3.2.13 psycopg-pool-3.3.3 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pymongo-4.20.1 pytest-8.4.2 referencing-0.37.0 rfc8785-0.1.4 rpds-py-2026.9.1 ruff-0.17.6 starlette-1.10.0 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 uvicorn-0.54.0 z3-solver-5.3.3.0
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: python.exe -m pip install --upgrade pip
+=== make install exit 0 in 22 s
+=== make keys
+python -m adce.seed.keys
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\keys\test_cm_private.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\keys\test_cm_public.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\keys\test_cm2_es256_private.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\keys\test_cm2_es256_public.pem
+python -m adce.audit.anchor keygen
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\anchor_keys\anchor_es256_private.pem
+wrote C:\My_projects_1\DBMS_proj_cleancheck3\seed\anchor_keys\anchor_es256_public.pem
+=== make keys exit 0 in 1 s
+=== make api-image-offline
+docker compose -f docker-compose.yml -f docker-compose.wheelhouse.yml build api
+ Image adce_cleancheck3-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.04kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile.wheelhouse
+#2 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile.wheelhouse
+#2 transferring dockerfile: 982B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12.7-slim
+#3 DONE 1.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 267B done
+#4 DONE 0.0s
+
+#5 [1/7] FROM docker.io/library/python:3.12.7-slim@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
+#5 resolve docker.io/library/python:3.12.7-slim@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 54.68MB 3.8s done
+#6 DONE 3.9s
+
+#7 [2/7] WORKDIR /srv
+#7 CACHED
+
+#8 [3/7] COPY pyproject.toml ./
+#8 CACHED
+
+#9 [4/7] COPY wheelhouse/ /wheelhouse/
+#9 CACHED
+
+#10 [5/7] RUN python -c "import tomllib; p = tomllib.load(open('pyproject.toml', 'rb')); print('\n'.join(p['build-system']['requires'] + p['project']['dependencies']))" > /tmp/requirements.txt  && pip install --no-cache-dir --no-index --find-links /wheelhouse -r /tmp/requirements.txt
+#10 CACHED
+
+#11 [6/7] COPY src/ src/
+#11 DONE 0.0s
+
+#12 [7/7] RUN pip install --no-cache-dir --no-index --no-deps --no-build-isolation .
+#12 0.507 Processing /srv
+#12 0.509   Preparing metadata (pyproject.toml): started
+#12 0.699   Preparing metadata (pyproject.toml): finished with status 'done'
+#12 0.702 Building wheels for collected packages: adce
+#12 0.704   Building wheel for adce (pyproject.toml): started
+#12 0.906   Building wheel for adce (pyproject.toml): finished with status 'done'
+#12 0.906   Created wheel for adce: filename=adce-0.1.0-py3-none-any.whl size=110285 sha256=52fdc0bc8e72de465231ff74ef14760a7abf1e051dc7e277fe27f4aa6b369b56
+#12 0.906   Stored in directory: /tmp/pip-ephem-wheel-cache-4wo5iu4y/wheels/6a/79/8d/96fbcd80441b457a24021176110198bf26c1844764981f0664
+#12 0.909 Successfully built adce
+#12 0.909 Installing collected packages: adce
+#12 0.977 Successfully installed adce-0.1.0
+#12 0.977 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#12 DONE 1.0s
+
+#13 exporting to image
+#13 exporting layers 0.1s done
+#13 exporting manifest sha256:660ccd9c106280d07ece2eaf34f019bae5eb77b6d6d1ff186761d48c095a8bc0 done
+#13 exporting config sha256:c54ac794476b08d1e82160d8d6cfc26319cc52a4a1f2a018d6d75aee28b9c210 done
+#13 exporting attestation manifest sha256:2c9da2154ca6b336d1ae4f1d820a23823f57f0be26fc787a51d4fee872ecda46 0.0s done
+#13 exporting manifest list sha256:4f33495c5189dbc1878fb5b6a0b41fceaabc735ed8e824b3899abf017ce62fbf done
+#13 naming to docker.io/library/adce_cleancheck3-api:latest done
+#13 unpacking to docker.io/library/adce_cleancheck3-api:latest 0.1s done
+#13 DONE 0.3s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image adce_cleancheck3-api Built 
+=== make api-image-offline exit 0 in 7 s
+=== docker compose up -d --no-build --wait
+=== docker compose up -d --no-build --wait exit 0 in 7 s
+=== make demo
+python -u demo/demo.py
+ADCE demonstration. All data is synthetic.
+
+==============================================================================
+STEP 1. From empty volumes: reset, up, migrate, seed, test
+==============================================================================
+  Images are prebuilt; --no-build means no network is needed.
+
+  $ docker compose down -v
+    ok, 1.4s
+  $ docker compose up -d --no-build --wait
+    ok, 6.8s
+  $ make migrate
+    ok, 3.8s
+  $ make seed
+    ok, 12.4s
+  $ python -m pytest tests/unit tests/adversarial tests/integration -q -p no:cacheprovider
+    ok, 102.6s
+  808 passed, 1 warning in 101.18s (0:01:41)
+
+==============================================================================
+STEP 2. Same SQL, two purposes
+==============================================================================
+  Principal fixture-active@testcm: consent for LOAN_ASSESSMENT only.
+  lineage = bcb88634-48d1-4de2-892b-360e49853c6b
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=57 first_txn=1 total=1432461.11
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) AS rows, min(txn_id) AS first_txn, sum(amount) AS total
+           FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  rows=0 first_txn=None total=None
+
+
+==============================================================================
+STEP 3. No purpose declared: zero rows, no error
+==============================================================================
+  role:    adce_app
+  purpose: none declared (current_setting returns None)
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows of the whole table, no error: fail closed
+
+
+==============================================================================
+STEP 4. The table owner is filtered too; the superuser is not
+==============================================================================
+  app.txn is owned by adce_owner; relforcerowsecurity = True
+  role:    adce_owner
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  0 rows: the owner's exemption is removed by FORCE
+
+  role:    postgres
+  purpose: none
+  sql:     SELECT count(*) FROM app.txn
+  result:  9443 rows. rolsuper = True: a superuser bypasses row-level security.
+           Known limitation, stated in the report; the application never connects as one.
+
+
+==============================================================================
+STEP 5. Supersession narrows purposes without rewriting a row
+==============================================================================
+  The two artefacts are written directly by the superuser, standing in for the
+  Consent Manager, so this step needs only the database (signed ingestion over HTTP
+  is the page's ingestion panel and make smoke-http). The governed rows are written once.
+
+  artefact 1 = 77670de1-809d-4049-9747-d168bafc7f0c: LOAN_ASSESSMENT + CROSS_SELL
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  artefact 2 = a486b415-0d6a-4a5e-b0c0-961cefe64729: supersedes artefact 1, LOAN_ASSESSMENT only
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  3 rows
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     SELECT count(*) FROM app.txn WHERE lineage_id = %(lineage)s
+  result:  0 rows
+
+  txn_id  xmin before -> after   ctid before -> after   artefact_id tag
+  9510      8665 -> 8665       (151,1) -> (151,1)    77670de1-809d-4049-9747-d168bafc7f0c
+  9511      8666 -> 8666       (151,2) -> (151,2)    77670de1-809d-4049-9747-d168bafc7f0c
+  9512      8667 -> 8667       (151,3) -> (151,3)    77670de1-809d-4049-9747-d168bafc7f0c
+
+  unchanged: True. No row was rewritten; the rows still name artefact 1,
+  and the policy follows the lineage to its ACTIVE artefact.
+
+==============================================================================
+STEP 6. Insert into a lineage that does not cover the declared purpose
+==============================================================================
+  fixture-active@testcm's lineage covers LOAN_ASSESSMENT only. account = 1
+
+  role:    adce_app
+  purpose: CROSS_SELL
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', 'bcb88634-48d1-4de2-892b-360e49853c6b', 'bcb88634-48d1-4de2-892b-360e49853c6b')
+  result:  REFUSED, SQLSTATE 42501: new row violates row-level security policy for table "txn"
+
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     INSERT INTO app.txn (account_id, amount, txn_time, merchant_category, artefact_id, lineage_id)
+           VALUES (1, 999.00, now(), 'TRAVEL', 'bcb88634-48d1-4de2-892b-360e49853c6b', 'bcb88634-48d1-4de2-892b-360e49853c6b')
+  result:  inserted 1 row (the non-vacuity check; rolled back)
+
+
+==============================================================================
+STEP 7. The lifecycle role: erases withdrawn data only, reads no personal data
+==============================================================================
+  withdrawn lineage bebe8225-35f9-4024-9e7c-98de1a0e3504 (fixture-withdrawn@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 12, 'loan_application': 0, 'account': 1, 'customer': 1}  (rolled back, so the demo can be rerun)
+
+  active lineage bcb88634-48d1-4de2-892b-360e49853c6b (fixture-active@testcm)
+  role:    adce_lifecycle
+  purpose: none (the role has none)
+  sql:     DELETE FROM app.<table> WHERE lineage_id = %(lineage)s   -- txn, loan, account, customer
+  result:  {'txn': 0, 'loan_application': 0, 'account': 0, 'customer': 0}  (rolled back, so the demo can be rerun)
+
+  role:    adce_lifecycle
+  purpose: none
+  sql:     SELECT full_name, phone FROM app.customer LIMIT 1
+  result:  REFUSED, SQLSTATE 42501: permission denied for table customer
+
+
+==============================================================================
+STEP 8. A5b: switching purpose row by row inside one statement
+==============================================================================
+  LOAN_ASSESSMENT-only lineage bcb88634-48d1-4de2-892b-360e49853c6b
+  CROSS_SELL-only lineage      082998e9-9d6a-4916-8dc6-94ba261d2f6d
+  The statement flips app.purpose on every row it evaluates.
+
+  BEFORE the fix: set_config granted back, inside a rolled-back transaction
+  role:    adce_app (+ set_config)
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  reached ['cross-sell lineage', 'loan lineage']: one statement, rows under two purposes
+
+  AFTER the fix, as deployed: runtime roles cannot execute set_config
+  role:    adce_app
+  purpose: LOAN_ASSESSMENT
+  sql:     SELECT DISTINCT lineage_id FROM app.txn
+           WHERE lineage_id IN (%(loan)s, %(cross)s)
+             AND set_config('app.purpose',
+                   CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
+                        ELSE 'LOAN_ASSESSMENT' END, true) IS NOT NULL
+  result:  REFUSED, SQLSTATE 42501: permission denied for function set_config
+
+
+==============================================================================
+STEP 9. The policy's artefact lookup: index-only scan, zero heap fetches
+==============================================================================
+  VACUUM (ANALYZE) first, so the visibility map is current: the best case,
+  stated as such (EVALUATION_V2.md). No timings are claimed here.
+
+  role: adce_app   purpose: LOAN_ASSESSMENT
+  sql:  EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF) SELECT count(*) FROM app.txn
+
+     Aggregate (actual rows=1 loops=1)
+       ->  Seq Scan on txn (actual rows=4020 loops=1)
+             Filter: (((clock_timestamp() - transaction_timestamp()) < make_interval(0, 0, 0, 0, 0, 0, (COALESCE((NULLIF(current_setting('app.max_stale_seconds'::text, true), ''::text))::integer, 5))::double precision)) AND EXISTS(SubPlan 1))
+             Rows Removed by Filter: 5423
+             SubPlan 1
+               ->  Nested Loop (actual rows=0 loops=9443)
+                     Join Filter: (ap.artefact_id = a.artefact_id)
+                     ->  Nested Loop (actual rows=1 loops=9443)
+  >>                       ->  Index Only Scan using consent_artefact_one_active_per_lineage on consent_artefact a (actual rows=1 loops=9443)
+                                 Index Cond: (lineage_id = txn.lineage_id)
+                                 Filter: ((clock_timestamp() >= consent_start) AND (clock_timestamp() < consent_expiry) AND ((txn.collected_at + make_interval(0, 0, 0, data_life_days, 0, 0, '0'::double precision)) > clock_timestamp()))
+                                 Rows Removed by Filter: 0
+  >>                             Heap Fetches: 0
+  >>                       ->  Index Only Scan using artefact_category_pkey on artefact_category ac (actual rows=1 loops=6489)
+                                 Index Cond: ((artefact_id = a.artefact_id) AND (category_code = 'BANK_TRANSACTIONS'::text))
+  >>                             Heap Fetches: 0
+  >>                 ->  Index Only Scan using artefact_purpose_pkey on artefact_purpose ap (actual rows=1 loops=6489)
+                           Index Cond: ((artefact_id = ac.artefact_id) AND (purpose_code = current_setting('app.purpose'::text, true)))
+  >>                       Heap Fetches: 0
+
+==============================================================================
+Done: steps 1 to 9 in 128s
+=== make demo exit 0 in 129 s
+=== make smoke-http
+python -u demo/smoke_http.py
+PASS  GET /v1/health is 200 with every policy verified  (200 {'status': 'ok', 'postgres': 'up', 'mongo': 'up', 'pendingErasureTasks': 16, 'verifiedPolicies': 28, 'unverifiedPolicies': 0, 'failedVerifications': 0})
+PASS  POST /v1/artefacts, signed: 201  (201 {'artefactId': '5f0a8f24-3328-458e-8eda-960d77704df3', 'status': 'ACTIVE', 'sourceDocId': '5f0a8f24-3328-458e-8eda-960d77704df3', 'contentDigest': '3f3255e12284e1f175bb40dbc4f3716f18b84289ea98866733d2161a6fc684b7', 'lineageId': '5f0a8f24-3328-458e-8eda-960d77704df3'})
+PASS  GET /v1/artefacts/{id}/raw returns the exact bytes sent, byte for byte  (200, 965 bytes back, 965 sent)
+PASS  POST the same bytes again: 200 duplicate  (200 {'artefactId': '5f0a8f24-3328-458e-8eda-960d77704df3', 'status': 'ACTIVE', 'duplicate': True, 'contentDigest': '3f3255e12284e1f175bb40dbc4f3716f18b84289ea98866733d2161a6fc684b7'})
+PASS  POST a tampered copy: 422 SIGNATURE_INVALID, not stored  (422 {'error': 'SIGNATURE_INVALID', 'detail': 'signature does not verify', 'step': 6, 'traceId': '1f7eea7f-8c39-40c9-a302-558a876ebcd2'})
+PASS  POST /v1/artefacts/{id}/withdraw: 202  (202 {'artefactId': '5f0a8f24-3328-458e-8eda-960d77704df3', 'status': 'WITHDRAWN', 'withdrawalId': 'd9f7dcd7-d524-41a3-b15b-33036e73d5a4', 'excludedAt': '2026-11-21T16:10:46.919421+00:00', 'erasureTaskId': 31, 'dueAt': '2026-11-21T16:10:46.919066+00:00', 'keyDestruction': {'status': 'no key'}, 'auditAnchor': {'status': 'anchored', 'chainPosition': 226, 'headHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'anchoredAt': '2026-11-21T16:10:46.950196Z', 'reason': 'withdrawal'}})
+PASS  the withdrawal's response carries an anchor written before it responded  ({'status': 'anchored', 'chainPosition': 226, 'headHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'anchoredAt': '2026-11-21T16:10:46.950196Z', 'reason': 'withdrawal'})
+PASS  after the withdrawal the lineage has no ACTIVE artefact  (0 active)
+PASS  POST /v1/audit/verify: 200, valid, every event checked  (200 {'entriesChecked': 226, 'valid': True, 'latestEventId': 407, 'latestHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'anchors': {'valid': True, 'anchored': True, 'anchorsChecked': 1, 'rejectedAnchors': 0, 'chain': {'entriesChecked': 226, 'valid': True, 'latestEventId': 407, 'latestHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206'}, 'entriesInChain': 226, 'lastAnchor': {'chainPosition': 226, 'headHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'anchoredAt': '2026-11-21T16:10:46.950196Z', 'reason': 'withdrawal'}, 'entriesAfterLastAnchor': 0}})
+PASS  POST /v1/audit/verify: the anchors are valid and the withdrawal's anchor is the last  ({'valid': True, 'anchored': True, 'anchorsChecked': 1, 'rejectedAnchors': 0, 'chain': {'entriesChecked': 226, 'valid': True, 'latestEventId': 407, 'latestHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206'}, 'entriesInChain': 226, 'lastAnchor': {'chainPosition': 226, 'headHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'anchoredAt': '2026-11-21T16:10:46.950196Z', 'reason': 'withdrawal'}, 'entriesAfterLastAnchor': 0})
+PASS  GET /v1/audit/head: 200, equal to the head the trigger recorded  (200 {'latestEventId': 407, 'latestHash': '48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206', 'valid': True, 'generatedAt': '2026-11-21T16:10:47+00:00'})
+11 of 11 checks passed against http://127.0.0.1:8000
+=== make smoke-http exit 0 in 1 s
+=== make verify (verifier, mutations, chain, anchors, seal-check)
+python -m adce.verifier.verify
+app.account           adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 10 ms
+app.account           adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 8 ms
+app.account           adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 9 ms
+app.account           adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 9 ms
+app.account           adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.account           adce_auditor    SELECT USING      read_as_of FAITHFUL         over=unsat under=unsat 10 ms
+app.account           adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.account           adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.customer          adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 8 ms
+app.customer          adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 9 ms
+app.customer          adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 9 ms
+app.customer          adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 11 ms
+app.customer          adce_auditor    SELECT USING      read_as_of FAITHFUL         over=unsat under=unsat 11 ms
+app.customer          adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.customer          adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 9 ms
+app.loan_application  adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 9 ms
+app.loan_application  adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 9 ms
+app.loan_application  adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 8 ms
+app.loan_application  adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.loan_application  adce_auditor    SELECT USING      read_as_of FAITHFUL         over=unsat under=unsat 8 ms
+app.loan_application  adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 6 ms
+app.loan_application  adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_app        SELECT USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.txn               adce_app        INSERT WITH CHECK create   FAITHFUL         over=unsat under=unsat 8 ms
+app.txn               adce_app        UPDATE USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.txn               adce_app        UPDATE WITH CHECK read     FAITHFUL         over=unsat under=unsat 8 ms
+app.txn               adce_app        DELETE USING      read     FAITHFUL         over=unsat under=unsat 8 ms
+app.txn               adce_auditor    SELECT USING      read_as_of FAITHFUL         over=unsat under=unsat 9 ms
+app.txn               adce_lifecycle  SELECT USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+app.txn               adce_lifecycle  DELETE USING      erasable FAITHFUL         over=unsat under=unsat 5 ms
+z3 5.3.3; 32 clauses; 255 ms
+python -m adce.verifier.mutate --report
+17 compiler mutations plus 6 artefact mutations, of which 20 implemented (14 compiler, 6 artefact) and 3 deferred to Tier 3. Detected: 20 of 20. Solver: z3 5.3.3.
+
+| Mutation | What changes | Expected | Observed | Detected | Solver ms | Counterexample or detail |
+|---|---|---|---|---|---|---|
+| M1 | drop the status_active conjunct | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 31 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status WITHDRAWN, window t+0s to t+1s, data life 1 days; row collected at t+0s |
+| M2 | drop the purpose_in_set conjunct | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 30 | row of app.txn with lineage id1; no purpose declared; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t+0s |
+| M3 | drop within_data_life | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 27 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86400s |
+| M4 | <= instead of < on consent_expiry | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 25 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t-1s to t+0s, data life 1 days; row collected at t+0s |
+| M5 | compare against the wrong artefact column | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 39 | row of app.txn with lineage id1; purpose 'A'; artefact id1 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t+0s |
+| M6 | spurious extra conjunct amount > 0 | UNDER_PERMISSIVE | UNDER_PERMISSIVE | yes | 22 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s |
+| M7 | NULL purpose matches everything | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 26 | row of app.txn with lineage id1; no purpose declared; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t+0s |
+| M8 | OR where AND is required between conjuncts | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 13 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status WITHDRAWN, window t+17s to t+18s, data life 19 days; row collected at t+0s |
+| M9 | consent start without expiry | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 27 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t-1s to t+0s, data life 1 days; row collected at t-86399s |
+| M10 | data life in hours rather than days | UNDER_PERMISSIVE | UNDER_PERMISSIVE | yes | 26 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s |
+| M11 | drop the within_stale_bound conjunct (F1) | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 29 | row of app.txn with lineage id1; purpose 'A'; artefact id2 in lineage id1, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s |
+| M15 | honour app.as_of for adce_app (its read policy becomes the auditor's) | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 36 | row of app.txn with lineage id1; purpose '!0!'; artefact id2 in lineage id3, status WITHDRAWN, window t+18s to t+19s, data life 20 days; row collected at t+1s |
+| M16 | drop the evidence conjunct (condition 7) from create | OVER_PERMISSIVE | OVER_PERMISSIVE | yes | 26 | row of app.txn with lineage id2; purpose 'A'; artefact id3 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t+0s |
+| M17 | apply the evidence conjunct to UPDATE as well | UNDER_PERMISSIVE | UNDER_PERMISSIVE | yes | 20 | row of app.txn with lineage id2; purpose 'A'; artefact id3 in lineage id2, status ACTIVE, window t+0s to t+1s, data life 1 days; row collected at t-86399s |
+| A1 | add a purpose never granted (V4) | SIGNATURE_INVALID at step 6 | SIGNATURE_INVALID at step 6 | yes |  |  |
+| A2 | extend expiry past the signed value (V6b) | SIGNATURE_INVALID at step 6 | SIGNATURE_INVALID at step 6 | yes |  |  |
+| A3 | artefact whose purpose set is empty | 0 rows visible under every purpose | 0 of 113 rows visible under every purpose | yes |  |  |
+| A4 | consent_expiry <= consent_start (V26, and the database CHECK) | SCHEMA_INVALID at step 3; database refuses | SCHEMA_INVALID at step 3; database refused: CheckViolation | yes |  |  |
+| A5 | lineage_id not its own and no supersedes | database refuses | database refused: CheckViolation | yes |  |  |
+| A6 | two ACTIVE artefacts in one lineage, inserted directly | database refuses | database refused: UniqueViolation | yes |  |  |
+| M12 | drop the retention NOT EXISTS | OVER_PERMISSIVE | deferred to Tier 3 (F4 not built) | n/a | | |
+| M13 | intersect purposes across issuers instead of union | UNDER_PERMISSIVE | deferred to Tier 3 (F4 not built) | n/a | | |
+| M14 | retention maximum instead of minimum | OVER_PERMISSIVE | deferred to Tier 3 (F4 not built) | n/a | | |
+python -m adce.audit.chain verify
+{
+  "entriesChecked": 226,
+  "valid": true,
+  "latestEventId": 407,
+  "latestHash": "48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206"
+}
+python -m adce.audit.anchor verify
+{
+  "valid": true,
+  "anchored": true,
+  "anchorsChecked": 1,
+  "rejectedAnchors": 0,
+  "chain": {
+    "entriesChecked": 226,
+    "valid": true,
+    "latestEventId": 407,
+    "latestHash": "48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206"
+  },
+  "entriesInChain": 226,
+  "lastAnchor": {
+    "chainPosition": 226,
+    "headHash": "48417caf5a584fa7c900fb0d3709e5d67c626f65bd5fd61d98534bab3b0ad206",
+    "anchoredAt": "2026-11-21T16:10:46.950196Z",
+    "reason": "withdrawal"
+  },
+  "entriesAfterLastAnchor": 0
+}
+python -m adce.seal.analyser check
+constraint channels: sealed
+=== make verify (verifier, mutations, chain, anchors, seal-check) exit 0 in 5 s
+=== git status in the clone
+?? docs/evidence/2026-11-21_mutations.json
+?? docs/evidence/2026-11-21_mutations.md
+=== done
