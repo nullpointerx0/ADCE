@@ -24,3 +24,5 @@ Preliminary: one machine, one client, one run per arm. Median client-side millis
 - **The full suite against the change:** with `semantics.NOW` changed in the code, 15 tests fail, 699 pass and 5 error (`suite_on_changed_predicate.txt`): the installed-text test, the health and verification counts, the compiler mutation tests M6, M10 and M17, and the verifier and semantics unit tests. The change was reverted; the suite passes on `main`.
 
 What this does not show: why the planner keeps the SubPlan (not examined); any other predicate shape; whether another form of the lookup would change the plan (not tried, not claimed).
+
+**A side effect of the install attempt, noted.** The refused installation is recorded as the most recent installation attempt, so the health counts read 0 verified policies until a successful install: two health tests failed on the working database until `make migrate` was run again (then 713 tests passed). The harness itself leaves nothing behind (`tests/integration/test_s1_rolls_back.py`); only the deliberate install attempt did. CI starts from a fresh database and is unaffected.
