@@ -301,3 +301,37 @@ def test_result_tables_over_five_rows_offer_the_rest_behind_a_control():
     assert "function limitRows" in text and "Show all ${rows.length} rows" in text
     for call in ('limitRows($("#s-out"))', "limitRows(out)", 'limitRows($("#b-out"))'):
         assert call in text, call
+
+
+def test_status_is_a_built_measured_cut_table_that_agrees_with_the_readme():
+    text = PAGE.read_text(encoding="utf-8")
+    table = re.search(r'<table class="status">.*?</table>', text, re.DOTALL).group(0)
+    assert [h for h in re.findall(r'<th scope="row">(\w+)</th>', table)] == ["Built", "Measured", "Cut"]
+    readme = (PAGE.parents[2] / "README.md").read_text(encoding="utf-8")
+    for token in ("28 policies", "20 of 20", "120 of 120", "F4", "compile queue", "arm 4", "E5 complexity sweep"):
+        assert token in readme, token
+    for claim in ("28 policies", "20 of 20", "120 of 120", "F4", "compile queue", "arm 4", "E5 complexity sweep"):
+        assert claim in table, claim
+    cut = table[table.index(">Cut<") :]
+    assert cut.count("<li>") == 4 and all(":" in li for li in re.findall(r"<li>(.*?)</li>", cut))  # each cut has its one-line reason
+
+
+def test_the_attack_matrix_is_a_coloured_grid_with_the_full_table_collapsed():
+    text = PAGE.read_text(encoding="utf-8")
+    assert 'class="e1grid"' in text and "`${d.passed}/${d.total} passed`" in text
+    assert 'id="d-e1"' in text and "Full table, ${d.total} cells" in text
+    for state in ("blocked", "visible", "failed"):
+        assert f"table.e1grid td.{state}" in text  # colour for state only, with the word in the cell
+
+
+def test_preliminary_single_machine_is_said_once_in_the_methodology_note_and_reference_is_collapsed():
+    text = PAGE.read_text(encoding="utf-8")
+    assert len(re.findall(r"[Pp]reliminary", text)) == 1 and "Preliminary, single machine" in text
+    assert re.search(r'<details class="more" id="scripts"', text) and 'id="d-method"' in text
+    assert "What this shows" not in text and "What to do" not in text and 'class="tag try"' not in text and ">Try it<" not in text
+    assert "Evidence, read only" not in text
+
+
+def test_a_link_to_a_demo_inside_collapsed_details_opens_it():
+    text = PAGE.read_text(encoding="utf-8")
+    assert "revealResult(id)" in text and "else if (id && document.getElementById(id))" in text
