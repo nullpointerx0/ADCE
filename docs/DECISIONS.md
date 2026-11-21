@@ -185,6 +185,8 @@ A leaves a plaintext identifier sitting in a table after the system has claimed 
    - **Privilege.** `adce_lifecycle` has no access to `data_principal` today (migration 012). The rewrite is an `UPDATE` whose `SET` expression reads `cm_handle`, and that requires `SELECT` on the column it reads, so M4 grants `adce_lifecycle` `SELECT` and `UPDATE` on `data_principal.cm_handle` only, column-scoped, and nothing else on that table. Invariant tests pin the role's consent access to an explicit list; M4 extends the list by exactly that column.
    - **Pepper source.** A session setting, `SET LOCAL adce.pepper = '<value>'`, issued by the worker inside the erasure transaction from its environment, and read in the rewrite with `current_setting('adce.pepper')`. Never stored in a table, never a database default, never in a migration. The same shape as F3's key handling.
    - **The honest limitation.** The worker process holds the pepper. Anyone who can read that process's environment, or a superuser who can watch its session, can compute the mapping. The value also travels in the text of a `SET LOCAL` statement, so `log_statement` must stay `none` (as `docker-compose.yml` sets it): statement logging at `ddl` or `all` would write the pepper into the server log.
+   **Amended 2026-11-21 (gate decision G2-15).** The privilege plan above is too narrow to work: an `UPDATE ... WHERE principal_id = ...` must read `principal_id`, and PostgreSQL requires SELECT on every column a WHERE clause reads. `adce_lifecycle` therefore gets `SELECT (principal_id, cm_handle)` and `UPDATE (cm_handle)` on `consent.data_principal`, column-scoped, and nothing else on that table; `principal_id` is an internal key, not personal data. The worker learns which principal from the erasure task itself: `adce_ingest` writes the principal's id into the `erasure_task` row at withdrawal, so the worker needs no new read on `consent_artefact`. A test shows the update works with exactly these columns, and an invariant check pins the column list.
+   **Verified 2026-11-21: pg_cron runs jobs as `adce_lifecycle`.** A probe job scheduled by `adce_lifecycle` (`SELECT count(*) FROM app.txn`, every minute) ran six times between 00:10 and 00:15 UTC, each `succeeded` with `username = adce_lifecycle` in `cron.job_run_details`, and was then unscheduled. The expiry and data-life sweeps may therefore run on pg_cron. The erasure worker stays a Python process, because it holds the pepper, which must never reach the database.
 2. `processing_log.query_fingerprint` stores a hash of the normalised query shape with all literals stripped before hashing, not the query text.
    **Erasure records, settled 2026-11-01.** The minimal record retained after erasure identifies what was erased by a digest over identifiers only, `hmac(table || primary key || lineage_id, :pepper, 'sha256')`, never over row contents. Two reasons. Contents would force `adce_lifecycle`'s column-scoped SELECT (D1) to widen to the personal-data columns, losing the guarantee that the erasure role cannot see personal data. And nothing in the report needs contents: the record shows that processing happened and that erasure occurred, which needs identity, not values. The digest is peppered rather than a plain hash because artefact rows are retained (point 3), so an unpeppered digest of a `lineage_id` could be reversed by hashing every retained artefact id, which would be a linkage to the principal reversible without the pepper.
 3. The raw MongoDB document is retained unchanged. This is deliberate and is the single clearest statement of the tension: the Act requires both erasure of personal data and retention of records of processing, and consent evidence is the record. Say that in the limitations rather than pretending it resolves.
@@ -343,4 +345,40 @@ P, the policy side of the proof, is the policy as PostgreSQL stores it: read bac
 4. Unchanged: installation is not an online operation, and now holds its locks for the length of the proof as well (about 0.2 seconds of solver time for all 24 policies on 2026-11-20).
 
 The solver is pinned to `z3-solver==5.3.3.0`, released 2026-10-29, rather than the newest release (5.4.1.0, released 2026-11-11), so that the pinned version had been public for more than two weeks; the version is recorded with every verification result.
+
+## Gate decisions, 2026-11-21
+
+Answered on 2026-11-20 and 2026-11-21, recorded here before the Phase 3 work that depends on them.
+
+### G2-9. When a local result differs from CI: read, then ask
+
+On 2026-11-20 the first local run gave `1 failed, 413 passed` where CI gave 414. The rule followed, and kept: stop, read the cause, report it, and ask before changing anything. The cause was an untracked local note (`.ai/handoff.md`) quoting the name of the pre-M6 bypass flag, which the guard test scanned; the note was reworded on request and the run gave `414 passed`. The guard test was later rewritten (Phase 2) to check that the bypass is gone, and it skips local tooling folders (`.ai/`, `.claude/`, `.obsidian/`), so a local note cannot break it again.
+
+### G2-10. Schema patterns refuse a trailing newline by themselves
+
+Every pattern in the JSON schemas ends `$(?!\n)`. In ECMA-262, the dialect JSON Schema specifies, `$` already means end of input; in Python's `re`, which the validator uses, `$` also matches before a final newline. `\A` and `\Z` were rejected because ECMA-262 reads `\Z` as the letter Z, which would make every other validator reject every valid document; `fullmatch` cannot be written in a schema. Recorded in SIGNING.md section 6a item 10 (commit `35f8e2c`).
+
+### G2-11. "Physically erased" is measured twice
+
+L3a, the primary erasure metric: the governed rows are deleted and the deletion committed, so no transaction can see them. L3b: VACUUM has removed the dead tuples from the heap. If time is short, L3b is dropped to a stated limitation, not reported as measured. WAL retention, backups and replicas remain out of scope (PRD section 7).
+
+### G2-12. A dedicated ingestion role
+
+Ingestion connects as `adce_ingest` (migration 022): not the owner, not a superuser, no `BYPASSRLS`, no access to schema `app`. It may read the signing registry and reference data, read and insert principals, artefacts and their purpose and category rows, update only `consent_artefact.status`, and insert audit events and erasure tasks. Chosen over running ingestion as the owner, whose power includes dropping policies. Invariant tests pin its exact grants.
+
+### G2-13. The seed goes through ingestion in-process
+
+FIXES item 12: the seed signs each artefact and withdrawal and POSTs it to the FastAPI application in-process (the real route handlers, no network, no container rebuild). Governed rows are still loaded by the bootstrap superuser, the only role allowed to write historical `collected_at` (migration 018). One real HTTP smoke test against the running container is added with the demonstration.
+
+### G2-14. The signed format freezes in Phase 3
+
+After a last read of SIGNING.md, the format freezes when the seed first signs fixtures through ingestion. The freeze date and commit are recorded in SIGNING.md section 6a. From then on a format change is `adce-v2`, with new vectors.
+
+### G2-15. The erasure worker's access to principals
+
+See the dated amendment under D5: `SELECT (principal_id, cm_handle)` and `UPDATE (cm_handle)` on `consent.data_principal` only, the principal id carried in the erasure task, and pg_cron verified to run jobs as `adce_lifecycle`. If the column-scoped grant had not been enough, the work would have stopped for a decision rather than widening further.
+
+### Scope note: the audit hash chain starts in Phase 3
+
+Migration 023 builds the hash-chain trigger now (FIXES.md item 7), because Phase 3 writes the first consent events and a chain backfilled later would have a period in its own history when it was not a chain. The chain head lives in a one-row table updated under an advisory lock, and `UNIQUE (prev_hash)` makes a fork impossible. Verification endpoints, the head export and the group E attacks stay in Tier 2.
 

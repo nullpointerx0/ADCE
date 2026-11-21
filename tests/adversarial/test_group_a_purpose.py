@@ -121,7 +121,7 @@ def test_a5b_one_statement_cannot_reach_rows_under_two_purposes(app_conn, two_li
 
 
 @pytest.mark.attack("A5b")
-@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle", "adce_ingest"])
 def test_a5b_runtime_roles_cannot_change_a_setting_inside_a_statement(owner_conn, role):
     assert not owner_conn.execute(
         "SELECT has_function_privilege(%s, 'pg_catalog.set_config(text, text, boolean)', 'EXECUTE')",

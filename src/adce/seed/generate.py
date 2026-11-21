@@ -449,6 +449,9 @@ def load(ds: Dataset, dsn: str) -> dict[str, int]:
             conn.execute(f"CREATE TEMP TABLE kept_{table.split('.')[1]} ON COMMIT DROP AS"
                          f" SELECT * FROM {table} WHERE {keep}")
         conn.execute(TRUNCATE)
+        # The audit chain restarts with the log (migration 023): the next event
+        # is a genesis entry again.
+        conn.execute("UPDATE consent.audit_chain_head SET hash = repeat('0', 64), event_id = NULL")
         for table, column in KEPT.items():
             conn.execute(f"INSERT INTO {table} OVERRIDING SYSTEM VALUE"
                          f" SELECT * FROM kept_{table.split('.')[1]}")

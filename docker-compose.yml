@@ -41,6 +41,7 @@ services:
     build: .
     environment:
       PG_APP_DSN: postgresql://adce_app:${APP_PASSWORD:-devapp}@postgres:5432/adce
+      PG_INGEST_DSN: postgresql://adce_ingest:${INGEST_PASSWORD:-devingest}@postgres:5432/adce
       PG_OWNER_DSN: postgresql://adce_owner:${OWNER_PASSWORD:-devpassword}@postgres:5432/adce
       MONGO_URI: mongodb://mongo:27017/adce_evidence
       SOLVER_TIMEOUT_SECONDS: 30

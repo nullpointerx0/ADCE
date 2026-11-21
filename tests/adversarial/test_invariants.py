@@ -122,7 +122,7 @@ def test_3_every_app_table_has_indexed_artefact_fk(owner_conn):
     assert bad == [], f"(table, has_column, has_fk, has_leading_index): {bad}"
 
 
-@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle", "adce_ingest"])
 def test_4_runtime_roles_are_unprivileged_and_own_nothing(owner_conn, role):
     super_, bypass, createrole, createdb = owner_conn.execute(
         "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb"
@@ -355,7 +355,7 @@ def test_lifecycle_can_use_pg_cron(owner_conn):
     ).fetchone()[0]
 
 
-@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle"])
+@pytest.mark.parametrize("role", ["adce_app", "adce_lifecycle", "adce_ingest"])
 def test_13_runtime_roles_cannot_create_functions(owner_conn, role):
     # A function whose definition SETs app.purpose would change the purpose
     # for the call without set_config, reopening A5b. So no runtime role may
@@ -467,3 +467,48 @@ def test_7c_adce_app_insert_into_the_audit_log_is_refused(app_conn):
             " SELECT artefact_id, 'GRANTED', 'attacker', repeat('0', 64), repeat('f', 64)"
             " FROM consent.consent_artefact LIMIT 1"
         )
+
+
+INGEST_TABLE_GRANTS = {
+    # (table, privilege) pairs adce_ingest holds in schema consent (migration 022).
+    ("consent_manager", "SELECT"), ("data_fiduciary", "SELECT"), ("purpose", "SELECT"),
+    ("data_category", "SELECT"),
+    ("data_principal", "SELECT"), ("data_principal", "INSERT"),
+    ("consent_artefact", "SELECT"), ("consent_artefact", "INSERT"),
+    ("artefact_purpose", "SELECT"), ("artefact_purpose", "INSERT"),
+    ("artefact_category", "SELECT"), ("artefact_category", "INSERT"),
+    ("consent_event", "INSERT"),
+    ("erasure_task", "SELECT"), ("erasure_task", "INSERT"),
+}
+
+
+def test_ingest_role_holds_exactly_its_consent_grants(owner_conn):
+    rows = owner_conn.execute(
+        """
+        SELECT table_name, privilege_type FROM information_schema.role_table_grants
+        WHERE grantee = 'adce_ingest' AND table_schema = 'consent'
+        """
+    ).fetchall()
+    assert set(rows) == INGEST_TABLE_GRANTS
+    columns = owner_conn.execute(
+        """
+        SELECT table_name, column_name, privilege_type FROM information_schema.column_privileges
+        WHERE grantee = 'adce_ingest' AND table_schema = 'consent' AND privilege_type = 'UPDATE'
+        """
+    ).fetchall()
+    assert columns == [("consent_artefact", "status", "UPDATE")]
+
+
+def test_ingest_role_has_no_access_to_governed_tables(owner_conn):
+    rows = owner_conn.execute(
+        """
+        SELECT c.relname, p.privilege FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS p(privilege)
+        WHERE n.nspname = 'app' AND c.relkind = 'r'
+          AND has_table_privilege('adce_ingest', c.oid, p.privilege)
+        """
+    ).fetchall()
+    assert rows == []
+    assert not owner_conn.execute(
+        "SELECT has_schema_privilege('adce_ingest', 'app', 'USAGE')").fetchone()[0]

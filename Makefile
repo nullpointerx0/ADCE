@@ -7,15 +7,17 @@ POSTGRES_PASSWORD ?= devsuper
 OWNER_PASSWORD ?= devpassword
 APP_PASSWORD ?= devapp
 LIFECYCLE_PASSWORD ?= devlifecycle
+INGEST_PASSWORD ?= devingest
 SEED ?= 20261005
 PG_OWNER_DSN ?= postgresql://adce_owner:$(OWNER_PASSWORD)@localhost:5432/adce
 PG_APP_DSN ?= postgresql://adce_app:$(APP_PASSWORD)@localhost:5432/adce
 PG_LIFECYCLE_DSN ?= postgresql://adce_lifecycle:$(LIFECYCLE_PASSWORD)@localhost:5432/adce
+PG_INGEST_DSN ?= postgresql://adce_ingest:$(INGEST_PASSWORD)@localhost:5432/adce
 PG_SUPERUSER_DSN ?= postgresql://postgres:$(POSTGRES_PASSWORD)@localhost:5432/adce
 MONGO_URI ?= mongodb://localhost:27017/adce_evidence
 
-export POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD LIFECYCLE_PASSWORD SEED
-export PG_OWNER_DSN PG_APP_DSN PG_LIFECYCLE_DSN PG_SUPERUSER_DSN MONGO_URI
+export POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD LIFECYCLE_PASSWORD INGEST_PASSWORD SEED
+export PG_OWNER_DSN PG_APP_DSN PG_LIFECYCLE_DSN PG_INGEST_DSN PG_SUPERUSER_DSN MONGO_URI
 
 install:
 	python -m pip install -e ".[dev]"
