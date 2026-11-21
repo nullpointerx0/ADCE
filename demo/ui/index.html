@@ -202,7 +202,7 @@
       as the table owner and inside a transaction that is always rolled back, edits one entry and verifies again.
       A second rolled-back edit also recomputes that entry's own hash.</p>
     <div class="row"><button id="a-run">Verify and tamper</button><span class="small" id="a-status" aria-live="polite"></span></div>
-    <div id="a-out"></div>
+    <div id="a-out" aria-live="polite"></div>
   </section>
 
   <section id="results">
@@ -217,7 +217,7 @@
       security does not filter. Then the same statement, <code translate="no">SELECT count(*) FROM app.txn</code>,
       as <code translate="no">adce_app</code> under each declared purpose: rows visible beside rows that exist.</p>
     <div class="row"><button id="s-run">Count again</button><span class="small" id="s-status" aria-live="polite"></span></div>
-    <div id="s-out"></div>
+    <div id="s-out" aria-live="polite"></div>
   </section>
 
   <section id="ask">
@@ -511,6 +511,7 @@ async function e1() {
 }
 
 /* Scale */
+const PCT = new Intl.NumberFormat("en", {style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1});
 async function scale() {
   const b = $("#s-run");
   b.disabled = true; $("#s-status").textContent = "Counting…";
@@ -519,10 +520,10 @@ async function scale() {
     if (d.error) throw new Error(d.error);
     const t = d.totals, total = d.states.reduce((a, s) => a + s.principals, 0);
     const states = d.states.map((s) => `<tr><td>${esc(s.state)}</td><td class="num">${s.principals.toLocaleString("en")}</td>` +
-      `<td class="num">${(100 * s.principals / total).toFixed(1)}%</td></tr>`).join("");
+      `<td class="num">${PCT.format(s.principals / total)}</td></tr>`).join("");
     const purposes = d.purposes.map((p) => `<tr><td translate="no">${esc(p.purpose)}</td>` +
       `<td class="num">${p.visible.toLocaleString("en")}</td><td class="num">${p.exist.toLocaleString("en")}</td>` +
-      `<td class="num">${(100 * p.visible / p.exist).toFixed(1)}%</td><td class="num">${fmt(p.elapsed_ms, 1)}</td></tr>`).join("");
+      `<td class="num">${PCT.format(p.visible / p.exist)}</td><td class="num">${fmt(p.elapsed_ms, 1)}</td></tr>`).join("");
     $("#s-out").innerHTML =
       `<p class="say">${d.seed === "large" ? "Large seed" : "Default seed"} loaded: ${t.principals.toLocaleString("en")} people,
         ${t.artefacts.toLocaleString("en")} artefacts, ${t.txn.toLocaleString("en")} transactions, ${t.account.toLocaleString("en")} accounts,
