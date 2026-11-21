@@ -7,10 +7,12 @@
 <title>ADCE, Live in the Database</title>
 <style>
   :root {
-    --ground: #f1f4f2; --surface: #ffffff; --ink: #18221f; --muted: #4a5853; --rule: #c6d0ca;
-    --visible: #2d6a4f; --visible-bg: #dcebe2; --stale: #8a5200; --stale-bg: #fbe9c8;
-    --refused: #7b2d6b; --refused-bg: #f2e0ee; --action: #25479a; --action-dark: #1c3a80;
-    --try-edge: #6d8bc6; --try-tint: #eaf0fb; --code: #e6ebe8;
+    /* Allowed (rows visible) is teal, blocked (zero rows, refused, broken) is crimson, everywhere. Amber is only
+       for a reader that still sees rows it should not. Actions are ink, so no button competes with those meanings. */
+    --ground: #f5f6f8; --surface: #ffffff; --ink: #111b26; --muted: #46566a; --rule: #cfd7e0;
+    --visible: #0a6a73; --visible-bg: #dbeff1; --stale: #8a5200; --stale-bg: #fbe9c8;
+    --refused: #a3203c; --refused-bg: #f9e2e7; --action: #16283d; --action-dark: #0b1624;
+    --try-edge: #aeb9c6; --try-tint: #eef2f6; --code: #e8ecf0;
     /* No web fonts: the page makes no external requests. Atkinson is used where installed. */
     --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
     --mono: "Atkinson Hyperlegible Mono", ui-monospace, Consolas, monospace;
@@ -23,7 +25,7 @@
   body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 var(--sans); }
   a { color: var(--action); text-underline-offset: 2px; }
   a:hover { color: var(--action-dark); }
-  :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
   code, pre, .num { font-family: var(--mono); }
   code { font-size: .92em; background: var(--code); padding: 0 .25em; border-radius: 3px; overflow-wrap: anywhere; }
   .ic { width: 20px; height: 20px; flex: none; }
@@ -96,7 +98,7 @@
   button, select { font: inherit; font-size: 16px; }
   button { padding: 9px 16px; border-radius: 8px; border: 2px solid var(--action); background: var(--action);
            color: #fff; cursor: pointer; font-weight: 700; min-height: 44px;
-           touch-action: manipulation; -webkit-tap-highlight-color: rgba(37, 71, 154, .2); }
+           touch-action: manipulation; -webkit-tap-highlight-color: rgba(22, 40, 61, .2); }
   button:hover:not(:disabled) { background: var(--action-dark); border-color: var(--action-dark); }
   button.quiet { background: var(--surface); color: var(--action); }
   button.quiet:hover:not(:disabled) { background: var(--try-tint); }
@@ -144,8 +146,6 @@
   .count.some { color: var(--visible); } .count.zero { color: var(--refused); }
 
   /* The withdrawal timeline: the one bold element on the page. */
-  #withdraw .shows { font-size: 22px; line-height: 1.35; font-weight: 800; max-width: 36ch; }
-  #withdraw .shows b { display: block; font-size: 15px; font-weight: 700; color: var(--muted); }
   .lanes { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(4, minmax(110px, 1fr));
            gap: 6px; margin: 4px 0 12px; min-width: 640px; }
   .lanes .head { font-size: 14px; color: var(--muted); padding: 0 4px 4px; align-self: end; }
@@ -173,6 +173,44 @@
   ul.limits { max-width: 72ch; padding-left: 20px; }
   ul.limits li { margin: 0 0 8px; }
   .warn { background: var(--refused-bg); color: var(--refused); padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+
+  /* The hero is the demonstration itself: one statement, two applications, two answers. */
+  .hero { margin: 0 0 24px; }
+  .hero h1 { max-width: 46ch; font-size: clamp(27px, 2.5vw, 36px); line-height: 1.15; margin: 0 0 12px; }
+  .hero-sql { margin: 0 0 14px; }
+  .hero-sql figcaption { font-size: 15px; color: var(--muted); margin: 0 0 4px; }
+  .hero-sql pre { margin: 0; max-height: none; font-size: 14.5px; padding: 8px 14px; }
+  .hero-apps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin: 0 0 12px; }
+  .appcard { background: var(--surface); border: 1px solid var(--rule); border-top-width: 8px; border-radius: 8px;
+             padding: 14px 18px 16px; min-width: 0; }
+  .appcard.allowed { border-top-color: var(--visible); }
+  .appcard.blocked { border-top-color: var(--refused); }
+  .appcard h2 { font-size: 20px; margin: 0 0 2px; }
+  .appcard .purpose { margin: 0 0 6px; font-size: 15px; color: var(--muted); }
+  .appcard .big { font: 800 64px/1 var(--sans); margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  .appcard .big span { font-size: 22px; font-weight: 700; margin-left: .1em; }
+  .appcard.allowed .big { color: var(--visible); } .appcard.blocked .big { color: var(--refused); }
+  .appcard table { margin-top: 8px; }
+  .appcard .nothing { margin: 8px 0 0; color: var(--muted); }
+  .hero .lede { margin-top: 14px; }
+
+  .story > h2.part { margin-top: 36px; }
+  .story-lede { max-width: 70ch; margin: 0 0 14px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 3px solid var(--ink); margin: 0 0 0; }
+  .tabs button.tab { background: transparent; color: var(--ink); border: 2px solid transparent; border-bottom: 0;
+                     border-radius: 8px 8px 0 0; min-height: 44px; font-weight: 700; margin-bottom: -3px; }
+  .tabs button.tab:hover:not(:disabled) { background: var(--try-tint); border-color: transparent; }
+  .tabs button.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+  .story section.tabpanel { border: 1px solid var(--rule); border-top: 0; border-radius: 0 0 10px 10px; margin: 0 0 22px; }
+  .story section.tabpanel[hidden] { display: none; }
+
+  /* The withdrawal timeline: measured times on one shared axis. */
+  .timeline { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; gap: 10px; }
+  .timeline li { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(0, 3fr) max-content; gap: 6px 14px; align-items: center; }
+  .timeline .track { background: var(--code); height: 14px; border-radius: 7px; position: relative; overflow: hidden; }
+  .timeline .bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--visible); min-width: 4px; }
+  .timeline .t { font: 800 22px/1 var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+  .timeline .note { grid-column: 1 / -1; font-size: 14.5px; color: var(--muted); margin: -4px 0 4px; }
 
   /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in docs/evidence). */
   .src { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
@@ -225,7 +263,10 @@
     main { padding: 20px 16px 60px; }
     h1 { font-size: 31px; }
     section.panel { padding: 16px 14px 14px; }
-    .result.apps, .pair, .browser-pair { grid-template-columns: minmax(0, 1fr); }
+    .result.apps, .pair, .browser-pair, .hero-apps { grid-template-columns: minmax(0, 1fr); }
+    .timeline li { grid-template-columns: minmax(0, 1fr) max-content; }
+    .timeline .track { grid-column: 1 / -1; }
+    .appcard .big { font-size: 52px; }
     .legend { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
@@ -266,37 +307,20 @@
 </ul></div>
 </nav>
 <main id="top" tabindex="-1">
-  <header id="overview" class="intro">
-    <h1>The database decides what each query may see</h1>
-    <p class="lede">ADCE enforces consent inside PostgreSQL. Each signed consent artefact is turned into row-level
-      security, so a query sees only the rows its declared purpose is allowed to see, whichever application sends
-      it. Every result on this page comes from the running database or the running API, at the moment you press
-      the button.</p>
-    <ul class="contrib">
-      <li><b>Policies proved faithful.</b> Every installed policy is proved equal to the specification with the Z3
-        solver before it is committed.</li>
-      <li><b>The withdrawal path, measured.</b> How long after a withdrawal new queries stop seeing the rows, and how
-        long until they are deleted; preliminary measurements.</li>
-    </ul>
+  <header id="overview" class="hero">
+    <h1 id="hero-h">One query, two applications, two different answers</h1>
+    <div id="apps">
+      <figure class="hero-sql"><figcaption>Both applications send this statement for the same person.</figcaption>
+        <pre id="hero-sql" translate="no"></pre></figure>
+      <div class="hero-apps" id="panels" aria-live="polite"></div>
+      <div class="row"><button id="refresh" class="quiet">Run both again</button><span class="src live">LIVE</span>
+        <span class="small" id="when" aria-live="polite">Not run yet.</span></div>
+    </div>
+    <p class="lede">ADCE turns each signed consent artefact into row-level security inside PostgreSQL. The statement is the same;
+      the purpose each application declares decides which rows exist for its session. No application code checks consent.</p>
     <p class="status-line"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-status"/></svg><span><b>Status.</b> Enforcement, the verifier, signed ingestion,
       withdrawal and erasure, and audit chain verification with signed anchors are built and tested, as are four v2 features, bounded staleness (F1), constraint channel sealing (F2), authorisation time travel (F5) and crypto-shredding (F3); F4
       is cut. Every measurement is preliminary. <a href="/status">Full status table</a>.</span></p>
-    <div class="legend" role="note" aria-label="How to read this page">
-      <span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><span>Panels with a filled button: press it and the result
-        appears in the box marked Result.</span>
-      <span class="tag ev"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-evidence"/></svg>Evidence, read only</span><span>Plain blocks with recorded measurements;
-        nothing to press.</span>
-    </div>
-    <nav class="start" aria-label="Start here: a suggested path for a first visit">
-      <p><b>Start here.</b></p>
-      <ol>
-        <li><a href="#apps">Two applications</a></li>
-        <li><a href="#withdraw">Withdraw, live</a></li>
-        <li><a href="#verifier">The verifier</a></li>
-        <li><a href="#audit">The audit chain</a></li>
-        <li><a href="#results">Measured results</a></li>
-      </ol>
-    </nav>
   </header>
 
   <section id="state" class="strip" aria-labelledby="state-h">
@@ -305,22 +329,26 @@
     <div id="state-out" aria-live="polite"></div>
   </section>
 
-  <h2 class="part" id="part-understand">Understand</h2>
 
-  <section id="apps" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg>Two applications, the same SQL</h3></div><p class="shows"><b>What this shows.</b> Both connect as <code translate='no'>adce_app</code>, declare a purpose, and run the identical statement for one person's data. Only the declared purpose differs.</p><p class="todo"><b>What to do.</b> Press <i>Run both again</i> to query the database now.</p>
-    <div class="row"><button id="refresh">Run both again</button><span class="small" id="when" aria-live="polite">Not run yet.</span></div>
-    <div class="result apps" id="panels" data-label="Result"></div>
-  </section>
+  <div class="story" id="lifecycle">
+  <h2 class="part" id="lc-h">Withdraw consent and watch what follows</h2>
+  <p class="story-lede">A withdrawal commits once. The rows stop being visible to new transactions at that moment and are deleted soon
+    after; the four views below show the edges: a transaction that was already open, the sessions that outlive their snapshot, the key
+    that makes a backup unreadable, and a later audit of what was allowed at the time.</p>
+  <div class="tabs" role="tablist" aria-label="Withdrawal lifecycle">
+    <button type="button" class="tab" role="tab" id="tab-withdraw" aria-controls="withdraw" aria-selected="true" data-tab="withdraw">Withdraw</button>
+    <button type="button" class="tab" role="tab" id="tab-stale" aria-controls="stale" aria-selected="false" tabindex="-1" data-tab="stale">Stale readers</button>
+    <button type="button" class="tab" role="tab" id="tab-shred" aria-controls="shred" aria-selected="false" tabindex="-1" data-tab="shred">Shredding a key</button>
+    <button type="button" class="tab" role="tab" id="tab-asof" aria-controls="asof" aria-selected="false" tabindex="-1" data-tab="asof">The past judged</button>
+  </div>
 
-  <h2 class="part" id="part-try">Try it</h2>
-
-  <section id="withdraw" class="panel lead" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-withdraw"/></svg>Withdraw consent, live</h3></div><p class="shows"><b>What this shows.</b> Erased means no transaction starting after the deletion can see the rows. An older open transaction still can.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw and erase</i>. With the large seed loaded, <i>Withdraw the heaviest large-seed person</i> withdraws the existing person with the most transactions instead.</p>
-    <div class="row"><button id="wd-run" class="mutates" data-mutates>Withdraw and erase</button><button id="wd-large" class="quiet mutates" data-mutates>Withdraw the heaviest large-seed person</button><span class="small" id="wd-status" aria-live="polite"></span></div>
-    <div class="result" id="wd-box" data-label="Result"><div class="scroll"><div id="wd-lanes"></div></div>
+  <section id="withdraw" class="panel tabpanel" role="tabpanel" aria-labelledby="tab-withdraw" data-source="live">
+    <div class="sec-head"><h3>Withdraw consent, live</h3></div>
+    <p class="shows">Erased means no transaction that starts after the deletion can see the rows; one that was already open still can.</p>
+    <div class="row"><button id="wd-run" class="mutates" data-mutates>Withdraw a new person and erase</button><button id="wd-large" class="quiet mutates" data-mutates>Withdraw the heaviest large-seed person</button><span class="small" id="wd-status" aria-live="polite"></span></div>
+    <div class="result" id="wd-box" data-label="Result"><ol class="timeline" id="wd-timing" aria-label="Measured times after the withdrawal commits"></ol>
       <p id="wd-summary" class="say" aria-live="polite"></p>
-      <div class="timing" id="wd-timing"></div></div>
+      <div class="scroll"><div id="wd-lanes"></div></div></div>
     <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API, gives it 20 transactions, and opens
       a REPEATABLE READ transaction that reads them and stays open. Then it sends a signed withdrawal to the API,
       runs the erasure worker for that one task, and reads from both sides after each step.</p>
@@ -329,9 +357,10 @@
       transaction length.</p></details>
   </section>
 
-  <section id="stale" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>Stale readers: the bound and the fence worker</h3></div><p class="shows"><b>What this shows.</b> A transaction that began before a withdrawal keeps its old snapshot. The predicate refuses a session older than its bound, and a worker outside the data path ends sessions whose snapshot predates the withdrawal.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw with two stale readers</i>.</p>
-    <div class="row"><button id="st-run" class="mutates" data-mutates>Withdraw with two stale readers</button><span class="small" id="st-status" aria-live="polite"></span></div>
+  <section id="stale" class="panel tabpanel" role="tabpanel" aria-labelledby="tab-stale" data-source="live" hidden>
+    <div class="sec-head"><h3>Stale readers: the bound and the fence worker</h3></div>
+    <p class="shows">A transaction that began before a withdrawal keeps its old snapshot; the policy refuses a session older than its bound, and a worker outside the data path ends the ones that stay.</p>
+    <div class="row"><button id="st-run" class="mutates" data-mutates>Withdraw with two stale readers open</button><span class="small" id="st-status" aria-live="polite"></span></div>
     <div class="result" id="st-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh signed artefact through the API and opens two REPEATABLE READ
       sessions as the application role. Reader A declares a 2 second bound; reader B raises its own bound to 3600 seconds.
@@ -341,9 +370,10 @@
       sessions that are stale only because an older transaction holds the oldest snapshot back; the measurements report both.</p></details>
   </section>
 
-  <section id="shred" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-verifier"/></svg>Shredding a key: what a backup can still read</h3></div><p class="shows"><b>What this shows.</b> A sensitive column is stored encrypted under a per-person key that lives outside PostgreSQL. When the person withdraws, the key is destroyed, so a backup of the database holds ciphertext and nothing that decrypts it.</p><p class="todo"><b>What to do.</b> Press <i>Encrypt, back up, withdraw</i>.</p>
-    <div class="row"><button id="sh-run" class="mutates" data-mutates>Encrypt, back up, withdraw</button><span class="small" id="sh-status" aria-live="polite"></span></div>
+  <section id="shred" class="panel tabpanel" role="tabpanel" aria-labelledby="tab-shred" data-source="live" hidden>
+    <div class="sec-head"><h3>Shredding a key: what a backup can still read</h3></div>
+    <p class="shows">A sensitive column is encrypted under a per-person key kept outside PostgreSQL; withdrawing destroys the key, so a backup holds ciphertext and nothing that decrypts it.</p>
+    <div class="row"><button id="sh-run" class="mutates" data-mutates>Encrypt, back up, then withdraw</button><span class="small" id="sh-status" aria-live="polite"></span></div>
     <div class="result" id="sh-out" aria-live="polite" data-label="Result"></div>
     <details class="more"><summary>How it works</summary><p class="say">The button ingests a fresh artefact, stores a synthetic national identifier encrypted
       with AES-GCM under a key for that person, and takes a copy of everything PostgreSQL holds about them. The key, wrapped under a deployment key from
@@ -354,8 +384,9 @@
       withdrawal destroys a key.</p></details>
   </section>
 
-  <section id="asof" class="panel" data-source="live">
-    <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-stale"/></svg>The past, judged: was that access authorised then?</h3></div><p class="shows"><b>What this shows.</b> The system keeps a history of artefact state. An auditor can name an instant and the same enforcement predicate answers as of then: allowed before a withdrawal, refused after it. The application role cannot do this.</p><p class="todo"><b>What to do.</b> Press <i>Withdraw, then judge two instants</i>, then pick an instant and press <i>Replay</i>.</p>
+  <section id="asof" class="panel tabpanel" role="tabpanel" aria-labelledby="tab-asof" data-source="live" hidden>
+    <div class="sec-head"><h3>The past, judged: was that access authorised then?</h3></div>
+    <p class="shows">An auditor can name an instant and the same enforcement predicate answers as of then: allowed before a withdrawal, refused after it. The application role cannot do this.</p>
     <div class="row"><button id="as-run" class="mutates" data-mutates>Withdraw, then judge two instants</button><span class="small" id="as-status" aria-live="polite"></span></div>
     <div class="result" id="as-out" aria-live="polite" data-label="Result"></div>
     <div class="row" id="as-replay-row" hidden><label for="as-at">Replay the query as of</label><select id="as-at"></select><button id="as-replay">Replay</button></div>
@@ -368,6 +399,9 @@
       instant is refused. Erased rows cannot be judged, because nothing is left to evaluate the policy against. Setting the value as the
       application role is not logged, because PostgreSQL has no hook on SET; a replay request made as another role is recorded.</p></details>
   </section>
+  </div>
+
+  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
 
   <section id="seal" class="panel" data-source="live">
     <div class="sec-head"><span class="tag try"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-try"/></svg>Try it</span><h3><svg class="ic h2ic" aria-hidden="true" focusable="false"><use href="#i-attacks"/></svg>Constraint probes: asking about a row you may not read</h3></div><p class="shows"><b>What this shows.</b> A duplicate key or a foreign key that holds can say that a row exists even when row security hides it. Sealing makes those answers the same whether the row exists or not; one bit is left, and shown.</p><p class="todo"><b>What to do.</b> Press <i>Probe for a hidden row</i>.</p>
@@ -643,20 +677,51 @@ async function browse(page) {
   });
 }
 
-/* 1. Two applications */
-function app(p) {
-  const rows = p.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
-  return `<div class="app"><h4>${esc(p.title)}</h4>${who(p)}` +
-    `<p>${p.count ? badge("ok", "rows visible") : badge("zero", "0 rows")}</p>` +
-    `<div class="count ${p.count ? "some" : "zero"}">${p.count} rows</div>` +
+/* The withdrawal story's tabs */
+const TABS = ["withdraw", "stale", "shred", "asof"];
+function showTab(id, focus) {
+  if (!TABS.includes(id)) return false;
+  TABS.forEach((k) => {
+    const on = k === id, tab = $("#tab-" + k), panel = $("#" + k);
+    tab.setAttribute("aria-selected", on ? "true" : "false"); tab.tabIndex = on ? 0 : -1; panel.hidden = !on;
+  });
+  if (focus) $("#tab-" + id).focus();
+  return true;
+}
+document.querySelectorAll("[data-tab]").forEach((b) => {
+  b.addEventListener("click", () => showTab(b.dataset.tab));
+  b.addEventListener("keydown", (e) => {
+    const i = TABS.indexOf(b.dataset.tab), step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+    if (step) { e.preventDefault(); showTab(TABS[(i + step + TABS.length) % TABS.length], true); }
+    if (e.key === "Home") { e.preventDefault(); showTab(TABS[0], true); }
+    if (e.key === "End") { e.preventDefault(); showTab(TABS[TABS.length - 1], true); }
+  });
+});
+function tabFromHash() {
+  const id = location.hash.slice(1);
+  if (showTab(id)) $("#lifecycle").scrollIntoView();
+}
+window.addEventListener("hashchange", tabFromHash);
+
+/* 1. Two applications (the hero) */
+function app(p, kind) {
+  const rows = p.rows.slice(0, 3).map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
+  return `<article class="appcard ${p.count ? "allowed" : "blocked"}"><h2>${esc(p.title)}</h2>` +
+    `<p class="purpose">purpose <code translate="no">${esc(p.purpose)}</code>, role <code translate="no">${esc(p.role)}</code></p>` +
+    `<p class="big">${p.count.toLocaleString("en")} <span>rows</span></p>` +
+    `<p>${p.count ? badge("ok", "rows visible") : badge("zero", "blocked: 0 rows, no error")}</p>` +
     (p.count ? `<table><tr><th>txn</th><th>day</th><th>amount</th><th>merchant</th></tr>${rows}</table>` +
-      (p.count > 5 ? `<p class="small">First 5 of ${p.count}.</p>` : "") : "") + `</div>`;
+      (p.count > 3 ? `<p class="small">First 3 of ${p.count.toLocaleString("en")}.</p>` : "")
+      : `<p class="nothing">The database returned nothing, and raised no error.</p>`) + `</article>`;
 }
 async function refresh() {
   const b = $("#refresh"); b.disabled = true; $("#when").textContent = "Running…";
   try {
     const d = await getJSON("/api/panels");
-    $("#panels").innerHTML = app(d.panels.loan) + app(d.panels.marketing);
+    const a = d.panels.loan, m = d.panels.marketing;
+    $("#hero-sql").textContent = a.sql;
+    $("#panels").innerHTML = app(a) + app(m);
+    $("#hero-h").textContent = `One query: ${a.count.toLocaleString("en")} rows for the ${a.title.toLowerCase()}, ${m.count ? m.count.toLocaleString("en") : "none"} for the ${m.title.toLowerCase()}`;
     $("#when").textContent = `Person ${d.principal}, queried at ${d.at} UTC.`;
   } catch (e) { $("#when").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   finally { b.disabled = false; }
@@ -690,6 +755,17 @@ function benchLine(key) {
   return m ? `RECORDED benchmark, N = ${m.n} warm runs: median ${fmt(m.median)} s, min ${fmt(m.min)} s, max ${fmt(m.max)} s.`
            : "Benchmark summary not available.";
 }
+function timeline(t) {
+  // Bars share one axis: full width is the longest of the measured times.
+  const total = Math.max(t.L3a_erasure_s, t.L1_exclusion_s, 0.001);
+  const row = (label, s, note) => `<li><span>${esc(label)}</span><span class="track"><span class="bar" style="width:${Math.min(100, s / total * 100).toFixed(1)}%"></span></span>` +
+    `<span class="t">${s === 0 ? "0 s" : "+" + fmt(s) + " s"}</span><span class="note">${note}</span></li>`;
+  return row("The withdrawal commits", 0, "The signed withdrawal is accepted and its transaction commits.") +
+    row("A new transaction reads zero rows", t.L1_exclusion_s,
+        `Measured in this run (N = 1), including the HTTP response and a new connection. ${benchLine("L1_exclusion_s")}`) +
+    row("The rows are deleted and committed", t.L3a_erasure_s,
+        `Measured in this run (N = 1), erasure worker started at once. ${benchLine("L3a_erasure_s")}`);
+}
 async function withdraw(source) {
   const b = source === "large" ? $("#wd-large") : $("#wd-run");
   b.disabled = true; $("#wd-status").textContent = "Running…"; $("#wd-lanes").innerHTML = "";
@@ -701,11 +777,7 @@ async function withdraw(source) {
     $("#wd-lanes").innerHTML = lanes(d);
     $("#wd-summary").innerHTML = (h.stale_rows_after_erasure ? badge("stale", "old transaction still reads rows") + " " : "") + `After the erasure committed, the old transaction still read <strong>${h.stale_rows_after_erasure}
       rows</strong>, while a new transaction read ${h.new_rows_after_erasure} and the table held ${h.physical_rows_after_erasure}.`;
-    $("#wd-timing").innerHTML =
-      `<div>Withdrawal commit to a new transaction reading zero rows<br><span class="num">${fmt(t.L1_exclusion_s)} s</span><br>` +
-      `This run, N = 1, including the HTTP response and a new connection. ${benchLine("L1_exclusion_s")}</div>` +
-      `<div>Withdrawal commit to the rows deleted and committed<br><span class="num">${fmt(t.L3a_erasure_s)} s</span><br>` +
-      `This run, N = 1, worker started at once. ${benchLine("L3a_erasure_s")}</div>`;
+    $("#wd-timing").innerHTML = timeline(t);
     $("#wd-status").textContent = `${d.source === "large seed" ? `Large-seed person ${d.principal}, ${d.rows_written} transactions` : `Fresh artefact, ${d.rows_written} transactions`}; artefact ${d.artefact}. Preliminary benchmark figures; see Measured results.`;
   } catch (e) { $("#wd-status").innerHTML = `<span class="err" role="alert">${esc(e.message)}</span>`; }
   finally { b.disabled = false; }
@@ -1133,15 +1205,15 @@ async function autorun() {
   const wanted = (new URLSearchParams(location.search).get("run") || "").split(",").filter(Boolean);
   for (const item of wanted) {
     const [what, arg] = item.split(":");
-    if (what === "withdraw") await withdraw(arg);
+    if (what === "withdraw") { showTab("withdraw"); await withdraw(arg); }
     if (what === "scale") await scale();
     if (what === "audit") await audit();
     if (what === "browse") { await browse(0); }
     if (what === "sql") { $("#x-run").click(); }
-    if (what === "stale") await stale();
+    if (what === "stale") { showTab("stale"); await stale(); }
     if (what === "seal") await seal();
-    if (what === "asof") await asof();
-    if (what === "shred") await shredDemo();
+    if (what === "asof") { showTab("asof"); await asof(); }
+    if (what === "shred") { showTab("shred"); await shredDemo(); }
     if (what === "verifier") { if (arg) $("#v-mutation").value = arg; await verify(); }
     if (what === "ingest" && document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`)) {
       await ingest(arg || "accept", document.querySelector(`[data-ingest="${CSS.escape(arg || "accept")}"]`));
@@ -1166,6 +1238,7 @@ if ("IntersectionObserver" in window) {
   }, {rootMargin: "-60px 0px -55% 0px"});
   targets.forEach((t) => spy.observe(t));
 }
+tabFromHash();
 refresh();
 refreshState();
 scale();
