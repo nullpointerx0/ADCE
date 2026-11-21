@@ -237,7 +237,7 @@ These were not stated above. Each is now normative. Items 1 to 9 were reviewed a
 - **Withdrawal path**: the signed `targetArtefactId` must equal the path's `artefactId`, else `SCHEMA_INVALID` (gate decision G2-1).
 - **Evidence first**: if MongoDB cannot be reached the answer is 503 `EVIDENCE_STORE_UNAVAILABLE` and nothing is projected.
 
-The signed format froze with the commit that made the seed go through ingestion on branch `tier1/phase3-ingest`; its hash is given in DECISIONS.md, gate decision G2-14.
+The signed format froze on 2026-11-21 with commit `4078be7`, which made the seed sign and post every fixture through ingestion (DECISIONS.md, gate decision G2-14).
 
 ## 7. New error codes
 

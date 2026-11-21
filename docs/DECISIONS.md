@@ -372,7 +372,7 @@ FIXES item 12: the seed signs each artefact and withdrawal and POSTs it to the F
 
 ### G2-14. The signed format freezes in Phase 3
 
-After a last read of SIGNING.md, the format freezes when the seed first signs fixtures through ingestion. The freeze date and commit are recorded in SIGNING.md section 6a. From then on a format change is `adce-v2`, with new vectors.
+After a last read of SIGNING.md, the format freezes when the seed first signs fixtures through ingestion. The freeze date and commit are recorded in SIGNING.md section 6a. From then on a format change is `adce-v2`, with new vectors. **Done 2026-11-21:** SIGNING.md was read once more (the only change found was an example that showed `"supersedes": null`, corrected), and the format froze with commit `4078be7`, which made the seed sign and post every fixture through ingestion; branch CI run 44844857857 ingested 207 artefacts and 16 withdrawals.
 
 ### G2-15. The erasure worker's access to principals
 
