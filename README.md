@@ -6,7 +6,9 @@ A DBMS Experiential Learning project. Consent to process personal data is enforc
 
 ## What this repository is right now
 
-Status as of 2026-11-21. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` section 13 has the milestone detail.
+Status as of 2026-11-22. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` section 13 has the milestone detail.
+
+**Submission tag: `v2.0.1`.** `v2.0-final` (the demonstration page after the overhaul) and `v2.0-pre-ui` and `v1.0-final` before it stay as fallbacks. Since `v2.0-final`: every published compose port (PostgreSQL, both MongoDB instances, the API) binds `127.0.0.1` only, where before they were reachable from the LAN with the development passwords; an optional pgAdmin for browsing the database, off by default (`make pgadmin`, see "Browsing the database with pgAdmin"); and `make down`, `make reset` and the first step of `make demo` stop every compose profile and fail if anything is left. Checks of the combined change: `docs/evidence/2026-11-22_merged_compose/`.
 
 | Item | Status |
 |---|---|
