@@ -83,6 +83,30 @@ migration refused: applied migration 007_lineage_key.sql has been edited
 
 Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards local data, which is all synthetic.
 
+### Browsing the database with pgAdmin
+
+An optional tool, off by default: `make up`, `make demo` and `make demo-ui` never pull or start it (it sits in the compose profile `tools`).
+
+1. Choose a login. Copy the two `PGADMIN_` lines of `.env.example` into your own `.env` (git-ignored) and set your own email and password. There is no default password; `make pgadmin` refuses to start with an empty one or with the placeholder.
+2. `make pgadmin` starts it (the image is `dpage/pgadmin4:9.19.0`, pulled the first time). Open **http://127.0.0.1:5050** and log in with that email and password. It listens on the loopback address only; nothing publishes it on a LAN address, and it is reachable through a tunnel only if you point the tunnel at port 5050.
+3. Under the group **ADCE** are two servers, both on the compose `postgres` service, with no password stored (pgAdmin asks when you connect; the superuser password is `POSTGRES_PASSWORD`, whose development default is in `docker-compose.yml`):
+   - **ADCE as superuser (row security does NOT apply)**: the `postgres` login. Every row of every table is visible. Row-level security does not apply to a superuser, so what you see here is not what an application sees.
+   - **ADCE as adce_app via SET ROLE (row security applies by convention; RESET ROLE escapes it)**: also the `postgres` login, with pgAdmin set to switch to `adce_app` on connect. This is a superuser session that has switched role. Row security applies to it while the switch holds, and `RESET ROLE` restores superuser and every row. It is a local inspection tool, not part of the enforcement claim. `adce_app` cannot log in to pgAdmin directly: pgAdmin calls `set_config` when it connects, and `adce_app` deliberately cannot (`docs/DECISIONS.md`, invariant A5b).
+
+To see row security in the Query Tool of the second server, run these three lines together (Execute script):
+
+```sql
+BEGIN;
+SET LOCAL app.purpose = 'LOAN_ASSESSMENT';
+SELECT count(*) FROM app.txn;     -- rows the purpose may see (4,020 on the default seed)
+```
+
+then `ROLLBACK;` to end the transaction (a transaction older than the staleness bound, 5 seconds by default, reads no governed rows). Now run `SELECT count(*) FROM app.txn;` on its own, without the `SET`: it returns 0, because no purpose is declared. On the first server the same count is 9,443 on the default seed and does not depend on any purpose.
+
+pgAdmin reads the email and password only when it first creates its settings volume; if you change them in `.env` later, run `make pgadmin-reset` first, or the old login stays.
+
+`make pgadmin-down` stops it and keeps its settings (the saved login and preferences) in a volume. `make pgadmin-reset` stops it and deletes that volume. `make down`, `make reset` and the first step of `make demo` stop pgAdmin too, and the last two delete the volume.
+
 ### Database roles
 
 | Role | Superuser | Used for |

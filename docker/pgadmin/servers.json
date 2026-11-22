@@ -1,0 +1,25 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "ADCE as superuser (row security does NOT apply)",
+      "Group": "ADCE",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "adce",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "Bootstrap superuser. Row-level security does not apply to it: every row of every table is visible. No password is stored here; pgAdmin asks when you connect."
+    },
+    "2": {
+      "Name": "ADCE as adce_app via SET ROLE (row security applies by convention; RESET ROLE escapes it)",
+      "Group": "ADCE",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "adce",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "A superuser session (the postgres login) that has switched role to adce_app, so row security applies to it. RESET ROLE restores superuser and every row. A local inspection tool, not part of the enforcement claim. Within a transaction, run SET LOCAL app.purpose = 'LOAN_ASSESSMENT' (or another purpose) before a query; without a purpose it sees no governed rows. No password is stored here; pgAdmin asks for the postgres password when you connect.",
+      "Role": "adce_app"
+    }
+  }
+}
