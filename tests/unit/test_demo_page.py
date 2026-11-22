@@ -353,13 +353,28 @@ def test_every_demo_on_the_page_has_at_most_25_words_before_its_first_control():
 
 def test_the_scale_chart_never_joins_different_queries_and_shows_the_absolute_times_or_says_they_are_missing():
     text = PAGE.read_text(encoding="utf-8")
-    chart = text[text.index("function overheadChart") : text.index("function overheadValues")]
+    chart = text[text.index("function overheadChart") : text.index("let overheadWidth")]
     assert "<polyline" not in chart  # the old line through every point of a seed is gone
     assert chart.count('class="line"') == 1  # one connector, drawn inside the loop over query types
     assert "types.forEach((q) => {" in chart and "different queries are never joined" in chart
     # each point carries its ratio and its two medians, from the recorded fields; nothing is filled in
     assert "baseline_median_ms" in text and "adce_median_ms" in text and "p.ratio.toFixed(1)" in chart
-    assert "times not recorded" in chart and 'ms(v.baseline_median_ms) ?? "not recorded"' in text
+    assert "times not recorded" in chart and 'not recorded</td>' in text
     # How it works carries the two sentences about per-row cost and the future work
     assert "Overhead is per row read, because the policy runs once for every row, so analytic full scans are the worst case." in text
     assert "A per-statement precomputed allowed-lineage set is future work, because any change to the policy" in text
+
+
+def test_the_scale_chart_labels_sit_beside_their_points_without_leader_lines_and_a_table_gives_the_precise_numbers():
+    text = PAGE.read_text(encoding="utf-8")
+    chart = text[text.index("function overheadChart") : text.index("let overheadWidth")]
+    assert "leader" not in chart and ".leader" not in text  # no leader lines at all: a label is beside its own point
+    # the query's name is at the end of its line (the right side of the large-seed point); on a phone letters stand for the names
+    assert 'class="qname" x="${(l.x + 12).toFixed(1)}"' in chart and 'LETTER[p.q]' in chart
+    # the table: query by seed, with rows read, median without, median with and ratio, from the same recorded fields as the chart
+    table = chart[chart.index("function overheadTable") :]
+    for header in ("rows read", "without ms", "with ms", "ratio", "Default seed", "Large seed"):
+        assert header in table, header
+    for field in ("p.rows", "p.without", "p.withE", "p.ratio"):
+        assert field in table, field
+    assert "overheadTable(types, pt," in chart and "the table is the precise version" in chart

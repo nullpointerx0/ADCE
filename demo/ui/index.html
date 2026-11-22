@@ -280,7 +280,6 @@
   svg.chart text { font: 13px var(--sans); fill: var(--ink); }
   svg.chart .axis text, svg.chart .tick { fill: var(--muted); }
   svg.chart .grid { stroke: var(--rule); stroke-width: 1; }
-  svg.chart .leader { stroke: var(--muted); stroke-width: 1; }
   svg.chart .base { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 4; }
   svg.chart .line { fill: none; stroke: var(--ink); stroke-width: 2.5; }
   svg.chart .mark { fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
@@ -289,6 +288,14 @@
   svg.chart text.sub { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   svg.chart text.sub.missing { fill: var(--refused); font-weight: 700; }
   td.missing { color: var(--refused); font-weight: 700; }
+  svg.chart tspan.sub { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  svg.chart tspan.sub.missing { fill: var(--refused); font-weight: 700; }
+  svg.chart text.lab { font-size: 13px; }
+  svg.chart text.sub { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  svg.chart text.sub.missing { fill: var(--refused); font-weight: 700; }
+  table.overhead th[scope="colgroup"] { text-align: center; border-left: 1px solid var(--rule); }
+  table.overhead td.num:nth-child(2), table.overhead td.num:nth-child(6) { border-left: 1px solid var(--rule); }
+  table.overhead td.missing { color: var(--refused); font-weight: 700; }
   svg.chart text.qname { font-weight: 700; font-size: 12.5px; }
   button.more-rows { margin: 6px 0 4px; min-height: 36px; padding: 4px 12px; font-size: 14px; }
 
@@ -1377,9 +1384,9 @@ function pointOf(seed, q, v) {
 function overheadChart(width) {
   const a = bench.e3, L = bench.larger && bench.larger.e3;
   if (!a || !L) return "<p class=\"small\">The recorded runs for both seeds are not available.</p>";
-  // Drawn at the width it is shown at, so the text stays 13 px on a phone instead of shrinking with the picture.
+  // Drawn at the width it is shown at, so the text stays 12 to 13 px on a phone instead of shrinking with the picture.
   const narrow = width < 520, W = Math.max(300, Math.min(820, width)), H = narrow ? 400 : 430;
-  const m = narrow ? {l: 54, r: 14, t: 64, b: 50} : {l: 58, r: 150, t: 46, b: 56}, iw = W - m.l - m.r, ih = H - m.t - m.b, xmax = 5.6, ymax = 45;
+  const m = narrow ? {l: 54, r: 62, t: 64, b: 50} : {l: 58, r: 200, t: 46, b: 56}, iw = W - m.l - m.r, ih = H - m.t - m.b, xmax = 5.6, ymax = 45;
   const X = (rows) => m.l + Math.log10(rows) / xmax * iw, Y = (r) => m.t + ih - r / ymax * ih;
   let g = "";
   for (let r = 0; r <= 40; r += 10) g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(r)}" y2="${Y(r)}"/><text class="tick" x="${m.l - 8}" y="${Y(r) + 4}" text-anchor="end">${r}x</text>`;
@@ -1390,98 +1397,59 @@ function overheadChart(width) {
 
   // One line per query type, joining that same query on the two data sizes. Different query types are never joined.
   const types = Object.keys(QUERY_NAMES).filter((q) => a[q] && L[q]);
-  const points = [];
-  types.forEach((q) => {
-    const d = pointOf("default", q, a[q]), l = pointOf("large", q, L[q]);
-    points.push(d, l);
-    if (Math.abs(X(d.rows) - X(l.rows)) > 1 || Math.abs(Y(d.ratio) - Y(l.ratio)) > 1) {
-      g += `<line class="line" x1="${X(d.rows).toFixed(1)}" y1="${Y(d.ratio).toFixed(1)}" x2="${X(l.rows).toFixed(1)}" y2="${Y(l.ratio).toFixed(1)}"/>`;
-    }
-  });
-  points.forEach((p) => {
-    p.x = X(p.rows); p.y = Y(p.ratio);
-    g += p.seed === "large" ? `<rect class="mark hollow" x="${p.x - 5}" y="${p.y - 5}" width="10" height="10"/>` : `<circle class="mark" cx="${p.x}" cy="${p.y}" r="5.5"/>`;
-  });
-
-  // Labels. Points that sit on top of each other (the same query on both data sizes at one row count) share one label with the query's name;
-  // every other point has its own, and each query line is named once. A label tries the four corners of its point, then moves further out,
-  // and takes the first spot that touches no other label, marker or line; a thin leader line joins a label that had to move away.
-  const boxes = [];
-  points.forEach((p) => boxes.push({x0: p.x - 7, x1: p.x + 7, y0: p.y - 7, y1: p.y + 7}));
-  types.forEach((q) => {
-    const d = points.find((p) => p.q === q && p.seed === "default"), l = points.find((p) => p.q === q && p.seed === "large");
-    const steps = Math.ceil(Math.hypot(l.x - d.x, l.y - d.y) / 6);
-    for (let i = 1; i < steps; i++) { const x = d.x + (l.x - d.x) * i / steps, y = d.y + (l.y - d.y) * i / steps; boxes.push({x0: x - 5, x1: x + 5, y0: y - 5, y1: y + 5}); }
-  });
-  const hits = (b) => boxes.some((o) => b.x0 < o.x1 + 2 && b.x1 > o.x0 - 2 && b.y0 < o.y1 + 2 && b.y1 > o.y0 - 2);
-  const CH = 6.7, LINE = 15, MARK = 16;
-  function place(px, py, w, h) {
-    const inside = (b) => b.x0 >= m.l - 6 && b.x1 <= W - m.r + 6 && b.y0 >= m.t - 22 && b.y1 <= m.t + ih + 2;
-    let found = null;
-    for (let k = 0; k < 10 && !found; k++) {
-      for (const [right, above, dx] of [[true, true, 0], [false, true, 0], [true, false, 0], [false, false, 0], [true, true, 30], [true, true, 60], [true, false, 30], [false, true, -30]]) {
-        const x0 = (right ? px + 10 : px - 10 - w) + dx, y0 = above ? py - h - 4 - k * (h + 2) : py + 9 + k * (h + 2), b = {x0, x1: x0 + w, y0, y1: y0 + h};
-        if (inside(b) && !hits(b)) { found = b; break; }
-      }
-    }
-    found = found || {x0: px + 10, x1: px + 10 + w, y0: py - h - 4, y1: py - 4};
-    boxes.push(found);
-    const cx = Math.min(Math.max(px, found.x0), found.x1), cy = Math.min(Math.max(py, found.y0), found.y1);
-    const leader = Math.hypot(cx - px, cy - py) > 14 ? `<line class="leader" x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}"/>` : "";
-    return {x0: found.x0, y0: found.y0, leader};
-  }
   const LETTER = Object.fromEntries(types.map((q, i) => [q, "ABCD"[i]]));
-  const groups = [];
-  points.slice().sort((p, q) => p.rows - q.rows || (p.seed === "large" ? -1 : 1)).forEach((p) => {
-    const g0 = groups.find((gr) => Math.abs(gr.x - p.x) < 14 && Math.abs(gr.y - p.y) < 14);
-    if (g0) g0.members.push(p); else groups.push({x: p.x, y: p.y, members: [p]});
+  const pt = {};
+  types.forEach((q) => { pt[q] = {d: pointOf("default", q, a[q]), l: pointOf("large", q, L[q])}; Object.values(pt[q]).forEach((p) => { p.x = X(p.rows); p.y = Y(p.ratio); }); });
+  const same = (q) => Math.abs(pt[q].d.x - pt[q].l.x) < 14 && Math.abs(pt[q].d.y - pt[q].l.y) < 14;  // the same row count on both seeds: two points, no line
+  types.forEach((q) => { if (!same(q)) g += `<line class="line" x1="${pt[q].d.x.toFixed(1)}" y1="${pt[q].d.y.toFixed(1)}" x2="${pt[q].l.x.toFixed(1)}" y2="${pt[q].l.y.toFixed(1)}"/>`; });
+  const mk = (p, x, y) => p.seed === "large" ? `<rect class="mark hollow" x="${x - 5}" y="${y - 5}" width="10" height="10"/>` : `<circle class="mark" cx="${x}" cy="${y}" r="5.5"/>`;
+  types.forEach((q) => Object.values(pt[q]).forEach((p) => { g += mk(p, p.x, p.y); }));
+
+  // Labels sit directly beside their own point, so none is joined to it by a pointer line. The default-seed point of a line is labelled on its left (the line
+  // leaves it to the right); the large-seed point on its right with the query's name above, at the end of the line. Two points on top of each other
+  // (one row by key, one account's rows) share a block to their right, one above the other, each with its own marker. On a phone the points carry
+  // a letter and a ratio only; the table beneath has the names and every number.
+  const LINE = 15, missing = (p) => p.times === "times not recorded";
+  const tspans = (p, withLetter) => `<tspan class="val">${narrow || withLetter ? LETTER[p.q] + " " : ""}${p.ratio.toFixed(1)}x</tspan>` +
+    (narrow ? "" : `<tspan class="sub${missing(p) ? " missing" : ""}" dx="6">${esc(missing(p) ? p.times : `${p.without}\u2192${p.withE} ms`)}</tspan>`);
+  const clusters = types.filter(same);
+  types.forEach((q) => {
+    const {d, l} = pt[q];
+    if (same(q)) return;
+    g += `<text class="lab" x="${(d.x - (narrow ? 8 : 11)).toFixed(1)}" y="${(d.y + (narrow ? -10 : 4)).toFixed(1)}" text-anchor="end">${tspans(d)}</text>`;
+    if (narrow) g += `<text class="lab" x="${(l.x + 11).toFixed(1)}" y="${(l.y + 4).toFixed(1)}">${tspans(l)}</text>`;
+    else g += `<text class="qname" x="${(l.x + 12).toFixed(1)}" y="${(l.y - 5).toFixed(1)}">${esc(QUERY_NAMES[q])}</text><text class="lab" x="${(l.x + 12).toFixed(1)}" y="${(l.y + 11).toFixed(1)}">${tspans(l)}</text>`;
   });
-  const mark = (p, cx, cy) => p.seed === "large" ? `<rect class="mark hollow" x="${cx - 4}" y="${cy - 4}" width="8" height="8"/>` : `<circle class="mark" cx="${cx}" cy="${cy}" r="4.5"/>`;
-  groups.forEach((gr) => {
-    const stacked = gr.members.length > 1, title = stacked && !narrow ? QUERY_NAMES[gr.members[0].q] : null, rows = narrow ? 1 : 2;  // a phone label is a letter and the ratio; the names and times are in the table beneath
-    const longest = Math.max(...gr.members.map((p) => narrow ? 7 : p.times.length), title ? title.length : 0);
-    const w = longest * CH + MARK + 8, h = (title ? LINE : 0) + gr.members.length * rows * LINE + 4;
-    let box;
-    if (!narrow && gr.members.length === 1 && gr.members[0].seed === "large") {
-      // A large-seed point lies at the right of the plot; its label goes in the margin, level with it.
-      const y0 = Math.min(Math.max(gr.y - h / 2, m.t - 22), m.t + ih - h);
-      box = {x0: gr.x + 12, y0, leader: ""};
-      boxes.push({x0: box.x0, x1: box.x0 + w, y0, y1: y0 + h});
-    } else box = place(gr.x, gr.y, w, h);
-    g += box.leader;
-    let y = box.y0 + 12;
-    if (title) { g += `<text class="qname" x="${box.x0 + 3}" y="${y}">${esc(title)}</text>`; y += LINE; }
-    gr.members.forEach((p) => {
-      g += mark(p, box.x0 + 8, y - 4) + `<text class="val" x="${box.x0 + MARK + 2}" y="${y}">${narrow ? LETTER[p.q] + " " : ""}${p.ratio.toFixed(1)}x</text>`;
-      if (!narrow) g += `<text class="sub${p.times === "times not recorded" ? " missing" : ""}" x="${box.x0 + MARK + 2}" y="${y + LINE}">${esc(p.times)}</text>`;
+  clusters.forEach((q, i) => {
+    const {d, l} = pt[q], rows = narrow ? 1 : 2, lift = narrow ? i * (2 * LINE + 6) : 0;  // on a phone the second block rises above the first, so the two do not meet
+    const bottom = d.y - 12 - lift, lines = [l, d];
+    let y = bottom - (lines.length * rows - 1) * LINE - (narrow ? 0 : LINE);
+    if (!narrow) { g += `<text class="qname" x="${(d.x + 12).toFixed(1)}" y="${y.toFixed(1)}">${esc(QUERY_NAMES[q])}</text>`; y += LINE; }
+    lines.forEach((p) => {
+      g += mk(p, d.x + 18, y - 4).replace(/r="5.5"/, 'r="4.5"').replace(/width="10" height="10"/, 'width="8" height="8"').replace(`x="${d.x + 18 - 5}"`, `x="${d.x + 18 - 4}"`).replace(`y="${y - 4 - 5}"`, `y="${y - 4 - 4}"`);
+      if (narrow) g += `<text class="lab" x="${(d.x + 28).toFixed(1)}" y="${y.toFixed(1)}">${tspans(p)}</text>`;
+      else g += `<text class="lab" x="${(d.x + 28).toFixed(1)}" y="${y.toFixed(1)}"><tspan class="val">${p.ratio.toFixed(1)}x</tspan></text>` +
+                `<text class="sub${missing(p) ? " missing" : ""}" x="${(d.x + 28).toFixed(1)}" y="${(y + LINE).toFixed(1)}">${esc(missing(p) ? p.times : `${p.without}→${p.withE} ms`)}</text>`;
       y += rows * LINE;
     });
-  });
-  types.forEach((q) => {
-    const d = points.find((p) => p.q === q && p.seed === "default"), l = points.find((p) => p.q === q && p.seed === "large");
-    if (narrow || (Math.abs(d.x - l.x) < 14 && Math.abs(d.y - l.y) < 14)) return;  // named in the shared label above, or by letter on a phone
-    const name = QUERY_NAMES[q], box = place((d.x + l.x) / 2, (d.y + l.y) / 2, name.length * CH + 6, LINE + 4);
-    g += box.leader + `<text class="qname" x="${box.x0 + 3}" y="${box.y0 + 14}">${esc(name)}</text>`;
   });
 
   const lx = narrow ? m.l : m.l + 270, ly = narrow ? 40 : 16;  // the second legend entry sits below the first on a phone
   g += `<g><circle class="mark" cx="${m.l + 28}" cy="16" r="5.5"/><text x="${m.l + 42}" y="20">Default seed, ${a.full_count.lookups_per_query.toLocaleString("en")} transactions</text>` +
        `<rect class="mark hollow" x="${lx + 23}" y="${ly - 5}" width="10" height="10"/><text x="${lx + 42}" y="${ly + 4}">Large seed, ${L.full_count.lookups_per_query.toLocaleString("en")}</text></g>`;
-  const summary = points.map((p) => `${QUERY_NAMES[p.q] || p.q}, ${p.seed} seed: ${p.ratio.toFixed(1)}x at ${p.rows.toLocaleString("en")} rows, ${p.times === "times not recorded" ? "times not recorded" : `${p.without} ms without and ${p.withE} ms with enforcement`}`).join(". ");
-  const timesTable = !narrow ? "" : `<div class="scroll"><table><tr><th>Query</th><th>Default seed, without → with</th><th>Large seed, without → with</th></tr>` +
-    types.map((q) => `<tr><td><strong>${LETTER[q]}</strong> ${esc(QUERY_NAMES[q])}</td><td class="num${points.find((p) => p.q === q && p.seed === "default").times === "times not recorded" ? " missing" : ""}">${esc(points.find((p) => p.q === q && p.seed === "default").times)}</td>` +
-      `<td class="num${points.find((p) => p.q === q && p.seed === "large").times === "times not recorded" ? " missing" : ""}">${esc(points.find((p) => p.q === q && p.seed === "large").times)}</td></tr>`).join("") + `</table></div>`;
+  const all = types.flatMap((q) => [pt[q].d, pt[q].l]);
+  const summary = all.map((p) => `${QUERY_NAMES[p.q] || p.q}, ${p.seed} seed: ${p.ratio.toFixed(1)}x at ${p.rows.toLocaleString("en")} rows, ${missing(p) ? "times not recorded" : `${p.without} ms without and ${p.withE} ms with enforcement`}`).join(". ");
   return `<div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-labelledby="oc-t oc-d"><title id="oc-t">Enforcement overhead against rows read</title>` +
-         `<desc id="oc-d">${esc(summary)}</desc>${g}</svg></div>${timesTable}` +
-         `<p class="small">Each point shows the ratio${narrow ? "" : ", then the median time without and with enforcement"}${narrow ? "; the median times without and with enforcement are in the table" : ""}. A line joins the same query on the two data sizes; different queries are never joined.</p>`;
+         `<desc id="oc-d">${esc(summary)}</desc>${g}</svg></div>` + overheadTable(types, pt, narrow ? LETTER : null) +
+         `<p class="small">The chart shows the shape; the table is the precise version. ${narrow ? "A letter marks the query. " : "Each point shows the ratio, then the median time in milliseconds without and with enforcement. "}A line joins the same query on the two data sizes; different queries are never joined.</p>`;
 }
-function overheadValues() {
-  const a = bench.e3, L = bench.larger.e3;
-  const row = (seed, q, v) => `<tr><td>${esc(seed)}</td><td>${esc(QUERY_NAMES[q] || q)}</td><td class="num">${v.lookups_per_query.toLocaleString("en")}</td>` +
-    `<td class="num">${fmt(v.ratio, 2)}x</td><td class="num">${ms(v.baseline_median_ms) ?? "not recorded"}</td><td class="num">${ms(v.adce_median_ms) ?? "not recorded"}</td></tr>`;
-  return `<h4>Values behind the chart</h4><div class="scroll"><table><tr><th>Seed</th><th>Query</th><th>rows read</th><th>ratio</th><th>without ms</th><th>with ms</th></tr>` +
-    Object.entries(a).map(([q, v]) => row("default", q, v)).join("") + Object.entries(L).map(([q, v]) => row("large", q, v)).join("") + `</table></div>` +
-    `<p class="small">Sources: <code translate="no">${esc(bench.path)}</code> and <code translate="no">${esc(bench.larger.path)}</code>.</p>`;
+// The precise version: query by seed, from the same recorded fields as the chart. A missing value is said to be missing.
+function overheadTable(types, pt, letters) {
+  const cell = (v, cls = "num") => v === null ? `<td class="missing">not recorded</td>` : `<td class="${cls}">${v}</td>`;
+  const seedCells = (p) => `<td class="num">${p.rows.toLocaleString("en")}</td>${cell(p.without)}${cell(p.withE)}<td class="num">${p.ratio.toFixed(1)}x</td>`;
+  return `<div class="scroll"><table class="overhead"><tr><th rowspan="2" scope="col">Query</th><th colspan="4" scope="colgroup">Default seed</th><th colspan="4" scope="colgroup">Large seed</th></tr>` +
+    `<tr>${["rows read", "without ms", "with ms", "ratio", "rows read", "without ms", "with ms", "ratio"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr>` +
+    types.map((q) => `<tr><th scope="row">${letters ? `<strong>${letters[q]}</strong> ` : ""}${esc(QUERY_NAMES[q])}</th>${seedCells(pt[q].d)}${seedCells(pt[q].l)}</tr>`).join("") + `</table></div>`;
 }
 let overheadWidth = 0;
 window.addEventListener("resize", () => {
@@ -1492,7 +1460,7 @@ function renderOverhead() {
   overheadWidth = $("#oc-out").clientWidth;
   const date = (p) => (p.match(/(\d{4}-\d{2}-\d{2})_/) || [])[1] || "undated";
   $("#oc-out").innerHTML = overheadChart(Math.max(300, $("#oc-out").clientWidth - 30));
-  $("#oc-values").innerHTML = bench.larger ? overheadValues() : "";
+  $("#oc-values").innerHTML = `<p class="small">Sources: <code translate="no">${esc(bench.path)}</code>${bench.larger ? ` and <code translate="no">${esc(bench.larger.path)}</code>` : ""}.</p>`;
   setStamp("overhead", bench.larger ? `Recorded ${date(bench.path)}, commit ${bench.commit.slice(0, 7)} (default seed); ${date(bench.larger.path)}, commit ${bench.larger.commit.slice(0, 7)} (large seed)`
                                     : `Recorded ${date(bench.path)}, commit ${bench.commit.slice(0, 7)}`);
 }
