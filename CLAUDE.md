@@ -70,7 +70,9 @@ These are correctness requirements, not style preferences. If a change would vio
 make install     pip install -e ".[dev]"
 make keys        generate this clone's Consent Manager key pairs into seed/keys/
 make up          docker compose up -d --build --wait
-make reset       docker compose down -v (drops the PostgreSQL, evidence and anchor volumes)
+make down        stop every compose profile (python docker/stack_down.py); exits non-zero if anything is left
+make reset       the same with -v (drops the PostgreSQL, evidence and anchor volumes, and pgAdmin's settings if they exist)
+make pgadmin     opt-in pgAdmin on 127.0.0.1:5050 (compose profile tools; needs PGADMIN_DEFAULT_EMAIL and PGADMIN_DEFAULT_PASSWORD); make pgadmin-down stops it, make pgadmin-reset also deletes its settings volume
 make migrate     apply migrations in order, then install the policies
 make seed        generate synthetic principals, artefacts and governed data
 make test        unit + adversarial + integration

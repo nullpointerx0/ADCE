@@ -82,7 +82,29 @@ services:
       mongo: {condition: service_healthy}
       mongo-anchor: {condition: service_healthy}
 
+  # pgAdmin, to browse the database. Opt in only: it sits in the "tools" profile, so `make up`, `make demo`
+  # and `make demo-ui` never pull or start it. `make pgadmin` starts it, `make pgadmin-down` stops it.
+  # Published on the loopback address only (never 0.0.0.0). The login comes from PGADMIN_DEFAULT_EMAIL and
+  # PGADMIN_DEFAULT_PASSWORD in the environment or in the untracked .env; there is no default password, and
+  # `make pgadmin` refuses to start without them. servers.json holds two entries and no passwords.
+  pgadmin:
+    image: dpage/pgadmin4:9.19.0
+    profiles: ["tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-}
+      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_DISABLE_POSTFIX: "True"
+    ports: ["127.0.0.1:5050:80"]
+    volumes:
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - pgadmindata:/var/lib/pgadmin
+    depends_on:
+      postgres: {condition: service_healthy}
+
 volumes:
   pgdata:
   mongodata:
   anchordata:
+  pgadmindata:

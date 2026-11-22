@@ -1,4 +1,4 @@
-.PHONY: wheelhouse api-image-offline anchor-keys anchor anchor-reset anchor-watch fence fence-watch seal-check shred-reconcile install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
+.PHONY: pgadmin pgadmin-down pgadmin-reset wheelhouse api-image-offline anchor-keys anchor anchor-reset anchor-watch fence fence-watch seal-check shred-reconcile install keys up down reset migrate seed test unit adversarial integration bench verify fmt worker sweep sweep-schedule sweep-unschedule demo demo-record demo-controls demo-catalog demo-psql demo-ui demo-withdraw demo-scenarios smoke-http seed-large test-large e1
 
 # Optional local overrides; see .env.example.
 -include .env
@@ -53,11 +53,32 @@ api-image-offline:
 	docker compose -f docker-compose.yml -f docker-compose.wheelhouse.yml build api
 
 down:
-	docker compose down
+	python docker/stack_down.py
 
-# Drops all three volumes (PostgreSQL, the evidence MongoDB, the anchor MongoDB). The postgres bootstrap only runs on an empty volume.
+# Drops the volumes (PostgreSQL, the evidence MongoDB, the anchor MongoDB, and pgAdmin's settings if they exist). The postgres bootstrap only runs on an empty volume.
 reset:
-	docker compose down -v
+	python docker/stack_down.py -v
+
+# pgAdmin, to browse the database (opt-in, compose profile "tools"; never started by up, demo or demo-ui).
+# http://127.0.0.1:5050, loopback only. The login is PGADMIN_DEFAULT_EMAIL and PGADMIN_DEFAULT_PASSWORD from the
+# environment or the untracked .env (see .env.example); there is no default password.
+pgadmin:
+	@if [ -z "$(PGADMIN_DEFAULT_EMAIL)" ] || [ -z "$(PGADMIN_DEFAULT_PASSWORD)" ] || [ "$(PGADMIN_DEFAULT_PASSWORD)" = "change-me-before-use" ]; then \
+	  echo "Set PGADMIN_DEFAULT_EMAIL and your own PGADMIN_DEFAULT_PASSWORD in .env or the environment (see .env.example); refusing to start pgAdmin without them." >&2; exit 1; fi
+	docker compose --profile tools up -d --wait pgadmin
+	python docker/pgadmin/wait_ready.py
+	@echo "pgAdmin is up at http://127.0.0.1:5050 (loopback only). Stop it with: make pgadmin-down"
+
+# Stops and removes the pgAdmin container. Its settings volume stays, so the saved login and preferences survive.
+pgadmin-down:
+	docker compose --profile tools stop pgadmin
+	docker compose --profile tools rm -f pgadmin
+
+# Stops pgAdmin and deletes its settings volume (its saved login, any saved passwords, preferences). Nothing else.
+# The volume is named <compose project>_pgadmindata; the project is the folder name unless COMPOSE_PROJECT_NAME is set.
+PGADMIN_VOLUME = $(or $(COMPOSE_PROJECT_NAME),$(shell basename "$(CURDIR)" | tr 'A-Z' 'a-z'))_pgadmindata
+pgadmin-reset: pgadmin-down
+	docker volume rm $(PGADMIN_VOLUME)
 
 # Installs the policies and proves them faithful before committing (M6).
 migrate:
