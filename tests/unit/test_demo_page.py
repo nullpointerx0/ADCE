@@ -378,3 +378,15 @@ def test_the_scale_chart_labels_sit_beside_their_points_without_leader_lines_and
     for field in ("p.rows", "p.without", "p.withE", "p.ratio"):
         assert field in table, field
     assert "overheadTable(types, pt," in chart and "the table is the precise version" in chart
+
+
+def test_chart_labels_use_the_words_default_and_large_and_circles_are_drawn_inside_the_squares():
+    text = PAGE.read_text(encoding="utf-8")
+    chart = text[text.index("function overheadChart") : text.index("let overheadWidth")]
+    assert "●" not in chart and "□" not in chart and "■" not in chart  # no glyph standing for a seed inside a label
+    assert '${word ? p.seed + " " : ""}' in chart and "<tspan class=\"val\">${p.seed} " in chart  # "large 1.1x", "default 13.7x"
+    # the large-seed squares are drawn first and larger; the default-seed circles go on top, inside them where the two coincide
+    assert chart.index("squares first") < chart.index("then circles on top")
+    assert 'width="14" height="14"' in chart and 'r="4.5"' in chart
+    # the table under the chart is there for both seeds
+    assert "overheadTable(types, pt," in chart and "Default seed" in chart and "Large seed" in chart

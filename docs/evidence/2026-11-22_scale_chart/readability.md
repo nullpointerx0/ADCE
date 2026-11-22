@@ -26,3 +26,14 @@ Branch `ui/scale-chart-readability`, on top of `ui/scale-chart` (`b740282`). One
 | Console errors, failed requests | none | none |
 
 `tests/unit/test_demo_page.py`: 239 passed, including tests that there is no leader code, that the name is at the right end of its line, and that the table carries the four columns from the recorded fields.
+
+## Last fixes (same branch)
+1. The glyphs in labels are gone: a label now reads "large 1.1x  0.463→0.517 ms" and "default 13.7x  1.20→16.5 ms". On a phone the entries of the two one-row queries read "large A 1.1x" and
+   "default A 1.0x"; the other points there stay a letter and a ratio.
+2. Default-seed circles are visible where they sit on the large-seed squares near 1x: the squares are drawn first and a little larger (14 px), the circles (radius 4.5) on top, so each circle is inside its square.
+3. The collision between "0.873 ms" and "4.2x" is gone. The default-seed label of the join point now sits beneath its point (to its right on a phone), the aggregate's above-left. The overlap test was made stricter:
+   no two text items may come within 3 px sideways while overlapping vertically; both widths pass it, with no clipped text, no label on a query line and no leader lines.
+4. The table under the chart (query by seed: rows read, without, with, ratio) exists on both widths: 4 rows, 9 columns, every cell equal to the recorded value formatted the same way (checked in the page);
+   a blanked value shows "times not recorded" on the chart and "not recorded" in the table.
+
+Tests: 240 unit tests pass, including one for the words, the marker order and the table. Page height with details closed: 6,350 px at 1440 and 9,330 px at 375; no horizontal overflow.

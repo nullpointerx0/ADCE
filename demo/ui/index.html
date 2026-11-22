@@ -1402,23 +1402,28 @@ function overheadChart(width) {
   types.forEach((q) => { pt[q] = {d: pointOf("default", q, a[q]), l: pointOf("large", q, L[q])}; Object.values(pt[q]).forEach((p) => { p.x = X(p.rows); p.y = Y(p.ratio); }); });
   const same = (q) => Math.abs(pt[q].d.x - pt[q].l.x) < 14 && Math.abs(pt[q].d.y - pt[q].l.y) < 14;  // the same row count on both seeds: two points, no line
   types.forEach((q) => { if (!same(q)) g += `<line class="line" x1="${pt[q].d.x.toFixed(1)}" y1="${pt[q].d.y.toFixed(1)}" x2="${pt[q].l.x.toFixed(1)}" y2="${pt[q].l.y.toFixed(1)}"/>`; });
-  const mk = (p, x, y) => p.seed === "large" ? `<rect class="mark hollow" x="${x - 5}" y="${y - 5}" width="10" height="10"/>` : `<circle class="mark" cx="${x}" cy="${y}" r="5.5"/>`;
-  types.forEach((q) => Object.values(pt[q]).forEach((p) => { g += mk(p, p.x, p.y); }));
+  const mk = (p, x, y) => p.seed === "large" ? `<rect class="mark hollow" x="${x - 7}" y="${y - 7}" width="14" height="14"/>` : `<circle class="mark" cx="${x}" cy="${y}" r="4.5"/>`;
+  types.forEach((q) => { g += mk(pt[q].l, pt[q].l.x, pt[q].l.y); });   // squares first,
+  types.forEach((q) => { g += mk(pt[q].d, pt[q].d.x, pt[q].d.y); });   // then circles on top, so a circle inside a square is seen
 
   // Labels sit directly beside their own point, so none is joined to it by a pointer line. The default-seed point of a line is labelled on its left (the line
   // leaves it to the right); the large-seed point on its right with the query's name above, at the end of the line. Two points on top of each other
-  // (one row by key, one account's rows) share a block to their right, one above the other, each with its own marker. On a phone the points carry
+  // (one row by key, one account's rows) share a block to their right, one above the other, each named by the word default or large. On a phone the points carry
   // a letter and a ratio only; the table beneath has the names and every number.
   const LINE = 15, missing = (p) => p.times === "times not recorded";
-  const tspans = (p, withLetter) => `<tspan class="val">${narrow || withLetter ? LETTER[p.q] + " " : ""}${p.ratio.toFixed(1)}x</tspan>` +
+  const tspans = (p, word) => `<tspan class="val">${word ? p.seed + " " : ""}${narrow ? LETTER[p.q] + " " : ""}${p.ratio.toFixed(1)}x</tspan>` +
     (narrow ? "" : `<tspan class="sub${missing(p) ? " missing" : ""}" dx="6">${esc(missing(p) ? p.times : `${p.without}\u2192${p.withE} ms`)}</tspan>`);
   const clusters = types.filter(same);
   types.forEach((q) => {
     const {d, l} = pt[q];
     if (same(q)) return;
-    g += `<text class="lab" x="${(d.x - (narrow ? 8 : 11)).toFixed(1)}" y="${(d.y + (narrow ? -10 : 4)).toFixed(1)}" text-anchor="end">${tspans(d)}</text>`;
-    if (narrow) g += `<text class="lab" x="${(l.x + 11).toFixed(1)}" y="${(l.y + 4).toFixed(1)}">${tspans(l)}</text>`;
-    else g += `<text class="qname" x="${(l.x + 12).toFixed(1)}" y="${(l.y - 5).toFixed(1)}">${esc(QUERY_NAMES[q])}</text><text class="lab" x="${(l.x + 12).toFixed(1)}" y="${(l.y + 11).toFixed(1)}">${tspans(l)}</text>`;
+    // The default-seed point of a line is labelled on its left, or, when it lies close to the bottom where the left is taken by the blocks of the
+    // one-row queries, beneath it (centred on a wide screen, to its right on a phone).
+    const low = d.y > m.t + ih - 45;
+    g += low ? `<text class="lab" x="${(narrow ? d.x + 11 : d.x).toFixed(1)}" y="${(d.y + (narrow ? 17 : 19)).toFixed(1)}"${narrow ? "" : ' text-anchor="middle"'}>${tspans(d, !narrow)}</text>`
+             : `<text class="lab" x="${(d.x - (narrow ? 8 : 11)).toFixed(1)}" y="${(d.y - 10).toFixed(1)}" text-anchor="end">${tspans(d, !narrow)}</text>`;
+    if (narrow) g += `<text class="lab" x="${(l.x + 11).toFixed(1)}" y="${(l.y + 4).toFixed(1)}">${tspans(l, false)}</text>`;
+    else g += `<text class="qname" x="${(l.x + 12).toFixed(1)}" y="${(l.y - 5).toFixed(1)}">${esc(QUERY_NAMES[q])}</text><text class="lab" x="${(l.x + 12).toFixed(1)}" y="${(l.y + 11).toFixed(1)}">${tspans(l, true)}</text>`;
   });
   clusters.forEach((q, i) => {
     const {d, l} = pt[q], rows = narrow ? 1 : 2, lift = narrow ? i * (2 * LINE + 6) : 0;  // on a phone the second block rises above the first, so the two do not meet
@@ -1426,17 +1431,16 @@ function overheadChart(width) {
     let y = bottom - (lines.length * rows - 1) * LINE - (narrow ? 0 : LINE);
     if (!narrow) { g += `<text class="qname" x="${(d.x + 12).toFixed(1)}" y="${y.toFixed(1)}">${esc(QUERY_NAMES[q])}</text>`; y += LINE; }
     lines.forEach((p) => {
-      g += mk(p, d.x + 18, y - 4).replace(/r="5.5"/, 'r="4.5"').replace(/width="10" height="10"/, 'width="8" height="8"').replace(`x="${d.x + 18 - 5}"`, `x="${d.x + 18 - 4}"`).replace(`y="${y - 4 - 5}"`, `y="${y - 4 - 4}"`);
-      if (narrow) g += `<text class="lab" x="${(d.x + 28).toFixed(1)}" y="${y.toFixed(1)}">${tspans(p)}</text>`;
-      else g += `<text class="lab" x="${(d.x + 28).toFixed(1)}" y="${y.toFixed(1)}"><tspan class="val">${p.ratio.toFixed(1)}x</tspan></text>` +
-                `<text class="sub${missing(p) ? " missing" : ""}" x="${(d.x + 28).toFixed(1)}" y="${(y + LINE).toFixed(1)}">${esc(missing(p) ? p.times : `${p.without}→${p.withE} ms`)}</text>`;
+      if (narrow) g += `<text class="lab" x="${(d.x + 12).toFixed(1)}" y="${y.toFixed(1)}">${tspans(p, true)}</text>`;
+      else g += `<text class="lab" x="${(d.x + 12).toFixed(1)}" y="${y.toFixed(1)}"><tspan class="val">${p.seed} ${p.ratio.toFixed(1)}x</tspan></text>` +
+                `<text class="sub${missing(p) ? " missing" : ""}" x="${(d.x + 12).toFixed(1)}" y="${(y + LINE).toFixed(1)}">${esc(missing(p) ? p.times : `${p.without}→${p.withE} ms`)}</text>`;
       y += rows * LINE;
     });
   });
 
   const lx = narrow ? m.l : m.l + 270, ly = narrow ? 40 : 16;  // the second legend entry sits below the first on a phone
-  g += `<g><circle class="mark" cx="${m.l + 28}" cy="16" r="5.5"/><text x="${m.l + 42}" y="20">Default seed, ${a.full_count.lookups_per_query.toLocaleString("en")} transactions</text>` +
-       `<rect class="mark hollow" x="${lx + 23}" y="${ly - 5}" width="10" height="10"/><text x="${lx + 42}" y="${ly + 4}">Large seed, ${L.full_count.lookups_per_query.toLocaleString("en")}</text></g>`;
+  g += `<g><circle class="mark" cx="${m.l + 28}" cy="16" r="4.5"/><text x="${m.l + 42}" y="20">Default seed, ${a.full_count.lookups_per_query.toLocaleString("en")} transactions</text>` +
+       `<rect class="mark hollow" x="${lx + 21}" y="${ly - 7}" width="14" height="14"/><text x="${lx + 42}" y="${ly + 4}">Large seed, ${L.full_count.lookups_per_query.toLocaleString("en")}</text></g>`;
   const all = types.flatMap((q) => [pt[q].d, pt[q].l]);
   const summary = all.map((p) => `${QUERY_NAMES[p.q] || p.q}, ${p.seed} seed: ${p.ratio.toFixed(1)}x at ${p.rows.toLocaleString("en")} rows, ${missing(p) ? "times not recorded" : `${p.without} ms without and ${p.withE} ms with enforcement`}`).join(". ");
   return `<div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-labelledby="oc-t oc-d"><title id="oc-t">Enforcement overhead against rows read</title>` +
