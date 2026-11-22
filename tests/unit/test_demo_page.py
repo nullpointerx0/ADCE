@@ -290,7 +290,7 @@ def test_the_scale_story_has_two_short_demos_and_an_inline_chart_instead_of_stat
         counter.feed(body)
         assert counter.words <= 25, (demo, counter.words)
         assert body.count('<details class="more"') == 1 and ":" not in re.search(r"<h3>(.*?)</h3>", body).group(1)
-    assert "function overheadChart" in text and 'role="img"' in text and "<polyline" in text
+    assert "function overheadChart" in text and 'role="img"' in text
     assert 'class="pair"' not in text and "13.70x" not in text  # the big tiles are gone
     # recorded, with date and commit, for both seeds
     assert "(default seed)" in text and "(large seed)" in text and "Recorded ${date(bench.path)}" in text
@@ -349,3 +349,17 @@ def test_every_demo_on_the_page_has_at_most_25_words_before_its_first_control():
         assert counter.words <= 25, (demo, counter.words)
         title = re.search(r"<h3>(.*?)</h3>", body).group(1)
         assert ":" not in title and len(title.split()) <= 6, title
+
+
+def test_the_scale_chart_never_joins_different_queries_and_shows_the_absolute_times_or_says_they_are_missing():
+    text = PAGE.read_text(encoding="utf-8")
+    chart = text[text.index("function overheadChart") : text.index("function overheadValues")]
+    assert "<polyline" not in chart  # the old line through every point of a seed is gone
+    assert chart.count('class="line"') == 1  # one connector, drawn inside the loop over query types
+    assert "types.forEach((q) => {" in chart and "different queries are never joined" in chart
+    # each point carries its ratio and its two medians, from the recorded fields; nothing is filled in
+    assert "baseline_median_ms" in text and "adce_median_ms" in text and "p.ratio.toFixed(1)" in chart
+    assert "times not recorded" in chart and 'ms(v.baseline_median_ms) ?? "not recorded"' in text
+    # How it works carries the two sentences about per-row cost and the future work
+    assert "Overhead is per row read, because the policy runs once for every row, so analytic full scans are the worst case." in text
+    assert "A per-statement precomputed allowed-lineage set is future work, because any change to the policy" in text
