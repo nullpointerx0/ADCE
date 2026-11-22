@@ -1,3 +1,5 @@
+# Every published port binds the loopback address, never 0.0.0.0: the services reach each other on the compose network, and only
+# this machine reaches them from outside. The development passwords below are acceptable only for that reason (docs/SECURITY_DEMO.md).
 services:
   postgres:
     build: docker/postgres
@@ -17,7 +19,7 @@ services:
       - cron.database_name=adce
       - -c
       - log_statement=none
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,7 +31,7 @@ services:
     image: mongo:7.0.14
     environment:
       MONGO_INITDB_DATABASE: adce_evidence
-    ports: ["27017:27017"]
+    ports: ["127.0.0.1:27017:27017"]
     volumes:
       - mongodata:/data/db
     healthcheck:
@@ -47,7 +49,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: anchor_admin
       MONGO_INITDB_ROOT_PASSWORD: ${ANCHOR_ADMIN_PASSWORD:-devanchoradmin}
-    ports: ["27018:27017"]
+    ports: ["127.0.0.1:27018:27017"]
     volumes:
       - anchordata:/data/db
     healthcheck:
@@ -74,7 +76,7 @@ services:
       SOLVER_TIMEOUT_SECONDS: 30
     volumes:
       - ./seed/anchor_keys:/run/anchor_keys:ro
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       mongo: {condition: service_healthy}

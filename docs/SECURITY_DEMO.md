@@ -25,6 +25,12 @@ from another site. A cross-site GET is not stopped by either: an image tag or a 
 `Origin`, so it can trigger any route in the table on a page that is running locally. There is no authentication, no session and no CSRF token. For a page on
 127.0.0.1 used by its owner this is a known limitation; for any exposure beyond that it is not acceptable.
 
+**Published ports and the development passwords.** Every port the compose file publishes (PostgreSQL 5432, the two MongoDB instances 27017 and 27018, the API 8000) binds
+`127.0.0.1` only, so nothing outside this machine can reach them; the containers still reach each other on the compose network. Before 2026-11-22 they bound all
+interfaces, and were reachable from the LAN with the development passwords. The development passwords remain (for example the bootstrap superuser's default in
+`docker-compose.yml`): they are acceptable only because the ports are loopback-only. Checked on 2026-11-22: the four ports were closed on all four non-loopback
+addresses of the development machine and open on 127.0.0.1. Any later change that publishes a port on another address must replace these defaults first.
+
 ## Required of Part B (not done now)
 
 - Every endpoint that changes data (withdraw, stale readers, shredding, the past judged, ingestion, scripted steps, audit tamper, Apply for real, Reset)
