@@ -23,3 +23,7 @@ On the first volume set, stopped and started only `adce_ctest`. Init reported ex
 `pytest tests/integration/test_demo_dbtools.py -q -k 'host_and_origin_allowlists or allowlist_refuses_wildcards'`: 2 passed. The tests exercise allowed and refused Host and Origin values, independent exact matching, case normalization and wildcard rejection. The server now checks Origin separately from Host so adding a host does not implicitly authorize other schemes or origins on that host.
 
 The Caddy/NetBird guide was not deployed or network-tested. Offline wheelhouse build, actual VPS migration and browser visual interaction were not verified by this run. The demo's known state-changing GET and lack of authentication/CSRF protections remain; see `docs/SECURITY_DEMO.md`.
+
+## pgAdmin follow-up
+
+The user separately confirmed that the demo page worked in their browser. The generated environment now enables the `tools` profile, adds a pgAdmin email and generates a separate random pgAdmin password. The isolated `adce_ctest` environment was updated with its own values and `up -d` started pgAdmin on `127.0.0.1:5050`. An HTTP session logged in using those test-only values and the authenticated server-list endpoint returned both ADCE entries. This confirms the entries are listed, not that database sessions were opened through them. The test used a separate `adce_ctest_clean_pgadmindata` volume.

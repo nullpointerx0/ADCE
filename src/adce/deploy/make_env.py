@@ -47,6 +47,7 @@ def render() -> str:
         "# the databases keep the passwords below, so do not replace the file under a running deployment.",
         "COMPOSE_PATH_SEPARATOR=,",
         "COMPOSE_FILE=docker-compose.yml,docker-compose.demo.yml",
+        "COMPOSE_PROFILES=tools",
         "SEED=20261005",
         "",
     ]
@@ -58,9 +59,9 @@ def render() -> str:
         "ADCE_ALLOWED_HOSTS=",
         "ADCE_ALLOWED_ORIGINS=",
         "",
-        "# pgAdmin (optional, compose profile tools): set your own email and password if you use it.",
-        "# PGADMIN_DEFAULT_EMAIL=",
-        "# PGADMIN_DEFAULT_PASSWORD=",
+        "# pgAdmin login for this local deployment. Its password is independently generated.",
+        "PGADMIN_DEFAULT_EMAIL=admin@example.com",
+        f"PGADMIN_DEFAULT_PASSWORD={new_value('PGADMIN_DEFAULT_PASSWORD')}",
         "",
     ]
     return "\n".join(lines)
@@ -80,7 +81,7 @@ def write(path: Path) -> int:
         os.chown(path, stat.st_uid, stat.st_gid)
     except (AttributeError, OSError):
         pass
-    print(f"wrote {path} with {len(SECRETS)} generated secrets (values are not shown)")
+    print(f"wrote {path} with {len(SECRETS) + 1} generated secrets (values are not shown)")
     return 0
 
 

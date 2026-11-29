@@ -1,6 +1,6 @@
 # Optional NetBird and Caddy access
 
-This is a local setup guide, not a public deployment or a completion of Part B. The demo has no authentication or CSRF protection, and some GET requests change data. A reverse proxy and an overlay network do not fix those limitations. Use only with trusted peers who are allowed to operate the demo, and follow the network access controls in [SECURITY_DEMO.md](SECURITY_DEMO.md).
+This is a local setup guide, not a public deployment or a completion of Part B. **The Caddy/NetBird setup below has not been deployed or verified in the isolated container test.** The demo has no authentication or CSRF protection, and some GET requests change data. A reverse proxy and an overlay network do not fix those limitations. Use only with trusted peers who are allowed to operate the demo, and follow the network access controls in [SECURITY_DEMO.md](SECURITY_DEMO.md).
 
 Keep the Compose page bound to `127.0.0.1:8765`. On the same host, choose its actual NetBird address as `NETBIRD_IP` and an available proxy port such as `8080`. For a private HTTP-only example, put the following in a local Caddyfile, replacing the address with the host's actual address:
 
