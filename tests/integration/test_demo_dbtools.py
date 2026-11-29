@@ -249,6 +249,29 @@ def _post(base, path, body, headers=None):
         return e.code, json.loads(e.read())
 
 
+def test_host_and_origin_allowlists_are_independent_exact_matches(page_server, monkeypatch):
+    monkeypatch.setattr(server, "HOSTS", server.HOSTS | {"demo.example:443"})
+    monkeypatch.setattr(server, "ORIGINS", server.ORIGINS | {"https://demo.example"})
+
+    def status(host, origin=None):
+        headers = {"Host": host}
+        if origin is not None:
+            headers["Origin"] = origin
+        return _post(page_server, "/unknown", {}, headers)[0]
+
+    assert status("demo.example:443", "https://demo.example") == 404
+    assert status("DEMO.EXAMPLE:443", "HTTPS://DEMO.EXAMPLE") == 404
+    assert status("evil.example", "https://demo.example") == 403
+    assert status("demo.example:443", "https://evil.example") == 403
+    assert status("demo.example:443", "http://demo.example") == 403
+    assert status("demo.example:443", "https://demo.example:443") == 403
+
+
+def test_allowlist_refuses_wildcards():
+    with pytest.raises(SystemExit):
+        server.parse_allowlist("*.example.com")
+
+
 def test_the_sql_route_is_post_only_json_only_and_same_origin(page_server):
     status, body = _post(page_server, "/api/sql", {"sql": "SELECT 1 AS one", "purpose": "LOAN_ASSESSMENT"})
     assert status == 200 and body["rows"] == [["1"]] and body["role"] == "adce_demo"

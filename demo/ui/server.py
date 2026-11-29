@@ -59,7 +59,8 @@ def parse_allowlist(value):
 # with ADCE_ALLOWED_HOSTS (host:port, as it appears in the Host header) and ADCE_ALLOWED_ORIGINS (scheme://host[:port], as
 # the browser sends it). Both are unset unless someone sets them, and both are exact matches.
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | parse_allowlist(os.environ.get("ADCE_ALLOWED_HOSTS"))
-ORIGINS = {o.rstrip("/") for o in parse_allowlist(os.environ.get("ADCE_ALLOWED_ORIGINS"))}
+ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"} | {
+    o.rstrip("/") for o in parse_allowlist(os.environ.get("ADCE_ALLOWED_ORIGINS"))}
 # The address the server listens on. 127.0.0.1 on the host; in the container stack it is 0.0.0.0 inside the container,
 # whose published port is bound to 127.0.0.1 on the host by docker-compose.demo.yml.
 BIND = os.environ.get("ADCE_DEMO_BIND", "127.0.0.1")
@@ -301,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(403, json.dumps({"error": "this server answers only on 127.0.0.1"}), "application/json")
             return False
         origin = self.headers.get("Origin")
-        if origin is not None and urlsplit(origin).netloc.lower() not in HOSTS and origin.rstrip("/").lower() not in ORIGINS:
+        if origin is not None and origin.rstrip("/").lower() not in ORIGINS:
             self.send(403, json.dumps({"error": "cross-site request refused"}), "application/json")
             return False
         return True

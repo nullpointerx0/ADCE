@@ -37,15 +37,21 @@ x-network: &network
 services:
   postgres:
     restart: unless-stopped
+    healthcheck:
+      start_period: 120s
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?no .env, run docker compose -f docker/setup.yml run --rm make-env  (docs/CONTAINERS.md)}
       ADCE_OWNER_PASSWORD: ${OWNER_PASSWORD:?missing in .env}
 
   mongo:
     restart: unless-stopped
+    healthcheck:
+      start_period: 120s
 
   mongo-anchor:
     restart: unless-stopped
+    healthcheck:
+      start_period: 120s
     environment:
       MONGO_INITDB_ROOT_USERNAME: anchor_admin
       MONGO_INITDB_ROOT_PASSWORD: ${ANCHOR_ADMIN_PASSWORD:?missing in .env}
