@@ -44,7 +44,27 @@ from adce.seed.generate import FIXTURE_ACTIVE
 PORT = 8765
 FONTS = Path(__file__).with_name("fonts")
 FONT_FILES = {"atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2"}
-HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+
+
+def parse_allowlist(value):
+    """A comma-separated opt-in list. Exact entries only: a wildcard is refused, so no setting can open the checks wide."""
+    items = {v.strip().lower() for v in (value or "").split(",") if v.strip()}
+    wild = sorted(v for v in items if "*" in v)
+    if wild:
+        raise SystemExit(f"server: wildcards are not allowed in ADCE_ALLOWED_HOSTS or ADCE_ALLOWED_ORIGINS: {wild}")
+    return items
+
+
+# By default only this machine's own address is answered. Behind a proxy (docs/CADDY.md) the proxy's address can be allowed
+# with ADCE_ALLOWED_HOSTS (host:port, as it appears in the Host header) and ADCE_ALLOWED_ORIGINS (scheme://host[:port], as
+# the browser sends it). Both are unset unless someone sets them, and both are exact matches.
+HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | parse_allowlist(os.environ.get("ADCE_ALLOWED_HOSTS"))
+ORIGINS = {o.rstrip("/") for o in parse_allowlist(os.environ.get("ADCE_ALLOWED_ORIGINS"))}
+# The address the server listens on. 127.0.0.1 on the host; in the container stack it is 0.0.0.0 inside the container,
+# whose published port is bound to 127.0.0.1 on the host by docker-compose.demo.yml.
+BIND = os.environ.get("ADCE_DEMO_BIND", "127.0.0.1")
+# Set by the container stack: no scripted step there may need the Docker socket, `make` or the host's files.
+CONTAINER_MODE = os.environ.get("ADCE_CONTAINER_MODE") == "1"
 MAX_BODY = 20000
 PAGE = Path(__file__).with_name("index.html")
 ROOT = Path(__file__).resolve().parents[2]
@@ -139,7 +159,7 @@ def options():
     return {"purposes": query.PURPOSES,
             "principals": {k: f"{h} ({d})" for k, (h, d) in query.principals().items()},
             "queries": {k: v[0] for k, v in query.QUERIES.items()},
-            "scripts": list(SCRIPTS), "mutations": MUTATIONS, "ingest": INGEST_CASES,
+            "scripts": list(SCRIPTS), "container": CONTAINER_MODE, "mutations": MUTATIONS, "ingest": INGEST_CASES,
             "tables": list(dbtools.TABLES), "examples": dbtools.examples()}
 
 PANEL_SQL = """SELECT txn_id, txn_time::date AS day, amount, merchant_category
@@ -277,11 +297,11 @@ class Handler(BaseHTTPRequestHandler):
     def local_only(self):
         """Refuse a request whose Host is not this server's own address (DNS rebinding) or whose Origin is
         another site, so a page open in the same browser cannot drive the page server."""
-        if self.headers.get("Host") not in HOSTS:
+        if (self.headers.get("Host") or "").lower() not in HOSTS:
             self.send(403, json.dumps({"error": "this server answers only on 127.0.0.1"}), "application/json")
             return False
         origin = self.headers.get("Origin")
-        if origin is not None and urlsplit(origin).netloc not in HOSTS:
+        if origin is not None and urlsplit(origin).netloc.lower() not in HOSTS and origin.rstrip("/").lower() not in ORIGINS:
             self.send(403, json.dumps({"error": "cross-site request refused"}), "application/json")
             return False
         return True
@@ -409,8 +429,8 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
-    server = Server(("127.0.0.1", PORT), Handler)
-    print(f"Synthetic data. http://127.0.0.1:{PORT}  (Ctrl-C to stop)")
+    server = Server((BIND, PORT), Handler)
+    print(f"Synthetic data. http://127.0.0.1:{PORT}  (listening on {BIND}; Ctrl-C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

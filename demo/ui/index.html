@@ -723,6 +723,7 @@
   <details class="more" id="scripts" data-source="live"><summary>Scripted steps and scenarios</summary>
     <p class="say">Each button runs the command-line script unchanged and shows its output. Step 1 rebuilds the database, so it stays on the command line. Put everything back with
       <code translate="no">make seed</code>.</p>
+    <p class="say" id="container-note" hidden></p>
     <div class="row" id="script-buttons"></div>
     <div class="result" id="script-out" aria-live="polite" data-label="Output"></div>
   </details>
@@ -1560,6 +1561,13 @@ async function init() {
   $("#ingest-buttons").innerHTML = o.ingest.map((k) =>
     `<button class="${k === "accept" ? "" : "quiet"} mutates" data-mutates data-ingest="${esc(k)}">${esc(INGEST_LABELS[k] || k)}</button>`).join("");
   document.querySelectorAll("[data-ingest]").forEach((b) => b.addEventListener("click", () => ingest(b.dataset.ingest, b)));
+  if (o.container) {
+    // The container stack has neither make nor the Docker socket: step 1 and the large-seed commands are not offered.
+    $("#scripts > p.say").hidden = true;
+    $("#container-note").textContent = "This page runs inside the container stack, which has no make and no Docker access, so step 1 (rebuild everything) and the large-seed commands are not offered. Put everything back with Reset demo data under Ask it yourself.";
+    $("#container-note").hidden = false;
+    $("#wd-large").closest(".row").hidden = true;
+  }
   const names = (s) => s.startsWith("step") ? `Step ${s.slice(4)}` : `Scenario ${s.slice(9)}`;
   $("#script-buttons").innerHTML = o.scripts.map((s) => `<button class="quiet mutates" data-mutates data-script="${esc(s)}">${esc(names(s))}</button>`).join("");
   document.querySelectorAll("[data-script]").forEach((b) => b.addEventListener("click", () => runScript(b.dataset.script, b)));

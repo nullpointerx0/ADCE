@@ -58,7 +58,9 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      target: api
     environment:
       # Anchoring: the application writes with the insert-only user and signs with a key that
       # lives in the mounted directory below (seed/anchor_keys, made by `make anchor-keys`),

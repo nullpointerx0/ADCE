@@ -1,5 +1,5 @@
-# The image needs pyproject.toml and src/ only. Private keys in particular
-# never enter the build context.
+# The api image needs pyproject.toml and src/; the demo image adds migrations, demo, tests/helpers.py, docs/evidence and the
+# README. Private keys, .env files and the tunnel folder never enter the build context.
 seed/keys/
 .git/
 .venv/
@@ -9,3 +9,12 @@ seed/keys/
 bench/results/
 .env
 seed/anchor_keys/
+NGROK/
+adce-images.tar
+adce.bundle
+.env.*
+docs/report/
+.claude/
+.ai/
+.obsidian/
+.github/

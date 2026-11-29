@@ -20,7 +20,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
-KEYS_DIR = Path(__file__).resolve().parents[3] / "seed" / "keys"
+# ADCE_KEYS_DIR moves them out of the source tree (a volume in the container stack); unset, they are in seed/keys/.
+KEYS_DIR = Path(os.environ.get("ADCE_KEYS_DIR") or Path(__file__).resolve().parents[3] / "seed" / "keys")
 # (registration number, algorithm, file stem). The public key file is
 # <stem>_public.pem and the private key file <stem>_private.pem.
 CONSENT_MANAGERS = [

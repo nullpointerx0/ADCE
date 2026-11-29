@@ -1,0 +1,16 @@
+# One-time setup that works the same on Windows and Linux, because it runs inside a container:
+#
+#   docker compose -f docker/setup.yml run --rm make-env
+#
+# Writes .env in the repository root with fresh random secrets (never printing them) and refuses to overwrite an existing .env.
+# It reads nothing from .env, so it runs before one exists. It uses the demonstration image, built on first use.
+name: adce-setup
+services:
+  make-env:
+    image: adce-demo:2.0.2
+    build:
+      context: ..
+      target: demo
+    command: ["python", "-m", "adce.deploy.make_env", "/work/.env"]
+    volumes:
+      - ..:/work

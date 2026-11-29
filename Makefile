@@ -48,6 +48,7 @@ up:
 wheelhouse:
 	python -c "import tomllib, pathlib; p = tomllib.load(open('pyproject.toml', 'rb')); pathlib.Path('wheelhouse').mkdir(exist_ok=True); pathlib.Path('wheelhouse/requirements.txt').write_text('\n'.join(p['build-system']['requires'] + p['project']['dependencies']) + '\n')"
 	python -m pip download --disable-pip-version-check --only-binary=:all: 	  $(foreach v,17 24 27 28 31 34 35 36,--platform manylinux_2_$(v)_x86_64) --platform manylinux2014_x86_64 --platform any 	  --python-version 3.12 --implementation cp --abi cp312 --abi abi3 --abi none -d wheelhouse -r wheelhouse/requirements.txt
+	python -m pip download --disable-pip-version-check --only-binary=:all: --platform manylinux2014_x86_64 --platform any --python-version 3.12 --implementation cp --abi cp312 --abi abi3 --abi none -d wheelhouse -r docker/demo-requirements.txt
 
 api-image-offline:
 	docker compose -f docker-compose.yml -f docker-compose.wheelhouse.yml build api
