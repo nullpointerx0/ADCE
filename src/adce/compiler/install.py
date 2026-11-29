@@ -1,3 +1,4 @@
+# Viva: after migrations, install policies and prove the database stored the intended rules. See Proving it is correct.
 """Install the enforcement policies rendered from ``semantics``, and prove them.
 
 Runs as the schema owner after the SQL migrations (``make migrate`` does
@@ -40,6 +41,7 @@ from adce.verifier import verify as verifier
 log = logging.getLogger("adce.compiler.install")
 
 
+# Find actual app tables so installing policies does not rely on a hard-coded table list.
 def governed_tables(conn: psycopg.Connection) -> list[str]:
     rows = conn.execute(
         """
@@ -104,6 +106,7 @@ class PolicySpec:
         return sql.SQL(" ").join(parts)
 
 
+# Choose separate policies for the application, auditor and erasure roles.
 def policy_specs(table: str, category: str) -> list[PolicySpec]:
     """Every policy a governed table in data category ``category`` carries.
 
@@ -178,6 +181,7 @@ def _policy_rows(conn, reports, installed: bool):
             )
 
 
+# Install and verify together; a refused proof must not leave a partial policy set.
 def install(conn: psycopg.Connection, *, timeout_ms: int | None = None, render=None,
             rlimit: int | None = None) -> list[str]:
     """Install, prove and record. ``render`` replaces ``policy_specs`` for

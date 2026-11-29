@@ -1,3 +1,4 @@
+# Viva: translate supported SQL conditions into solver expressions, including SQL NULL behavior.
 """SQL meaning, in SMT, for the expressions ``sqlexpr`` parses.
 
 A ``World`` holds the symbols one proof talks about: the evaluation instant
@@ -157,6 +158,7 @@ class World:
         return dict(self._row)
 
 
+# Keep true and false separate so SQL UNKNOWN is not mistaken for either answer.
 def encode(expr, world: World) -> tuple[z3.BoolRef, z3.BoolRef]:
     """``(T, F)`` for a boolean expression evaluated against one governed row."""
     encoder = _Encoder(world)

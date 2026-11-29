@@ -1,3 +1,4 @@
+# Viva: this page server connects the demo controls to database queries and separate live scripts.
 """PRD section 9's reference scenario on one page: two applications, one database.
 
     python demo/ui/server.py          http://127.0.0.1:8765
@@ -156,6 +157,7 @@ def e1():
     return data
 
 
+# Supply the page with the permitted purpose and demo choices.
 def options():
     return {"purposes": query.PURPOSES,
             "principals": {k: f"{h} ({d})" for k, (h, d) in query.principals().items()},
@@ -185,6 +187,7 @@ def lineage_of_principal():
             (FIXTURE_ACTIVE,)).fetchone()[0]
 
 
+# Run the same query under different purposes to show how row security changes the answer.
 def panels():
     lineage = lineage_of_principal()
     out = {"principal": FIXTURE_ACTIVE, "lineage": str(lineage),
@@ -295,6 +298,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # Reject unexpected Host and Origin headers before processing a request.
     def local_only(self):
         """Refuse a request whose Host is not this server's own address (DNS rebinding) or whose Origin is
         another site, so a page open in the same browser cannot drive the page server."""

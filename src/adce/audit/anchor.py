@@ -1,3 +1,4 @@
+# Viva: compare the database chain with signed records held outside PostgreSQL.
 """Audit chain anchors (M5): the chain's head, recorded where the database cannot rewrite it.
 
     python -m adce.audit.anchor keygen        make this clone's anchor signing key (seed/anchor_keys/)
@@ -312,6 +313,7 @@ class Anchorer:
 
 # ------------------------------------------------------------------ verification
 
+# Compare signed external positions and hashes with the independently checked database chain.
 def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
     """The chain, then every anchor with a valid signature against it.
 

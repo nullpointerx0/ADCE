@@ -1,3 +1,4 @@
+# Viva: turn verified consent and withdrawal documents into database records and audit events.
 """Ingestion: verify, store the evidence, project (SIGNING.md, ARCHITECTURE.md section 3).
 
 Order, for an artefact (``ingest_artefact``):
@@ -82,6 +83,7 @@ def _actor(cm_id: str) -> str:
     return f"consent-manager:{cm_id}"
 
 
+# Verify and store raw evidence before projecting accepted consent into PostgreSQL.
 def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
     with psycopg.connect(config.ingest_dsn()) as conn:
         verified, refused = _verify(conn, raw, source, "CONSENT_ARTEFACT")
@@ -134,6 +136,7 @@ def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
                          "contentDigest": digest, "lineageId": str(lineage)})
 
 
+# Create the principal, artefact, purpose and category rows in one transaction.
 def project_artefact(conn, verified) -> uuid.UUID:
     """Step 9's PostgreSQL half, in one transaction. Returns the lineage id."""
     doc = verified.document
@@ -178,6 +181,7 @@ def project_artefact(conn, verified) -> uuid.UUID:
     return lineage
 
 
+# Check the signed target and issuer before changing the artefact state.
 def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown") -> Outcome:
     with psycopg.connect(config.ingest_dsn()) as conn:
         verified, refused = _verify(conn, raw, source, "CONSENT_WITHDRAWAL")
@@ -225,6 +229,7 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
     return Outcome(202, response)
 
 
+# Commit the withdrawal, audit event and erasure task together.
 def apply_withdrawal(conn, verified):
     """Status, event and erasure task in one transaction (PRD FR4.1). Returns
     ``(task_id, due_at, excluded_at)``, or None if the artefact was no longer

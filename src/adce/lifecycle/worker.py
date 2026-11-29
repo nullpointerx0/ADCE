@@ -1,3 +1,4 @@
+# Viva: claim due tasks and erase eligible rows after withdrawal. See Withdrawal lifecycle.
 """The erasure worker (PRD FR4.3, FR4.5, FR4.6; DECISIONS.md D1 and D5).
 
 A Python process connecting as ``adce_lifecycle``. It claims due erasure tasks
@@ -94,6 +95,7 @@ def _erase_table(conn, table, key, lineage) -> tuple[list[str], int]:
     return digests, retained
 
 
+# Delete eligible rows and record the outcome in the same transaction as the task update.
 def erase_task(conn, pepper: str, task_id: int, artefact_id, principal_id) -> Erased:
     with conn.transaction():
         conn.execute(sql.SQL("SET LOCAL adce.pepper = {}").format(sql.Literal(pepper)))
@@ -121,6 +123,7 @@ def erase_task(conn, pepper: str, task_id: int, artefact_id, principal_id) -> Er
     return Erased(task_id, str(artefact_id), str(lineage), rows, retained, rewritten)
 
 
+# SKIP LOCKED lets another worker take different due tasks without waiting on these rows.
 def claim(conn, limit: int = 10, only: list[int] | None = None) -> list[tuple]:
     """Claim due tasks; ``only`` restricts the claim to those task ids."""
     with conn.transaction():

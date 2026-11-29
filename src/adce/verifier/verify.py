@@ -1,3 +1,4 @@
+# Viva: compare the database policies with the intended consent rule and explain any counterexample.
 """Prove the installed policies faithful to the specification (POLICY_COMPILER.md).
 
 For each governed table, the verifier reads every policy back from
@@ -161,6 +162,7 @@ def _check(world, assumed, goal, timeout_ms, rlimit=None):
     return result, elapsed, reason, model
 
 
+# Ask for both kinds of mismatch: a policy admitting too much or denying an allowed row.
 def verify_clause(conn_columns, table, category, role, command, clause, policies,
                   timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None, key_column=None) -> ClauseResult:
     prop = EXPECTED.get((role, command, clause), "none")
@@ -210,6 +212,7 @@ def verify_clause(conn_columns, table, category, role, command, clause, policies
                         round(over_ms + under_ms), reason, witness)
 
 
+# Read the installed policies and verify each relevant role, command and clause.
 def verify_table(conn, table: str, timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None) -> TableReport:
     category = conn.execute(
         "SELECT category_code FROM consent.table_category WHERE schema_name = 'app' AND table_name = %s",

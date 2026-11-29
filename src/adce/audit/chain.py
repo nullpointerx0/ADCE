@@ -1,3 +1,4 @@
+# Viva: independently walk and check the audit hash chain. See Integrity and the audit panel.
 """Audit chain verification (M5): walk consent.consent_event and recompute every hash.
 
     python -m adce.audit.chain verify     JSON, exit 0 if valid, 1 if not
@@ -41,6 +42,7 @@ FROM consent.consent_event
 """
 
 
+# Hash the same ordered fields and separators that the database trigger records.
 def entry_hash(prev_hash, artefact_id, event_type, actor, payload, occurred_at) -> str:
     text = RS.join([prev_hash, artefact_id, event_type, actor, payload, occurred_at])
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -67,6 +69,7 @@ def hashes_of(rows) -> list[str]:
     return out
 
 
+# Follow links from genesis and recompute hashes to find a broken or edited entry.
 def verify_rows(rows) -> dict:
     by_prev = {r[1]: r for r in rows}
     checked, expected_prev, latest = 0, GENESIS, None

@@ -1,3 +1,4 @@
+# Viva: find sessions whose old snapshots can outlive a withdrawal and record before signalling them.
 """The fence worker (F1, FEATURES_V2.md): bound the sessions that cannot see a withdrawal.
 
 A transaction that began before a withdrawal committed keeps reading the withdrawn rows until it
@@ -88,6 +89,7 @@ def _unprocessed(conn, only):
         " WHERE processed_at IS NULL ORDER BY fence_id").fetchall()
 
 
+# Lock one fence and record the chosen sessions before sending any signal.
 def _decide(conn, fence_id, artefact_id, fence_xid, action):
     """Phase A. Returns (sessions_seen, decided) after committing them with their FENCED events."""
     with conn.transaction():
@@ -125,6 +127,7 @@ def _signal(conn, decided, action) -> int:
     return signalled
 
 
+# Resume unfinished fences using the previously recorded decision and action.
 def run_once(action: str | None = None, only=None, dsn: str | None = None, fail_after: str | None = None) -> dict:
     """Process every unprocessed fence (or those in ``only``). Returns the counts."""
     action = action or default_action()

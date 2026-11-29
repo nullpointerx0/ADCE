@@ -1,3 +1,4 @@
+# Viva: these rules render consent policies; the verifier has a separately stated specification.
 """Authorisation semantics: the single source of every enforcement predicate.
 
 POLICY_COMPILER.md sections 1 and 2. Two properties, each a predicate over a
@@ -97,6 +98,7 @@ CONJUNCTS: tuple[Conjunct, ...] = (
 )
 
 
+# Each SQL command gets only its own conditions; inserts have an extra evidence check.
 def conditions_for(command: str) -> tuple[Condition, ...]:
     if command not in ALL_COMMANDS:
         raise ValueError(f"unknown command {command!r}")
@@ -146,6 +148,7 @@ def conjunct_sql(condition: Condition, row: str, category: str) -> str:
     raise ValueError(f"no SQL rendering for {condition}")
 
 
+# The database will look for a matching consent artefact for each governed row.
 def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -> str:
     """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``
     of a table in data category ``category``."""

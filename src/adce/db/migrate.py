@@ -1,3 +1,4 @@
+# Viva: apply numbered SQL files once and reject changed checksums for already-applied migrations.
 """Forward-only migration runner.
 
 Applies ``NNN_description.sql`` files in order, each in its own transaction,
@@ -36,6 +37,7 @@ class Migration:
         return hashlib.sha256(self.body.encode("utf-8")).hexdigest()
 
 
+# Read numbered SQL files in order and reject missing or duplicate versions.
 def discover(directory: Path) -> list[Migration]:
     migrations = []
     for path in sorted(directory.glob("*.sql")):
@@ -54,6 +56,7 @@ def discover(directory: Path) -> list[Migration]:
     return migrations
 
 
+# A checksum mismatch stops the run instead of silently changing migration history.
 def pending(migrations: list[Migration], applied: dict[str, str]) -> list[Migration]:
     """Return migrations not yet applied, after checking applied ones are unchanged."""
     for m in migrations:
@@ -78,6 +81,7 @@ def _ensure_ledger(conn: psycopg.Connection) -> None:
     )
 
 
+# Apply each pending migration and its ledger entry in the same transaction.
 def migrate(
     dsn: str, directory: Path, app_password: str | None, lifecycle_password: str | None = None,
     ingest_password: str | None = None, fence_password: str | None = None,

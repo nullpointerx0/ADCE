@@ -1,3 +1,4 @@
+# Viva: check that consent documents come from the registered issuer before accepting their contents.
 """Document verification, docs/SIGNING.md.
 
 ``verify`` runs SIGNING.md section 3's steps 1 to 8b in order and either
@@ -217,6 +218,7 @@ def _validate_schema(document: dict[str, Any]) -> str:
     return doc_type
 
 
+# Use the registered key and algorithm; the document cannot choose its own verification key.
 def _check_signature(key: CmKey, document: dict[str, Any], message: bytes) -> None:
     """Step 6, with the algorithm and key from the registry entry only."""
     signed_at = _timestamp(
@@ -248,6 +250,7 @@ def _check_signature(key: CmKey, document: dict[str, Any], message: bytes) -> No
         raise Rejected("SIGNATURE_INVALID", 6, "signature does not verify") from exc
 
 
+# Validate the signed document and issuer before returning it to the ingestion service.
 def verify(raw: bytes | str, registry: Registry) -> Verified:
     document = _parse(raw)  # 1
     signature = document.get("signature")
