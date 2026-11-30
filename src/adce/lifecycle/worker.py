@@ -140,7 +140,7 @@ def erase_task(conn, pepper: str, task_id: int, artefact_id, principal_id) -> Er
 def claim(conn, limit: int = 10, only: list[int] | None = None) -> list[tuple]:
     """Claim due tasks; ``only`` restricts the claim to those task ids.
 
-    Viva: Take a connection, limit and optional task IDs. Mark due unlocked tasks RUNNING and return
+    Take a connection, limit and optional task IDs. Mark due unlocked tasks RUNNING and return
     their IDs. SKIP LOCKED prevents two workers claiming the same locked task."""
     with conn.transaction():
         # Locked tasks are skipped so concurrent workers can claim different tasks.

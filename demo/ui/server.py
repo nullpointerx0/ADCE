@@ -54,7 +54,7 @@ FONT_FILES = {"atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperleg
 def parse_allowlist(value):
     """A comma-separated opt-in list. Exact entries only: a wildcard is refused, so no setting can open the checks wide.
 
-    Viva: Take comma-separated values and return normalized exact entries. Raise SystemExit if any
+    Take comma-separated values and return normalized exact entries. Raise SystemExit if any
     entry contains a wildcard. It does not access a database."""
     items = {v.strip().lower() for v in (value or "").split(",") if v.strip()}
     wild = sorted(v for v in items if "*" in v)
@@ -103,7 +103,7 @@ RESET = [[sys.executable, "-u", "-m", "adce.seed.generate", "--seed", os.environ
 def reset_demo_data():
     """The same command as make seed: the default seed, replacing what the page changed.
 
-    Viva: Run the configured seed command and return its exit status and output. This replaces demo
+    Run the configured seed command and return its exit status and output. This replaces demo
     data in the database and should only be used intentionally."""
     outputs = []
     for command in RESET:
@@ -351,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
     def local_only(self):
         """Refuse a request whose Host or supplied Origin is not on the allowlist.
 
-        Viva: Check the request Host and optional Origin against the allowlists. Return True or send
+        Check the request Host and optional Origin against the allowlists. Return True or send
         403 and return False. This does not block cross-site requests that have no Origin."""
         if (self.headers.get("Host") or "").lower() not in HOSTS:
             self.send(403, json.dumps({"error": "this server answers only on 127.0.0.1"}), "application/json")
@@ -365,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         """Handle the SQL and reset POST routes, which expect JSON.
 
-        Viva: Read a JSON request for SQL or reset and send the result. Depending on the operation
+        Read a JSON request for SQL or reset and send the result. Depending on the operation
         it can change PostgreSQL or reset demo data. Invalid requests receive an HTTP error."""
         if not self.local_only():
             return

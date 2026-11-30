@@ -71,7 +71,7 @@ def discover(directory: Path) -> list[Migration]:
 def pending(migrations: list[Migration], applied: dict[str, str]) -> list[Migration]:
     """Return migrations not yet applied, after checking applied ones are unchanged.
 
-    Viva: Take discovered migrations and recorded version/checksum pairs. Return pending files or
+    Take discovered migrations and recorded version/checksum pairs. Return pending files or
     raise MigrationError for changed or unknown history. It does not execute SQL."""
     for m in migrations:
         if m.version in applied and applied[m.version] != m.checksum:

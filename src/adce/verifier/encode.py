@@ -45,7 +45,7 @@ from adce.verifier import sqlexpr as q
 class Unsupported(ValueError):
     """The expression uses SQL this encoder gives no meaning to.
 
-    Viva: Signals that a SQL expression or type has no supported solver meaning. The verifier treats
+    Signals that a SQL expression or type has no supported solver meaning. The verifier treats
     it as UNKNOWN rather than guessing."""
 
 
@@ -88,7 +88,7 @@ class World:
     columns, ``{name: (data_type, nullable)}``; it must include the governed
     table and the three consent tables a policy reads.
 
-    Viva: Holds the symbols and column metadata for one proof. It models rows and settings in memory
+    Holds the symbols and column metadata for one proof. It models rows and settings in memory
     and does not read or write a database."""
 
     table: str  # governed table name, e.g. "txn"
@@ -146,7 +146,7 @@ class World:
     def field(self, table: str, column: str):
         """The function giving ``column`` of a row of consent table ``table``.
 
-        Viva: Take a consent table and column and return cached solver functions and type. Nullable
+        Take a consent table and column and return cached solver functions and type. Nullable
         columns also get a NULL function. It changes only the in-memory proof model."""
         key = (table, column)
         if key not in self._functions:
@@ -160,7 +160,7 @@ class World:
     def row(self, column: str) -> Value:
         """The governed row's ``column``, a constant of this proof.
 
-        Viva: Take a governed column and return its cached symbolic Value. It creates solver symbols
+        Take a governed column and return its cached symbolic Value. It creates solver symbols
         in memory, not database rows."""
         if column not in self._row:
             kind = self.kind_of(self.table, column)
@@ -189,7 +189,7 @@ class World:
 def encode(expr, world: World) -> tuple[z3.BoolRef, z3.BoolRef]:
     """``(T, F)`` for a boolean expression evaluated against one governed row.
 
-    Viva: Take a parsed expression and proof world and return solver conditions for SQL TRUE and
+    Take a parsed expression and proof world and return solver conditions for SQL TRUE and
     FALSE. Unsupported SQL can raise Unsupported; neither condition means UNKNOWN. It does not
     modify a database."""
     encoder = _Encoder(world)

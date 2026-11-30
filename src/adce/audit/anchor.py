@@ -117,7 +117,7 @@ def _public_path(directory: Path) -> Path:
 def write_key_pair(directory: Path, private_key) -> list[Path]:
     """Write ``private_key`` and its public half into ``directory``. Refuses to overwrite.
 
-    Viva: Take a directory and private key and write the private and public PEM files. Return their
+    Take a directory and private key and write the private and public PEM files. Return their
     paths; raise FileExistsError rather than overwrite an existing key. It does not write a
     database."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -183,7 +183,7 @@ def make_anchor(position: int, head_hash: str, reason: str, private_key, now: da
 def signature_valid(doc: dict, public_key) -> bool:
     """True only for a well-formed anchor signed by ``public_key``'s owner.
 
-    Viva: Take an anchor document and public key and return whether the format and signature are
+    Take an anchor document and public key and return whether the format and signature are
     valid. Invalid values return False; no database is accessed."""
     try:
         payload = doc["payload"]
@@ -223,7 +223,7 @@ def _client(uri: str, timeout_ms: int | None = None) -> MongoClient:
 def provision(admin_uri: str, database: str) -> None:
     """Create the two roles, the two users and the collection. Safe to repeat. Needs the admin credential.
 
-    Viva: Take an admin URI and database name. Create or update MongoDB anchor roles and users and
+    Take an admin URI and database name. Create or update MongoDB anchor roles and users and
     ensure the collection exists. It needs administrative credentials and may propagate store
     errors."""
     with _client(admin_uri, _admin_timeout()) as client:
@@ -251,7 +251,7 @@ def reset(admin_uri: str, database: str) -> None:
     """Empty the store. A deliberate act with the admin credential: the seed does it when it
     reloads, because it also restarts the audit chain from its genesis entry.
 
-    Viva: Take an admin URI and database name. Drop and recreate the MongoDB anchor collection; this
+    Take an admin URI and database name. Drop and recreate the MongoDB anchor collection; this
     deliberately discards its anchors. It returns None and may propagate store errors."""
     with _client(admin_uri, _admin_timeout()) as client:
         db = client[database]
@@ -304,7 +304,7 @@ def anchor_now(reason: str, *, conn=None, private_key=None, writer_uri: str | No
     (``anchored``, ``refused``, ``empty`` or ``unavailable``), so that a withdrawal's response can say
     what happened without the withdrawal depending on it.
 
-    Viva: Take a reason and optional connection, signing key and store settings. Read and verify the
+    Take a reason and optional connection, signing key and store settings. Read and verify the
     PostgreSQL chain, then publish a signed head to MongoDB when possible. Return a status
     dictionary so withdrawal can report unavailable anchoring."""
     try:
@@ -326,7 +326,7 @@ def anchor_now(reason: str, *, conn=None, private_key=None, writer_uri: str | No
 class Anchorer:
     """The timer's side: anchor only when the head has moved since the last anchor this object wrote.
 
-    Viva: Keeps the last head published by this timer instance. It avoids repeatedly anchoring an
+    Keeps the last head published by this timer instance. It avoids repeatedly anchoring an
     unchanged chain; tick may read PostgreSQL and write MongoDB."""
 
     def __init__(self, private_key=None, writer_uri: str | None = None, database: str | None = None,
@@ -369,7 +369,7 @@ def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
     anchor's position has a different hash (a rewrite). ``anchored`` says whether any valid anchor
     exists: a chain with none is verified by the chain alone, and is reported as such.
 
-    Viva: Take a PostgreSQL connection, anchor documents and public key. Verify the chain and
+    Take a PostgreSQL connection, anchor documents and public key. Verify the chain and
     compare valid signed anchors with its positions; return a result and any failure. It reads
     PostgreSQL and does not write either database."""
     rows = conn.execute(chain.ENTRIES).fetchall()
@@ -411,7 +411,7 @@ def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
 def verify_configured(conn, reader_uri: str | None = None, database: str | None = None) -> dict:
     """Verification with the store and key this deployment is configured with. Never raises.
 
-    Viva: Take a PostgreSQL connection and optional store settings. Read configured anchors and key,
+    Take a PostgreSQL connection and optional store settings. Read configured anchors and key,
     then return the verification result or an unavailable status. It writes no database data."""
     try:
         public = load_public_key()

@@ -152,7 +152,7 @@ def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
 def project_artefact(conn, verified) -> uuid.UUID:
     """Step 9's PostgreSQL half, in one transaction. Returns the lineage id.
 
-    Viva: Take a PostgreSQL connection and verified artefact. Insert the principal, artefact,
+    Take a PostgreSQL connection and verified artefact. Insert the principal, artefact,
     purpose, category and grant event in one transaction; return the lineage UUID. Integrity errors
     propagate and the transaction rolls back."""
     doc = verified.document
@@ -256,7 +256,7 @@ def apply_withdrawal(conn, verified):
     ``(task_id, due_at, excluded_at)``, or None if the artefact was no longer
     ACTIVE. ``excluded_at`` is the clock read just before commit.
 
-    Viva: Take a PostgreSQL connection and verified withdrawal. Atomically mark active consent
+    Take a PostgreSQL connection and verified withdrawal. Atomically mark active consent
     withdrawn, add an event and queue erasure. Return task and times, or None if the target is no
     longer active."""
     doc = verified.document
@@ -284,7 +284,7 @@ def reconcile() -> dict:
     """Project stored evidence that has no artefact row (a crash between the
     MongoDB write and the PostgreSQL commit, ARCHITECTURE.md section 5).
 
-    Viva: Read raw evidence from MongoDB and known IDs from PostgreSQL, then project eligible
+    Read raw evidence from MongoDB and known IDs from PostgreSQL, then project eligible
     missing artefacts. Return counts; this recovers a projection missed after evidence was stored."""
     projected, skipped = 0, 0
     with psycopg.connect(config.ingest_dsn()) as conn:

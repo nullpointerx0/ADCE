@@ -63,7 +63,7 @@ def governed_tables(conn: psycopg.Connection) -> list[str]:
 class MissingCategory(RuntimeError):
     """Raised instead of installing when a governed table has no data category.
 
-    Viva: Signals that an app table lacks a registered category. Installation refuses instead of
+    Signals that an app table lacks a registered category. Installation refuses instead of
     omitting a consent check."""
 
 
@@ -75,7 +75,7 @@ def table_categories(conn: psycopg.Connection, tables: list[str]) -> dict[str, s
     because a table without its category conjunct would be more permissive
     than the specification (FIXES.md item 5).
 
-    Viva: Take a connection and table names; read category mappings from PostgreSQL. Return a table-
+    Take a connection and table names; read category mappings from PostgreSQL. Return a table-
     to-category dictionary or raise MissingCategory. It writes nothing."""
     rows = conn.execute(
         "SELECT table_name, category_code FROM consent.table_category WHERE schema_name = 'app'"
@@ -95,7 +95,7 @@ class PolicySpec:
     """One policy on one governed table. ``using`` and ``check`` are rendered
     by ``semantics``; ``None`` means the clause is absent.
 
-    Viva: Holds one table, role, command and its USING and WITH CHECK SQL. Constructing it does not
+    Holds one table, role, command and its USING and WITH CHECK SQL. Constructing it does not
     query or change a database."""
 
     table: str
@@ -134,7 +134,7 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
     session may not see. The tags and collected_at are not updatable by
     adce_app at all (column privileges, migration 009).
 
-    Viva: Take a table and category and return policy specifications for application, auditor and
+    Take a table and category and return policy specifications for application, auditor and
     lifecycle roles. It builds SQL only and writes nothing."""
     row = f"app.{table}"
     read = semantics.authorises_read_sql(row, category)
@@ -160,7 +160,7 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
 class Refused(RuntimeError):
     """Raised when a rendered policy set does not verify; nothing is installed.
 
-    Viva: Carries verification reports when policy installation is refused. The caller rolls back
+    Carries verification reports when policy installation is refused. The caller rolls back
     the attempted policy changes."""
 
     def __init__(self, message: str, reports):
@@ -210,7 +210,7 @@ def install(conn: psycopg.Connection, *, timeout_ms: int | None = None, render=N
     tests and the mutation harness; installation itself never takes a
     shortcut.
 
-    Viva: Take an owner connection and optional test controls. Install policies and prove them in a
+    Take an owner connection and optional test controls. Install policies and prove them in a
     transaction; return installed tables or raise Refused. A refused attempt is recorded after
     rollback, so it is not mistaken for an installed policy."""
     render = render or policy_specs

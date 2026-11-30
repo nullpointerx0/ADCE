@@ -65,7 +65,7 @@ def hashes_in_order(conn: psycopg.Connection) -> list[str]:
     element ``p - 1`` is the entry at chain position ``p``. It stops where the links
     stop. The position is the one found by walking, never a stored counter.
 
-    Viva: Take a PostgreSQL connection and return hashes along the chain from genesis. It reads
+    Take a PostgreSQL connection and return hashes along the chain from genesis. It reads
     events and writes nothing."""
     return hashes_of(conn.execute(ENTRIES).fetchall())
 

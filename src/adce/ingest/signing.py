@@ -76,7 +76,7 @@ class CmKey:
 class Registry(Protocol):
     """Where verification reads keys and issuers from, never from the document.
 
-    Viva: Defines the key, issuer, purpose and category lookups used during verification.
+    Defines the key, issuer, purpose and category lookups used during verification.
     Implementations may read PostgreSQL; the interface itself writes nothing."""
 
     def consent_manager(self, cm_id: str) -> CmKey | None:
@@ -111,7 +111,7 @@ class Verified:
         signature. ES256 signatures are randomised, so a digest that included
         the signature would call a re-signed identical artefact a conflict.
 
-        Viva: Return the SHA-256 digest of the canonical signing bytes. It does not access a
+        Return the SHA-256 digest of the canonical signing bytes. It does not access a
         database and excludes randomized signature bytes."""
         return hashlib.sha256(self.signing_input).hexdigest()
 
@@ -127,7 +127,7 @@ def signing_input(document: dict[str, Any]) -> bytes:
 def b64url_decode(value: str) -> bytes:
     """Strict base64url without padding: one encoding per byte string.
 
-    Viva: Take a base64url string and return decoded bytes. Raise ValueError for invalid or
+    Take a base64url string and return decoded bytes. Raise ValueError for invalid or
     noncanonical encoding. No database is accessed."""
     try:
         decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
@@ -326,7 +326,7 @@ def sign(document: dict[str, Any], private_key: Any, sig_alg: str) -> dict[str, 
     """Return ``document`` with ``signature.value`` set. For the simulated
     Consent Managers in tests and the seed; the server never signs.
 
-    Viva: Take a document, private key and algorithm and return a signed copy. Unsupported
+    Take a document, private key and algorithm and return a signed copy. Unsupported
     algorithms raise ValueError. This test/seed helper does not write a database."""
     message = signing_input(document)
     if sig_alg == "RS256":
@@ -370,7 +370,7 @@ class InMemoryRegistry:
 class PgRegistry:
     """Reads consent.consent_manager and consent.consent_artefact.
 
-    Viva: Wraps a PostgreSQL connection for trusted key, issuer, purpose and category reads. Its
+    Wraps a PostgreSQL connection for trusted key, issuer, purpose and category reads. Its
     lookup methods do not write data."""
 
     def __init__(self, conn):

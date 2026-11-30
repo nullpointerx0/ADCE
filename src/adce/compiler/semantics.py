@@ -130,7 +130,7 @@ def conjunct_sql(condition: Condition, row: str, category: str) -> str:
     ``category`` is its table's data category, ``a`` is the artefact and
     ``ap`` its purpose rows.
 
-    Viva: Take a condition, row qualifier and category and return its SQL predicate. Raise
+    Take a condition, row qualifier and category and return its SQL predicate. Raise
     ValueError for unsupported conditions or invalid categories. No database is accessed."""
     match condition:
         case Condition.LINEAGE:
@@ -166,7 +166,7 @@ def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -
     """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``
     of a table in data category ``category``.
 
-    Viva: Take a row qualifier, category and conditions and return a consent lookup predicate.
+    Take a row qualifier, category and conditions and return a consent lookup predicate.
     Invalid categories can raise ValueError. The returned SQL reads consent when PostgreSQL
     evaluates it; this function writes nothing."""
     joins = ""
@@ -200,7 +200,7 @@ def _valid_at(alias: str) -> str:
 def authorises_read_as_of_sql(row: str, category: str) -> str:
     """The read predicate evaluated as of ``app.as_of``, over the history tables (role adce_auditor, SELECT only).
 
-    Viva: Build the auditor read predicate for a row and category at the declared time. Return SQL;
+    Build the auditor read predicate for a row and category at the declared time. Return SQL;
     raise ValueError for an invalid category. This function does not query or change a database."""
     cat = _category_literal(category)
     return (
@@ -243,7 +243,7 @@ class Assumption:
     """A property of every database state, which the faithfulness proof may
     assume because the database cannot contain a state violating it.
 
-    Viva: Describes a database property and the constraint or index that enforces it. It stores
+    Describes a database property and the constraint or index that enforces it. It stores
     metadata and does not access a database."""
 
     statement: str
