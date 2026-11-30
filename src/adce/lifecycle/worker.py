@@ -1,3 +1,8 @@
+# Flow: erasure after withdrawal has created a due task.
+# Reads: pending tasks, artefact lineage and eligible rows in PostgreSQL.
+# Writes: removes permitted rows, pseudonymises handles and records erasure outcomes.
+# Security: the lifecycle role and row policies limit what can be erased.
+# Demo: Withdraw consent, live.
 """The erasure worker (PRD FR4.3, FR4.5, FR4.6; DECISIONS.md D1 and D5).
 
 A Python process connecting as ``adce_lifecycle``. It claims due erasure tasks
@@ -46,10 +51,13 @@ ORDER = (("txn", "txn_id"), ("loan_application", "application_id"),
 
 
 class PepperMissing(RuntimeError):
-    pass
+    """Signals that no erasure pepper was supplied. The worker refuses to erase without it."""
+    pass  # noqa: PIE790 -- keep the original class body.
 
 
 def pepper_from_environment() -> str:
+    """Read ERASURE_PEPPER and return it, or raise PepperMissing if absent. It does not access either
+    database."""
     pepper = os.environ.get("ERASURE_PEPPER", "")
     if not pepper:
         raise PepperMissing("ERASURE_PEPPER is not set; the worker will not erase without it (DECISIONS.md D5)")
@@ -58,6 +66,8 @@ def pepper_from_environment() -> str:
 
 @dataclass
 class Erased:
+    """Holds an erasure task result, per-table counts and retained-row information. This result object
+    performs no database operation."""
     task_id: int
     artefact_id: str
     lineage_id: str
@@ -94,8 +104,13 @@ def _erase_table(conn, table, key, lineage) -> tuple[list[str], int]:
     return digests, retained
 
 
+# Delete eligible rows and record the outcome in the same transaction as the task update.
 def erase_task(conn, pepper: str, task_id: int, artefact_id, principal_id) -> Erased:
+    """Take a PostgreSQL connection, pepper, task and artefact/principal IDs. Erase eligible rows,
+    pseudonymise the handle and record completion in a transaction; return Erased. Database errors
+    propagate."""
     with conn.transaction():
+        # LOCAL limits this secret setting to the transaction, so it does not remain on the connection.
         conn.execute(sql.SQL("SET LOCAL adce.pepper = {}").format(sql.Literal(pepper)))
         lineage = conn.execute("SELECT lineage_id FROM consent.consent_artefact WHERE artefact_id = %s",
                                (artefact_id,)).fetchone()[0]
@@ -121,9 +136,14 @@ def erase_task(conn, pepper: str, task_id: int, artefact_id, principal_id) -> Er
     return Erased(task_id, str(artefact_id), str(lineage), rows, retained, rewritten)
 
 
+# SKIP LOCKED lets another worker take different due tasks without waiting on these rows.
 def claim(conn, limit: int = 10, only: list[int] | None = None) -> list[tuple]:
-    """Claim due tasks; ``only`` restricts the claim to those task ids."""
+    """Claim due tasks; ``only`` restricts the claim to those task ids.
+
+    Take a connection, limit and optional task IDs. Mark due unlocked tasks RUNNING and return
+    their IDs. SKIP LOCKED prevents two workers claiming the same locked task."""
     with conn.transaction():
+        # Locked tasks are skipped so concurrent workers can claim different tasks.
         return conn.execute(
             "UPDATE consent.erasure_task SET status = 'RUNNING', started_at = clock_timestamp()"
             " WHERE task_id IN (SELECT task_id FROM consent.erasure_task"
@@ -135,6 +155,9 @@ def claim(conn, limit: int = 10, only: list[int] | None = None) -> list[tuple]:
 
 def run_once(dsn: str | None = None, pepper: str | None = None, limit: int = 10,
              only: list[int] | None = None) -> list[Erased]:
+    """Take optional connection settings, pepper, limit and task filter. Claim tasks and erase each,
+    marking database errors FAILED; return successful Erased results. Raise PepperMissing when no
+    pepper is available."""
     pepper = pepper or pepper_from_environment()
     done = []
     with psycopg.connect(dsn or config.lifecycle_dsn()) as conn:
@@ -150,6 +173,8 @@ def run_once(dsn: str | None = None, pepper: str | None = None, limit: int = 10,
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse worker arguments and run once or poll. Return an exit code when it stops; processing
+    changes PostgreSQL rows and audit events."""
     parser = argparse.ArgumentParser(description="Erase governed rows for due erasure tasks.")
     parser.add_argument("--loop", type=float, default=None, help="poll every SECONDS instead of once")
     args = parser.parse_args(argv)

@@ -1,3 +1,8 @@
+# Flow: audit anchoring after events such as withdrawal.
+# Reads: PostgreSQL chain, local signing keys and MongoDB anchors.
+# Writes: signed anchor records to MongoDB; provisioning manages store users and roles.
+# Security: an external signed head helps detect rewrites or removed tails.
+# Demo: The audit chain.
 """Audit chain anchors (M5): the chain's head, recorded where the database cannot rewrite it.
 
     python -m adce.audit.anchor keygen        make this clone's anchor signing key (seed/anchor_keys/)
@@ -82,16 +87,22 @@ USERS = {
 
 
 class AnchorStoreUnavailable(RuntimeError):
-    pass
+    """Signals that the MongoDB anchor store could not be read. The caller can report unavailability
+    instead of claiming verification passed."""
+    pass  # noqa: PIE790 -- keep the original class body.
 
 
 class AnchorKeyMissing(RuntimeError):
-    pass
+    """Signals that an expected local anchor key could not be read. The caller can report anchoring or
+    verification as unavailable."""
+    pass  # noqa: PIE790 -- keep the original class body.
 
 
 # ------------------------------------------------------------------ keys and signatures
 
 def key_dir() -> Path:
+    """Return the configured local key directory or its default. It reads an environment setting and
+    does not access database data."""
     return Path(os.environ.get("ANCHOR_KEY_DIR") or DEFAULT_KEY_DIR)
 
 
@@ -104,7 +115,11 @@ def _public_path(directory: Path) -> Path:
 
 
 def write_key_pair(directory: Path, private_key) -> list[Path]:
-    """Write ``private_key`` and its public half into ``directory``. Refuses to overwrite."""
+    """Write ``private_key`` and its public half into ``directory``. Refuses to overwrite.
+
+    Take a directory and private key and write the private and public PEM files. Return their
+    paths; raise FileExistsError rather than overwrite an existing key. It does not write a
+    database."""
     directory.mkdir(parents=True, exist_ok=True)
     private, public = _private_path(directory), _public_path(directory)
     if private.exists() or public.exists():
@@ -119,10 +134,14 @@ def write_key_pair(directory: Path, private_key) -> list[Path]:
 
 
 def generate_key_pair(directory: Path | None = None) -> list[Path]:
+    """Take an optional directory, generate a P-256 key pair and return its file paths. It refuses to
+    overwrite existing key files and does not modify a database."""
     return write_key_pair(directory or key_dir(), ec.generate_private_key(ec.SECP256R1()))
 
 
 def load_private_key(directory: Path | None = None):
+    """Take an optional key directory and return the private signing key. Raise AnchorKeyMissing on a
+    file access error; malformed key errors can propagate. No database is changed."""
     path = _private_path(directory or key_dir())
     try:
         return serialization.load_pem_private_key(path.read_bytes(), password=None)
@@ -131,6 +150,8 @@ def load_private_key(directory: Path | None = None):
 
 
 def load_public_key(directory: Path | None = None):
+    """Take an optional key directory and return the public verification key. Raise AnchorKeyMissing on
+    a file access error; malformed key errors can propagate. No database is changed."""
     path = _public_path(directory or key_dir())
     try:
         return serialization.load_pem_public_key(path.read_bytes())
@@ -139,6 +160,8 @@ def load_public_key(directory: Path | None = None):
 
 
 def key_id(public_key) -> str:
+    """Take a public key and return a short SHA-256 identifier derived from its encoded form. No
+    database is accessed."""
     der = public_key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     return hashlib.sha256(der).hexdigest()[:16]
 
@@ -148,6 +171,8 @@ def _signing_input(payload: dict) -> bytes:
 
 
 def make_anchor(position: int, head_hash: str, reason: str, private_key, now: datetime | None = None) -> dict:
+    """Take a chain position, head hash, reason, private key and optional time. Return a signed anchor
+    document without storing it. It does not change a database."""
     payload = {"v": PAYLOAD_VERSION, "chainPosition": position, "headHash": head_hash,
                "anchoredAt": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), "reason": reason}
     r, s = decode_dss_signature(private_key.sign(_signing_input(payload), ec.ECDSA(hashes.SHA256())))
@@ -156,7 +181,10 @@ def make_anchor(position: int, head_hash: str, reason: str, private_key, now: da
 
 
 def signature_valid(doc: dict, public_key) -> bool:
-    """True only for a well-formed anchor signed by ``public_key``'s owner."""
+    """True only for a well-formed anchor signed by ``public_key``'s owner.
+
+    Take an anchor document and public key and return whether the format and signature are
+    valid. Invalid values return False; no database is accessed."""
     try:
         payload = doc["payload"]
         if set(payload) != PAYLOAD_KEYS or payload["v"] != PAYLOAD_VERSION:
@@ -193,7 +221,11 @@ def _client(uri: str, timeout_ms: int | None = None) -> MongoClient:
 
 
 def provision(admin_uri: str, database: str) -> None:
-    """Create the two roles, the two users and the collection. Safe to repeat. Needs the admin credential."""
+    """Create the two roles, the two users and the collection. Safe to repeat. Needs the admin credential.
+
+    Take an admin URI and database name. Create or update MongoDB anchor roles and users and
+    ensure the collection exists. It needs administrative credentials and may propagate store
+    errors."""
     with _client(admin_uri, _admin_timeout()) as client:
         db = client[database]
         for user, (role, action, password_var, default) in USERS.items():
@@ -217,7 +249,10 @@ def provision(admin_uri: str, database: str) -> None:
 
 def reset(admin_uri: str, database: str) -> None:
     """Empty the store. A deliberate act with the admin credential: the seed does it when it
-    reloads, because it also restarts the audit chain from its genesis entry."""
+    reloads, because it also restarts the audit chain from its genesis entry.
+
+    Take an admin URI and database name. Drop and recreate the MongoDB anchor collection; this
+    deliberately discards its anchors. It returns None and may propagate store errors."""
     with _client(admin_uri, _admin_timeout()) as client:
         db = client[database]
         db[COLLECTION].drop()
@@ -225,11 +260,15 @@ def reset(admin_uri: str, database: str) -> None:
 
 
 def publish(doc: dict, writer_uri: str, database: str, timeout_ms: int | None = None) -> None:
+    """Take a signed document, writer URI and database name. Insert a copy into MongoDB and return
+    None; store errors propagate. The writer role is limited to inserting anchors."""
     with _client(writer_uri, timeout_ms) as client:
         client[database][COLLECTION].insert_one(dict(doc))
 
 
 def read_anchors(reader_uri: str, database: str, timeout_ms: int | None = None) -> list[dict]:
+    """Take a reader URI, database and optional timeout. Return MongoDB anchor documents without
+    internal IDs; raise AnchorStoreUnavailable on a MongoDB error. It writes nothing."""
     try:
         with _client(reader_uri, timeout_ms) as client:
             return [{k: v for k, v in d.items() if k != "_id"} for d in client[database][COLLECTION].find({})]
@@ -263,7 +302,11 @@ def anchor_now(reason: str, *, conn=None, private_key=None, writer_uri: str | No
                database: str | None = None, timeout_ms: int | None = None) -> dict:
     """Anchor the chain's current head. Never raises: the outcome is the ``status`` of the result
     (``anchored``, ``refused``, ``empty`` or ``unavailable``), so that a withdrawal's response can say
-    what happened without the withdrawal depending on it."""
+    what happened without the withdrawal depending on it.
+
+    Take a reason and optional connection, signing key and store settings. Read and verify the
+    PostgreSQL chain, then publish a signed head to MongoDB when possible. Return a status
+    dictionary so withdrawal can report unavailable anchoring."""
     try:
         key = private_key or load_private_key()
     except AnchorKeyMissing as exc:
@@ -281,7 +324,10 @@ def anchor_now(reason: str, *, conn=None, private_key=None, writer_uri: str | No
 
 
 class Anchorer:
-    """The timer's side: anchor only when the head has moved since the last anchor this object wrote."""
+    """The timer's side: anchor only when the head has moved since the last anchor this object wrote.
+
+    Keeps the last head published by this timer instance. It avoids repeatedly anchoring an
+    unchanged chain; tick may read PostgreSQL and write MongoDB."""
 
     def __init__(self, private_key=None, writer_uri: str | None = None, database: str | None = None,
                  timeout_ms: int | None = None):
@@ -289,6 +335,8 @@ class Anchorer:
         self._last: tuple[int, str] | None = None
 
     def tick(self, conn=None) -> dict:
+        """Take an optional connection. Check the chain and publish when the head has moved;
+        return a status dictionary. The cached last head belongs only to this object."""
         try:
             key = self._key or load_private_key()
             if conn is None:
@@ -312,6 +360,7 @@ class Anchorer:
 
 # ------------------------------------------------------------------ verification
 
+# Compare signed external positions and hashes with the independently checked database chain.
 def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
     """The chain, then every anchor with a valid signature against it.
 
@@ -319,7 +368,10 @@ def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
     position, when the chain is shorter than an anchor's position (a cut tail) or when the entry at an
     anchor's position has a different hash (a rewrite). ``anchored`` says whether any valid anchor
     exists: a chain with none is verified by the chain alone, and is reported as such.
-    """
+
+    Take a PostgreSQL connection, anchor documents and public key. Verify the chain and
+    compare valid signed anchors with its positions; return a result and any failure. It reads
+    PostgreSQL and does not write either database."""
     rows = conn.execute(chain.ENTRIES).fetchall()
     chain_result = chain.verify_rows(rows)
     along = chain.hashes_of(rows)
@@ -357,7 +409,10 @@ def verify_anchored(conn, anchors: list[dict], public_key) -> dict:
 
 
 def verify_configured(conn, reader_uri: str | None = None, database: str | None = None) -> dict:
-    """Verification with the store and key this deployment is configured with. Never raises."""
+    """Verification with the store and key this deployment is configured with. Never raises.
+
+    Take a PostgreSQL connection and optional store settings. Read configured anchors and key,
+    then return the verification result or an unavailable status. It writes no database data."""
     try:
         public = load_public_key()
         found = read_anchors(reader_uri or config.anchor_reader_uri(), database or config.anchor_database())
@@ -371,6 +426,8 @@ def verify_configured(conn, reader_uri: str | None = None, database: str | None 
 # ------------------------------------------------------------------ command line
 
 def main(argv: list[str]) -> int:
+    """Take an anchor command and arguments, print JSON and return an exit code. Depending on the
+    command it may provision, reset, publish or verify the MongoDB anchor store."""
     command = argv[0] if argv else "verify"
     if command == "keygen":
         try:

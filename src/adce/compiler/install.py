@@ -1,3 +1,8 @@
+# Flow: after migrations and before the application enforces consent.
+# Reads: app table metadata, categories and policies stored in PostgreSQL.
+# Writes: installs policies and records policy and verification results.
+# Security: a failed or unknown proof prevents the policy set from being installed.
+# Demo: The verifier and Live database state.
 """Install the enforcement policies rendered from ``semantics``, and prove them.
 
 Runs as the schema owner after the SQL migrations (``make migrate`` does
@@ -40,7 +45,10 @@ from adce.verifier import verify as verifier
 log = logging.getLogger("adce.compiler.install")
 
 
+# Find actual app tables so installing policies does not rely on a hard-coded table list.
 def governed_tables(conn: psycopg.Connection) -> list[str]:
+    """Take a PostgreSQL connection and return app table names from the catalog. It reads metadata,
+    writes nothing and propagates database errors."""
     rows = conn.execute(
         """
         SELECT c.relname FROM pg_class c
@@ -53,7 +61,10 @@ def governed_tables(conn: psycopg.Connection) -> list[str]:
 
 
 class MissingCategory(RuntimeError):
-    """Raised instead of installing when a governed table has no data category."""
+    """Raised instead of installing when a governed table has no data category.
+
+    Signals that an app table lacks a registered category. Installation refuses instead of
+    omitting a consent check."""
 
 
 def table_categories(conn: psycopg.Connection, tables: list[str]) -> dict[str, str]:
@@ -62,7 +73,10 @@ def table_categories(conn: psycopg.Connection, tables: list[str]) -> dict[str, s
     Fails closed: a governed table with no category gets no policy rendered,
     and installation refuses as a whole rather than install the others,
     because a table without its category conjunct would be more permissive
-    than the specification (FIXES.md item 5)."""
+    than the specification (FIXES.md item 5).
+
+    Take a connection and table names; read category mappings from PostgreSQL. Return a table-
+    to-category dictionary or raise MissingCategory. It writes nothing."""
     rows = conn.execute(
         "SELECT table_name, category_code FROM consent.table_category WHERE schema_name = 'app'"
     ).fetchall()
@@ -79,7 +93,10 @@ def table_categories(conn: psycopg.Connection, tables: list[str]) -> dict[str, s
 @dataclass(frozen=True)
 class PolicySpec:
     """One policy on one governed table. ``using`` and ``check`` are rendered
-    by ``semantics``; ``None`` means the clause is absent."""
+    by ``semantics``; ``None`` means the clause is absent.
+
+    Holds one table, role, command and its USING and WITH CHECK SQL. Constructing it does not
+    query or change a database."""
 
     table: str
     name: str
@@ -89,6 +106,8 @@ class PolicySpec:
     check: str | None
 
     def ddl(self) -> sql.Composed:
+        """Return a safely composed CREATE POLICY statement for this specification. It does not execute
+        SQL or change a database."""
         parts = [
             sql.SQL("CREATE POLICY {} ON {} FOR {} TO {}").format(
                 sql.Identifier(self.name),
@@ -104,6 +123,7 @@ class PolicySpec:
         return sql.SQL(" ").join(parts)
 
 
+# Choose separate policies for the application, auditor and erasure roles.
 def policy_specs(table: str, category: str) -> list[PolicySpec]:
     """Every policy a governed table in data category ``category`` carries.
 
@@ -113,7 +133,9 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
     clauses, or a row could be moved out of a visible lineage into one the
     session may not see. The tags and collected_at are not updatable by
     adce_app at all (column privileges, migration 009).
-    """
+
+    Take a table and category and return policy specifications for application, auditor and
+    lifecycle roles. It builds SQL only and writes nothing."""
     row = f"app.{table}"
     read = semantics.authorises_read_sql(row, category)
     create = semantics.authorises_create_sql(row, category)
@@ -136,7 +158,10 @@ def policy_specs(table: str, category: str) -> list[PolicySpec]:
 
 
 class Refused(RuntimeError):
-    """Raised when a rendered policy set does not verify; nothing is installed."""
+    """Raised when a rendered policy set does not verify; nothing is installed.
+
+    Carries verification reports when policy installation is refused. The caller rolls back
+    the attempted policy changes."""
 
     def __init__(self, message: str, reports):
         super().__init__(message)
@@ -178,11 +203,16 @@ def _policy_rows(conn, reports, installed: bool):
             )
 
 
+# Install and verify together; a refused proof must not leave a partial policy set.
 def install(conn: psycopg.Connection, *, timeout_ms: int | None = None, render=None,
             rlimit: int | None = None) -> list[str]:
     """Install, prove and record. ``render`` replaces ``policy_specs`` for
     tests and the mutation harness; installation itself never takes a
-    shortcut."""
+    shortcut.
+
+    Take an owner connection and optional test controls. Install policies and prove them in a
+    transaction; return installed tables or raise Refused. A refused attempt is recorded after
+    rollback, so it is not mistaken for an installed policy."""
     render = render or policy_specs
     timeout_ms = timeout_ms or verifier.DEFAULT_TIMEOUT_MS
     tables = governed_tables(conn)
@@ -228,6 +258,8 @@ def _refusal_message(reports) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Take command-line arguments, open an owner connection and install policies. Return an exit code
+    and print the result; it can change PostgreSQL policies and verification records."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dsn", default=None, help="owner DSN (default: PG_OWNER_DSN)")
     args = parser.parse_args(argv)

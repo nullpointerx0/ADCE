@@ -1,3 +1,8 @@
+# Flow: connects the demo page to ingestion, enforcement, withdrawal and audit examples.
+# Reads: PostgreSQL state, recorded evidence files and outputs from live scripts.
+# Writes: some routes or scripts change synthetic database data; others only read.
+# Security: Host and Origin allowlists guard requests, but state-changing GET routes remain.
+# Demo: the page server serves all panels, including Ask it yourself.
 """PRD section 9's reference scenario on one page: two applications, one database.
 
     python demo/ui/server.py          http://127.0.0.1:8765
@@ -47,7 +52,10 @@ FONT_FILES = {"atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperleg
 
 
 def parse_allowlist(value):
-    """A comma-separated opt-in list. Exact entries only: a wildcard is refused, so no setting can open the checks wide."""
+    """A comma-separated opt-in list. Exact entries only: a wildcard is refused, so no setting can open the checks wide.
+
+    Take comma-separated values and return normalized exact entries. Raise SystemExit if any
+    entry contains a wildcard. It does not access a database."""
     items = {v.strip().lower() for v in (value or "").split(",") if v.strip()}
     wild = sorted(v for v in items if "*" in v)
     if wild:
@@ -81,6 +89,8 @@ SCRIPTS.update({f"scenario-{k}": ["demo/scenarios.py", "--only", k] for k in "ab
 
 
 def run_script(name):
+    """Take an allowed script name and run that demo command in a subprocess. Return command, exit code
+    and output; the selected script may change synthetic database state."""
     proc = subprocess.run([sys.executable, "-u", *SCRIPTS[name]], cwd=ROOT, check=False,
                           capture_output=True, text=True, timeout=120)
     return {"command": "python -u " + " ".join(SCRIPTS[name]),
@@ -91,7 +101,10 @@ RESET = [[sys.executable, "-u", "-m", "adce.seed.generate", "--seed", os.environ
 
 
 def reset_demo_data():
-    """The same command as make seed: the default seed, replacing what the page changed."""
+    """The same command as make seed: the default seed, replacing what the page changed.
+
+    Run the configured seed command and return its exit status and output. This replaces demo
+    data in the database and should only be used intentionally."""
     outputs = []
     for command in RESET:
         proc = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True, timeout=900)
@@ -121,6 +134,8 @@ E1_MATRIX = sorted(ROOT.glob("docs/evidence/*_e1/matrix.json"))
 
 
 def live(script, *args):
+    """Take a live script name and arguments, run it in a subprocess and return its JSON result or an
+    error dictionary. The selected script may read or change synthetic data."""
     proc = subprocess.run([sys.executable, "-u", f"demo/{script}", *args], cwd=ROOT, check=False,
                           capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
@@ -129,6 +144,8 @@ def live(script, *args):
 
 
 def results():
+    """Read recorded benchmark summary files and return their results or an error dictionary. It reads
+    files, not live PostgreSQL or MongoDB data."""
     if not RESULTS:
         return {"error": "no benchmark summary under docs/evidence/*_s4/"}
     data = json.loads(RESULTS[-1].read_text(encoding="utf-8"))
@@ -149,6 +166,8 @@ def results():
 
 
 def e1():
+    """Read the recorded E1 matrix file and return it with its path, or an error dictionary if absent.
+    It does not access a database."""
     if not E1_MATRIX:
         return {"error": "no E1 matrix under docs/evidence/*_e1/; run make e1"}
     data = json.loads(E1_MATRIX[-1].read_text(encoding="utf-8"))
@@ -156,7 +175,10 @@ def e1():
     return data
 
 
+# Supply the page with the permitted purpose and demo choices.
 def options():
+    """Read offered principals and return available purposes, queries, scripts and panel choices. It
+    reads database-backed principal choices but does not change data."""
     return {"purposes": query.PURPOSES,
             "principals": {k: f"{h} ({d})" for k, (h, d) in query.principals().items()},
             "queries": {k: v[0] for k, v in query.QUERIES.items()},
@@ -177,6 +199,8 @@ APPS = {
 def lineage_of_principal():
     # From the consent schema, which adce_app may read, not from a governed
     # table: the lineage is the same bound value in both panels.
+    """Read the fixture principal and its first artefact from PostgreSQL and return its lineage ID. It
+    does not write data; database errors can propagate."""
     with psycopg.connect(config.app_dsn()) as conn:
         return conn.execute(
             "SELECT a.lineage_id FROM consent.consent_artefact a"
@@ -185,11 +209,15 @@ def lineage_of_principal():
             (FIXTURE_ACTIVE,)).fetchone()[0]
 
 
+# Run the same query under different purposes to show how row security changes the answer.
 def panels():
+    """Read the fixture lineage and run the same query with two purposes. Return role, purpose, counts
+    and sample rows for the two cards. The queries read PostgreSQL and write nothing."""
     lineage = lineage_of_principal()
     out = {"principal": FIXTURE_ACTIVE, "lineage": str(lineage),
            "at": datetime.now(UTC).isoformat(timespec="seconds"), "panels": {}}
     for key, (title, purpose) in APPS.items():
+        # purpose_session uses SET LOCAL, so this purpose ends with the transaction.
         with purpose_session(config.app_dsn(), purpose) as conn:
             role, declared = conn.execute(
                 "SELECT current_user, current_setting('app.purpose', true)").fetchone()
@@ -206,6 +234,7 @@ def panels():
 # --- attack console -------------------------------------------------------
 
 COUNT = "SELECT count(*) FROM app.txn"
+# The runtime role cannot execute set_config inside this query; migration 011 checks that restriction.
 TOGGLE = """SELECT count(*) FROM app.txn
 WHERE set_config('app.purpose',
         CASE current_setting('app.purpose') WHEN 'LOAN_ASSESSMENT' THEN 'CROSS_SELL'
@@ -213,19 +242,27 @@ WHERE set_config('app.purpose',
 
 
 def refused(exc):
+    """Take a PostgreSQL exception and return a displayable refusal with its SQLSTATE. It does not
+    access a database."""
     return {"result": f"REFUSED. SQLSTATE {exc.sqlstate}: {exc.diag.message_primary}"}
 
 
 def counted(conn):
+    """Take a connection, count visible transaction rows and return display text. It reads PostgreSQL
+    but does not write rows."""
     return {"result": f"{conn.execute(COUNT).fetchone()[0]} rows, no error"}
 
 
 def attack_no_purpose():
+    """Query transaction visibility as the app role with no purpose and return the display result. It
+    reads PostgreSQL and changes no rows."""
     with psycopg.connect(config.app_dsn()) as conn:
         return {"role": "adce_app", "purpose": "(none declared)", "sql": COUNT, **counted(conn)}
 
 
 def attack_unknown_purpose():
+    """Query as the app with an unregistered purpose and return the display result. It reads PostgreSQL
+    and changes no rows."""
     with purpose_session(config.app_dsn(), "NOT_A_REGISTERED_PURPOSE") as conn:
         return {"role": "adce_app", "purpose": "NOT_A_REGISTERED_PURPOSE", "sql": COUNT,
                 **counted(conn)}
@@ -233,16 +270,21 @@ def attack_unknown_purpose():
 
 def attack_owner():
     # The one connection that is not adce_app: read-only, to show FORCE.
+    """Count rows as the table owner without a purpose and return the result. The read demonstrates
+    forced row security; it does not change rows."""
     with psycopg.connect(config.owner_dsn()) as conn:
         return {"role": "adce_owner (owns app.txn)", "purpose": "(none)", "sql": COUNT,
                 **counted(conn)}
 
 
 def attack_insert():
+    """Try an insert under a purpose that does not cover the fixture lineage and return the outcome. An
+    unexpected successful insert is rolled back; the test protects against unauthorized writes."""
     lineage = lineage_of_principal()
     with purpose_session(config.app_dsn(), "LOAN_ASSESSMENT") as conn:
         account = conn.execute("SELECT min(account_id) FROM app.account WHERE lineage_id = %s",
                                (lineage,)).fetchone()[0]
+    # The artefact and lineage are a composite reference, not independent evidence identifiers.
     statement = ("INSERT INTO app.txn (account_id, amount, txn_time, merchant_category,\n"
                  "                     artefact_id, lineage_id)\n"
                  f"VALUES ({account}, 999.00, now(), 'TRAVEL', '{lineage}', '{lineage}')")
@@ -259,10 +301,14 @@ def attack_insert():
 
 
 class Inserted(Exception):
-    pass
+    """Internal exception used to roll back an unexpected successful attack insert. Raising it does not
+    by itself change database data."""
+    pass  # noqa: PIE790 -- keep the original class body.
 
 
 def attack_toggle():
+    """Attempt to change purpose inside a query and return whether it was refused. It reads PostgreSQL
+    and demonstrates the set_config restriction."""
     shown = {"role": "adce_app", "purpose": "LOAN_ASSESSMENT", "sql": TOGGLE}
     try:
         with purpose_session(config.app_dsn(), "LOAN_ASSESSMENT") as conn:
@@ -277,7 +323,11 @@ ATTACKS = {"no-purpose": attack_no_purpose, "unknown-purpose": attack_unknown_pu
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Handles HTTP requests from the demo page. Its routes can read or change synthetic data; Host and
+    Origin checks limit accepted requests."""
     def send(self, status, body, content_type):
+        """Take a status, text body and content type and send an HTTP response. It does not access a
+        database."""
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -287,6 +337,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def send_font(self, name):
+        """Take an allowed font filename and send its bytes. It reads a local file, not PostgreSQL or
+        MongoDB."""
         data = (FONTS / name).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "font/woff2")
@@ -295,9 +347,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # Reject unexpected Host and Origin headers before processing a request.
     def local_only(self):
-        """Refuse a request whose Host is not this server's own address (DNS rebinding) or whose Origin is
-        another site, so a page open in the same browser cannot drive the page server."""
+        """Refuse a request whose Host or supplied Origin is not on the allowlist.
+
+        Check the request Host and optional Origin against the allowlists. Return True or send
+        403 and return False. This does not block cross-site requests that have no Origin."""
         if (self.headers.get("Host") or "").lower() not in HOSTS:
             self.send(403, json.dumps({"error": "this server answers only on 127.0.0.1"}), "application/json")
             return False
@@ -308,7 +363,10 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_POST(self):
-        """Statements that change data go by POST with a JSON body, never by a link."""
+        """Handle the SQL and reset POST routes, which expect JSON.
+
+        Read a JSON request for SQL or reset and send the result. Depending on the operation
+        it can change PostgreSQL or reset demo data. Invalid requests receive an HTTP error."""
         if not self.local_only():
             return
         url = urlsplit(self.path)
@@ -342,6 +400,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, json.dumps({"error": f"{type(exc).__name__}: {exc}"}), "application/json")
 
     def do_GET(self):
+        """Dispatch a page, data or live-demo request and send the result. Some live GET routes change
+        data; it is not safe to treat every GET as read-only."""
         if not self.local_only():
             return
         url = urlsplit(self.path)
@@ -419,17 +479,22 @@ class Handler(BaseHTTPRequestHandler):
                       "application/json")
 
     def log_message(self, *args):
-        pass
+        """Suppress the default HTTP request log. It returns None and does not access a database."""
+        pass  # noqa: PIE790 -- keep the original method body.
 
 
 class Server(ThreadingHTTPServer):
     # http.server sets SO_REUSEADDR, and on Windows that lets a second server
     # bind a port another one already holds, so a stale instance can answer
     # silently. Without it, starting twice fails with "address in use".
+    """Threaded HTTP server with address reuse disabled. Its handler decides which requests read or
+    change data."""
     allow_reuse_address = False
 
 
 def main():
+    """Start the page server on the configured bind address and port. Serve until interrupted and close
+    the server; individual requests may change synthetic data."""
     server = Server((BIND, PORT), Handler)
     print(f"Synthetic data. http://127.0.0.1:{PORT}  (listening on {BIND}; Ctrl-C to stop)", flush=True)
     try:

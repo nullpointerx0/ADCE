@@ -1,3 +1,8 @@
+# Flow: database setup before consent ingestion and policy installation.
+# Reads: numbered SQL files and the PostgreSQL migration ledger.
+# Writes: applies pending SQL, records checksums and can set role passwords.
+# Security: a changed applied migration stops the runner rather than rewriting history.
+# Demo: Live database state shows the resulting database.
 """Forward-only migration runner.
 
 Applies ``NNN_description.sql`` files in order, each in its own transaction,
@@ -22,21 +27,29 @@ MIGRATION_NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
 
 class MigrationError(Exception):
-    pass
+    """Signals an invalid migration sequence or changed migration history. The runner stops rather than
+    silently applying a different history."""
+    pass  # noqa: PIE790 -- keep the original class body.
 
 
 @dataclass(frozen=True)
 class Migration:
+    """Holds a migration version, filename and SQL text. Its checksum identifies the normalized file
+    content; the object itself does not access a database."""
     version: str
     filename: str
     body: str
 
     @property
     def checksum(self) -> str:
+        """Return the SHA-256 checksum of this migration text. It does not access a database."""
         return hashlib.sha256(self.body.encode("utf-8")).hexdigest()
 
 
+# Read numbered SQL files in order and reject missing or duplicate versions.
 def discover(directory: Path) -> list[Migration]:
+    """Take a migration directory and return numbered SQL files in order. Raise MigrationError for bad
+    names, duplicates or gaps; it does not change a database."""
     migrations = []
     for path in sorted(directory.glob("*.sql")):
         match = MIGRATION_NAME.match(path.name)
@@ -54,8 +67,12 @@ def discover(directory: Path) -> list[Migration]:
     return migrations
 
 
+# A checksum mismatch stops the run instead of silently changing migration history.
 def pending(migrations: list[Migration], applied: dict[str, str]) -> list[Migration]:
-    """Return migrations not yet applied, after checking applied ones are unchanged."""
+    """Return migrations not yet applied, after checking applied ones are unchanged.
+
+    Take discovered migrations and recorded version/checksum pairs. Return pending files or
+    raise MigrationError for changed or unknown history. It does not execute SQL."""
     for m in migrations:
         if m.version in applied and applied[m.version] != m.checksum:
             raise MigrationError(f"applied migration {m.filename} has been edited")
@@ -78,11 +95,15 @@ def _ensure_ledger(conn: psycopg.Connection) -> None:
     )
 
 
+# Apply each pending migration and its ledger entry in the same transaction.
 def migrate(
     dsn: str, directory: Path, app_password: str | None, lifecycle_password: str | None = None,
     ingest_password: str | None = None, fence_password: str | None = None,
     auditor_password: str | None = None, demo_password: str | None = None,
 ) -> list[str]:
+    """Take a DSN, migration directory and optional role passwords. Apply each pending SQL file and
+    ledger entry in a PostgreSQL transaction, then set supplied role passwords; return applied
+    filenames. Changed history raises MigrationError."""
     migrations = discover(directory)
     applied_now = []
     with psycopg.connect(dsn, autocommit=True) as conn:
@@ -114,6 +135,8 @@ def migrate(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse migration arguments and use configured credentials to run the PostgreSQL migrations.
+    Return an exit code and print the result; it may change schema and role passwords."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn", default=None, help="owner DSN (default: PG_OWNER_DSN)")
     parser.add_argument("--dir", default="migrations", type=Path)

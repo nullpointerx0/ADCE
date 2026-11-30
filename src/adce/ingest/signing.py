@@ -1,3 +1,8 @@
+# Flow: signed ingestion, before evidence is accepted or projected.
+# Reads: document bytes and a registry of issuer keys and known codes.
+# Writes: verification does not write PostgreSQL or MongoDB.
+# Security: the registered key and issuer determine whether a document is trusted.
+# Demo: Signed ingestion.
 """Document verification, docs/SIGNING.md.
 
 ``verify`` runs SIGNING.md section 3's steps 1 to 8b in order and either
@@ -49,6 +54,8 @@ HTTP_STATUS = {
 
 class Rejected(Exception):
     # ``step`` is SIGNING.md section 3's label: an int, or "8b".
+    """Carries the stable error code, verification step and HTTP status for a refused document. It is
+    an exception, not a database operation."""
     def __init__(self, code: str, step: int | str, detail: str):
         super().__init__(f"{code} at step {step}: {detail}")
         self.code, self.step, self.detail = code, step, detail
@@ -57,6 +64,8 @@ class Rejected(Exception):
 
 @dataclass(frozen=True)
 class CmKey:
+    """Holds a registered manager ID, signing algorithm, public key and validity interval. It is an in-
+    memory record and does not write data."""
     cm_id: str
     sig_alg: str
     public_key_pem: str
@@ -65,19 +74,32 @@ class CmKey:
 
 
 class Registry(Protocol):
-    """Where verification reads keys and issuers from, never from the document."""
+    """Where verification reads keys and issuers from, never from the document.
 
-    def consent_manager(self, cm_id: str) -> CmKey | None: ...
+    Defines the key, issuer, purpose and category lookups used during verification.
+    Implementations may read PostgreSQL; the interface itself writes nothing."""
 
-    def artefact_issuer(self, artefact_id: str) -> str | None: ...
+    def consent_manager(self, cm_id: str) -> CmKey | None:
+        """Take a manager ID and return its key record or None. The lookup supplies a trusted key instead of accepting one from the document."""
+        ...
 
-    def unknown_purposes(self, codes: list[str]) -> list[str]: ...
+    def artefact_issuer(self, artefact_id: str) -> str | None:
+        """Take an artefact ID and return its issuer ID or None. This lets verification check the issuer of a withdrawal or supersession."""
+        ...
 
-    def unknown_categories(self, codes: list[str]) -> list[str]: ...
+    def unknown_purposes(self, codes: list[str]) -> list[str]:
+        """Take purpose codes and return those absent from the registry. It does not create new purpose rows."""
+        ...
+
+    def unknown_categories(self, codes: list[str]) -> list[str]:
+        """Take category codes and return those absent from the registry. It does not create new category rows."""
+        ...
 
 
 @dataclass(frozen=True)
 class Verified:
+    """Holds the checked document, its type, issuer and canonical signing bytes. Creating it does not
+    write a database."""
     doc_type: str
     document: dict[str, Any]
     cm_id: str
@@ -87,18 +109,26 @@ class Verified:
     def content_digest(self) -> str:
         """sha256 of the signing input: the canonical document without its
         signature. ES256 signatures are randomised, so a digest that included
-        the signature would call a re-signed identical artefact a conflict."""
+        the signature would call a re-signed identical artefact a conflict.
+
+        Return the SHA-256 digest of the canonical signing bytes. It does not access a
+        database and excludes randomized signature bytes."""
         return hashlib.sha256(self.signing_input).hexdigest()
 
 
 def signing_input(document: dict[str, Any]) -> bytes:
+    """Take a document and return its domain-prefixed canonical bytes without the signature field.
+    Canonicalization errors propagate; no database is accessed."""
     unsigned = {k: v for k, v in document.items() if k != "signature"}
     prefix = f"{FORMAT_PREFIX}:{document['docType']}:".encode()
     return prefix + rfc8785.dumps(unsigned)
 
 
 def b64url_decode(value: str) -> bytes:
-    """Strict base64url without padding: one encoding per byte string."""
+    """Strict base64url without padding: one encoding per byte string.
+
+    Take a base64url string and return decoded bytes. Raise ValueError for invalid or
+    noncanonical encoding. No database is accessed."""
     try:
         decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
     except (binascii.Error, ValueError) as exc:
@@ -109,6 +139,7 @@ def b64url_decode(value: str) -> bytes:
 
 
 def b64url_encode(data: bytes) -> str:
+    """Take bytes and return unpadded base64url text. This in-memory conversion does not access a database."""
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
@@ -217,6 +248,7 @@ def _validate_schema(document: dict[str, Any]) -> str:
     return doc_type
 
 
+# Use the registered key and algorithm; the document cannot choose its own verification key.
 def _check_signature(key: CmKey, document: dict[str, Any], message: bytes) -> None:
     """Step 6, with the algorithm and key from the registry entry only."""
     signed_at = _timestamp(
@@ -248,7 +280,11 @@ def _check_signature(key: CmKey, document: dict[str, Any], message: bytes) -> No
         raise Rejected("SIGNATURE_INVALID", 6, "signature does not verify") from exc
 
 
+# Validate the signed document and issuer before returning it to the ingestion service.
 def verify(raw: bytes | str, registry: Registry) -> Verified:
+    """Take raw document bytes or text and a registry. Return Verified or raise Rejected for failed
+    schema, signature, issuer or registry checks. A PostgreSQL-backed registry performs reads; this
+    function writes neither database."""
     document = _parse(raw)  # 1
     signature = document.get("signature")
     if isinstance(signature, dict) and "alg" in signature:  # 2
@@ -288,7 +324,10 @@ def verify(raw: bytes | str, registry: Registry) -> Verified:
 
 def sign(document: dict[str, Any], private_key: Any, sig_alg: str) -> dict[str, Any]:
     """Return ``document`` with ``signature.value`` set. For the simulated
-    Consent Managers in tests and the seed; the server never signs."""
+    Consent Managers in tests and the seed; the server never signs.
+
+    Take a document, private key and algorithm and return a signed copy. Unsupported
+    algorithms raise ValueError. This test/seed helper does not write a database."""
     message = signing_input(document)
     if sig_alg == "RS256":
         raw = private_key.sign(message, padding.PKCS1v15(), hashes.SHA256())
@@ -304,6 +343,7 @@ def sign(document: dict[str, Any], private_key: Any, sig_alg: str) -> dict[str, 
 
 
 class InMemoryRegistry:
+    """Holds supplied keys, issuers and allowed codes for verification without database access."""
     def __init__(self, keys: list[CmKey], issuers: dict[str, str],
                  purposes: list[str], categories: list[str]):
         self._keys = {k.cm_id: k for k in keys}
@@ -311,25 +351,34 @@ class InMemoryRegistry:
         self._purposes, self._categories = set(purposes), set(categories)
 
     def consent_manager(self, cm_id: str) -> CmKey | None:
+        """Look up a manager ID in memory and return its key record or None. No database is accessed."""
         return self._keys.get(cm_id)
 
     def artefact_issuer(self, artefact_id: str) -> str | None:
+        """Look up an artefact ID in memory and return its issuer or None. No database is accessed."""
         return self._issuers.get(artefact_id)
 
     def unknown_purposes(self, codes: list[str]) -> list[str]:
+        """Return the requested codes absent from the in-memory purpose set. No database is accessed."""
         return [c for c in codes if c not in self._purposes]
 
     def unknown_categories(self, codes: list[str]) -> list[str]:
+        """Return the requested codes absent from the in-memory category set. No database is accessed."""
         return [c for c in codes if c not in self._categories]
 
 
 class PgRegistry:
-    """Reads consent.consent_manager and consent.consent_artefact."""
+    """Reads consent.consent_manager and consent.consent_artefact.
+
+    Wraps a PostgreSQL connection for trusted key, issuer, purpose and category reads. Its
+    lookup methods do not write data."""
 
     def __init__(self, conn):
         self._conn = conn
 
     def consent_manager(self, cm_id: str) -> CmKey | None:
+        """Read the requested manager and public key from PostgreSQL; return CmKey or None. No rows are
+        written."""
         row = self._conn.execute(
             "SELECT cm_id::text, sig_alg, public_key_pem, key_valid_from, key_valid_to"
             " FROM consent.consent_manager WHERE cm_id = %s",
@@ -338,6 +387,7 @@ class PgRegistry:
         return CmKey(*row) if row else None
 
     def artefact_issuer(self, artefact_id: str) -> str | None:
+        """Read an artefact issuer from PostgreSQL; return its ID or None. No rows are written."""
         row = self._conn.execute(
             "SELECT cm_id::text FROM consent.consent_artefact WHERE artefact_id = %s",
             (artefact_id,),
@@ -345,9 +395,13 @@ class PgRegistry:
         return row[0] if row else None
 
     def unknown_purposes(self, codes: list[str]) -> list[str]:
+        """Read registered purposes from PostgreSQL and return requested codes that are missing. No
+        rows are written."""
         return self._unknown("consent.purpose", "purpose_code", codes)
 
     def unknown_categories(self, codes: list[str]) -> list[str]:
+        """Read registered categories from PostgreSQL and return requested codes that are missing. No
+        rows are written."""
         return self._unknown("consent.data_category", "category_code", codes)
 
     def _unknown(self, table: str, column: str, codes: list[str]) -> list[str]:
