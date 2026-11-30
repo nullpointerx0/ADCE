@@ -1,4 +1,8 @@
-# Viva: compare the database policies with the intended consent rule and explain any counterexample.
+# Flow: enforcement checks before a generated policy can be accepted.
+# Reads: PostgreSQL policy, column and constraint metadata.
+# Writes: verification functions return reports; the installer records the results.
+# Security: compares the stored policy with an independently written specification.
+# Demo: The verifier.
 """Prove the installed policies faithful to the specification (POLICY_COMPILER.md).
 
 For each governed table, the verifier reads every policy back from
@@ -71,6 +75,8 @@ WHERE (table_schema = 'consent' AND table_name = ANY(%s)) OR (table_schema = 'ap
 
 @dataclass
 class Policy:
+    """Holds a policy read from the PostgreSQL catalog, including its role and clauses. The data object
+    itself does not access a database."""
     name: str
     command: str
     permissive: bool
@@ -81,6 +87,8 @@ class Policy:
 
 @dataclass
 class ClauseResult:
+    """Holds one proof outcome, solver results and optional counterexample. Constructing it has no
+    database effect."""
     table: str
     role: str
     command: str
@@ -97,6 +105,7 @@ class ClauseResult:
 
 @dataclass
 class TableReport:
+    """Collects policy and clause results for one governed table. Constructing it has no database effect."""
     table: str
     category: str
     clauses: list = field(default_factory=list)
@@ -104,6 +113,8 @@ class TableReport:
     solver_ms: int = 0
 
     def policy_outcome(self, name: str) -> tuple[str, list]:
+        """Take a policy name and return its worst clause outcome and matching clauses. Return UNKNOWN
+        when none match. It reads only this in-memory report."""
         mine = [c for c in self.clauses if name in c.policies]
         if not mine:
             return UNKNOWN, []
@@ -112,11 +123,15 @@ class TableReport:
 
 
 def load_policies(conn, table: str) -> list[Policy]:
+    """Take a connection and table; read stored policies from the PostgreSQL catalog and return Policy
+    objects. It writes nothing and can propagate database errors."""
     rows = conn.execute(POLICIES, (f"app.{table}",)).fetchall()
     return [Policy(n, COMMANDS[c], perm, u, ch, list(roles)) for n, c, perm, u, ch, roles in rows]
 
 
 def load_columns(conn, table: str) -> dict:
+    """Take a connection and table; read column types and nullability for the proof. Return metadata
+    without writing database rows."""
     columns: dict = {}
     for t, c, data_type, nullable in conn.execute(COLUMNS, (list(encode.CONSENT_TABLES), table)):
         columns.setdefault(t, {})[c] = (data_type, nullable)
@@ -165,6 +180,9 @@ def _check(world, assumed, goal, timeout_ms, rlimit=None):
 # Ask for both kinds of mismatch: a policy admitting too much or denying an allowed row.
 def verify_clause(conn_columns, table, category, role, command, clause, policies,
                   timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None, key_column=None) -> ClauseResult:
+    """Take column metadata, a table, role, command, clause and policies. Return the proof result and
+    any witness; unsupported expressions yield UNKNOWN. It changes no database data. Both directions
+    are checked to detect excessive and missing access."""
     prop = EXPECTED.get((role, command, clause), "none")
     applicable = [p for p in policies if _applies(p, role, command)
                   and _clause_text(p, command, clause) is not None]
@@ -178,11 +196,14 @@ def verify_clause(conn_columns, table, category, role, command, clause, policies
     except (sqlexpr.ParseError, encode.Unsupported) as exc:
         return ClauseResult(table, role, command, clause, prop, names, UNKNOWN,
                             "unknown", "unknown", 0, f"no SMT meaning: {exc}")
+    # P is the policy read back from PostgreSQL. A is the separately written intended rule.
     authorised = spec.PROPERTIES[prop](world, category) if prop != "none" else z3.BoolVal(False)
     assumed = assumptions.encode_all(world, category)
 
+    # P and not A asks whether the installed policy grants an unauthorised row.
     over, over_ms, over_reason, over_model = _check(
         world, assumed, z3.And(policy_true, z3.Not(authorised)), timeout_ms, rlimit)
+    # A and not P asks whether an authorised row is wrongly denied.
     under, under_ms, under_reason, under_model = _check(
         world, assumed, z3.And(authorised, z3.Not(policy_true)), timeout_ms, rlimit)
 
@@ -193,6 +214,7 @@ def verify_clause(conn_columns, table, category, role, command, clause, policies
     elif over == z3.unsat and under == z3.unsat:
         outcome = FAITHFUL
     else:
+        # A timeout or other unknown solver result is not proof of faithfulness.
         outcome = UNKNOWN
     witness = None
     if over == z3.sat or under == z3.sat:
@@ -214,6 +236,9 @@ def verify_clause(conn_columns, table, category, role, command, clause, policies
 
 # Read the installed policies and verify each relevant role, command and clause.
 def verify_table(conn, table: str, timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None) -> TableReport:
+    """Take a PostgreSQL connection and table. Read its category, constraints, columns and stored
+    policies; return a TableReport. Missing or unenforced assumptions cause refusal rather than an
+    unsound proof."""
     category = conn.execute(
         "SELECT category_code FROM consent.table_category WHERE schema_name = 'app' AND table_name = %s",
         (table,)).fetchone()
@@ -243,6 +268,8 @@ def verify_table(conn, table: str, timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None) -
 
 
 def governed_tables(conn) -> list[str]:
+    """Read app table names from PostgreSQL metadata and return them in order. This function does not
+    write data."""
     rows = conn.execute(
         "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
         " WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p') ORDER BY c.relname").fetchall()
@@ -250,18 +277,25 @@ def governed_tables(conn) -> list[str]:
 
 
 def verify_all(conn, timeout_ms=DEFAULT_TIMEOUT_MS, rlimit=None) -> list[TableReport]:
+    """Take a connection and solver limits; verify every governed table and return reports. It reads
+    metadata and policies but does not write database rows."""
     return [verify_table(conn, table, timeout_ms, rlimit) for table in governed_tables(conn)]
 
 
 def all_faithful(reports: list[TableReport]) -> bool:
+    """Take reports and return whether every clause is FAITHFUL. It inspects memory only; UNKNOWN is
+    not faithful."""
     return all(c.outcome == FAITHFUL for r in reports for c in r.clauses)
 
 
 def solver_version() -> str:
+    """Return the installed Z3 version string. It does not access either database."""
     return f"z3 {z3.get_version_string()}"
 
 
 def summary(reports: list[TableReport]) -> dict:
+    """Take verification reports and return a summary dictionary. It uses in-memory results and does
+    not write database data."""
     return {
         "solver": solver_version(),
         "timeout_ms": DEFAULT_TIMEOUT_MS,
@@ -277,6 +311,8 @@ def summary(reports: list[TableReport]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the verifier from command-line arguments, print a report and return an exit code. It reads
+    PostgreSQL metadata and policy state; it does not install policies."""
     parser = argparse.ArgumentParser(description="Prove the installed policies faithful.")
     parser.add_argument("--dsn", default=None, help="owner DSN (default: PG_OWNER_DSN)")
     parser.add_argument("--json", action="store_true", help="print the full report as JSON")

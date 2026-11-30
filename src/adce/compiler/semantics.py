@@ -1,4 +1,8 @@
-# Viva: these rules render consent policies; the verifier has a separately stated specification.
+# Flow: enforcement; the installer turns these rules into row-level policies.
+# Reads: consent artefact, purpose and category tables when PostgreSQL runs the SQL.
+# Writes: this module only builds SQL strings; it does not change the database.
+# Security: rows need matching consent, purpose, category and time conditions.
+# Demo: Loan service, Marketing dashboard and The verifier.
 """Authorisation semantics: the single source of every enforcement predicate.
 
 POLICY_COMPILER.md sections 1 and 2. Two properties, each a predicate over a
@@ -68,6 +72,8 @@ CATEGORY_PATTERN = re.compile(r"[A-Z_]{1,64}")
 
 
 class Condition(Enum):
+    """Names each condition in a consent policy. It is an in-memory enum and does not access either
+    database."""
     LINEAGE = 1  # r.lineage_id = a.lineage_id (DECISIONS.md D4)
     STATUS_ACTIVE = 2  # a.status = ACTIVE
     WITHIN_WINDOW = 3  # a.consent_start <= t < a.consent_expiry
@@ -80,6 +86,8 @@ class Condition(Enum):
 
 @dataclass(frozen=True)
 class Conjunct:
+    """Pairs a condition with the SQL commands that use it. It holds data in memory and makes no
+    database changes."""
     condition: Condition
     commands: frozenset[str] = ALL_COMMANDS
 
@@ -100,6 +108,8 @@ CONJUNCTS: tuple[Conjunct, ...] = (
 
 # Each SQL command gets only its own conditions; inserts have an extra evidence check.
 def conditions_for(command: str) -> tuple[Condition, ...]:
+    """Take a SQL command and return its required conditions. Raise ValueError for an unknown command.
+    No database is accessed."""
     if command not in ALL_COMMANDS:
         raise ValueError(f"unknown command {command!r}")
     return tuple(c.condition for c in CONJUNCTS if command in c.commands)
@@ -118,7 +128,10 @@ def _category_literal(category: str) -> str:
 def conjunct_sql(condition: Condition, row: str, category: str) -> str:
     """One condition as SQL. ``row`` qualifies the governed row's columns,
     ``category`` is its table's data category, ``a`` is the artefact and
-    ``ap`` its purpose rows."""
+    ``ap`` its purpose rows.
+
+    Viva: Take a condition, row qualifier and category and return its SQL predicate. Raise
+    ValueError for unsupported conditions or invalid categories. No database is accessed."""
     match condition:
         case Condition.LINEAGE:
             return f"a.lineage_id = {row}.lineage_id"
@@ -151,7 +164,11 @@ def conjunct_sql(condition: Condition, row: str, category: str) -> str:
 # The database will look for a matching consent artefact for each governed row.
 def authorised_sql(row: str, category: str, conditions: tuple[Condition, ...]) -> str:
     """``EXISTS`` over artefacts satisfying ``conditions`` for the row ``row``
-    of a table in data category ``category``."""
+    of a table in data category ``category``.
+
+    Viva: Take a row qualifier, category and conditions and return a consent lookup predicate.
+    Invalid categories can raise ValueError. The returned SQL reads consent when PostgreSQL
+    evaluates it; this function writes nothing."""
     joins = ""
     if Condition.PURPOSE_IN_SET in conditions:
         joins = " JOIN consent.artefact_purpose ap ON ap.artefact_id = a.artefact_id"
@@ -181,7 +198,10 @@ def _valid_at(alias: str) -> str:
 
 
 def authorises_read_as_of_sql(row: str, category: str) -> str:
-    """The read predicate evaluated as of ``app.as_of``, over the history tables (role adce_auditor, SELECT only)."""
+    """The read predicate evaluated as of ``app.as_of``, over the history tables (role adce_auditor, SELECT only).
+
+    Viva: Build the auditor read predicate for a row and category at the declared time. Return SQL;
+    raise ValueError for an invalid category. This function does not query or change a database."""
     cat = _category_literal(category)
     return (
         f"{AS_OF} <= {NOW} AND EXISTS (SELECT 1 FROM consent.consent_artefact_history a"
@@ -196,10 +216,14 @@ def authorises_read_as_of_sql(row: str, category: str) -> str:
 
 
 def authorises_read_sql(row: str, category: str) -> str:
+    """Build the current read predicate for a row and category. Return SQL and reject invalid
+    categories. No database is changed here."""
     return authorised_sql(row, category, READ_CONDITIONS)
 
 
 def authorises_create_sql(row: str, category: str) -> str:
+    """Build the insert predicate for a row and category. Return SQL and reject invalid categories. The
+    extra evidence check prevents tagging a new row with an inactive artefact."""
     return authorised_sql(row, category, CREATE_CONDITIONS)
 
 
@@ -209,13 +233,18 @@ ERASE_CONDITIONS = tuple(c for c in READ_CONDITIONS
 
 
 def erasable_sql(row: str, category: str) -> str:
+    """Build the erasure predicate for a row and category. Return SQL and reject invalid categories. It
+    excludes purpose and session-age conditions because the worker has no declared purpose."""
     return f"NOT {authorised_sql(row, category, ERASE_CONDITIONS)}"
 
 
 @dataclass(frozen=True)
 class Assumption:
     """A property of every database state, which the faithfulness proof may
-    assume because the database cannot contain a state violating it."""
+    assume because the database cannot contain a state violating it.
+
+    Viva: Describes a database property and the constraint or index that enforces it. It stores
+    metadata and does not access a database."""
 
     statement: str
     # Name of the constraint or index that guarantees it. With

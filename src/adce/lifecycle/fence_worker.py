@@ -1,4 +1,8 @@
-# Viva: find sessions whose old snapshots can outlive a withdrawal and record before signalling them.
+# Flow: after withdrawal, handle old sessions that may still hold stale snapshots.
+# Reads: withdrawal fences and PostgreSQL session activity.
+# Writes: records fence decisions and events, signals sessions and marks work complete.
+# Security: recording before signalling supports recovery without losing the audit trail.
+# Demo: Stale readers.
 """The fence worker (F1, FEATURES_V2.md): bound the sessions that cannot see a withdrawal.
 
 A transaction that began before a withdrawal committed keeps reading the withdrawn rows until it
@@ -60,15 +64,22 @@ ORDER BY pid
 
 
 class Crash(RuntimeError):
-    """Raised by ``fail_after`` to simulate the worker dying between steps (test F1.8)."""
+    """Raised by ``fail_after`` to simulate the worker dying between steps (test F1.8).
+
+    Viva: Test exception for a simulated worker crash between committed phases. It has no database
+    effect by itself."""
 
 
 def default_action() -> str:
+    """Read FENCE_ACTION and return the configured signal action or cancel. It does not access a database."""
     return os.environ.get("FENCE_ACTION", "cancel")
 
 
 def provision(superuser_dsn: str | None = None) -> None:
-    """The grants the owner cannot make: pg_signal_backend and pg_read_all_stats to adce_fence."""
+    """The grants the owner cannot make: pg_signal_backend and pg_read_all_stats to adce_fence.
+
+    Viva: Take an optional superuser DSN. Grant the fence role its required PostgreSQL memberships
+    and set its password; raise if the role is missing. It does not modify MongoDB."""
     with psycopg.connect(superuser_dsn or config.superuser_dsn(), autocommit=True) as conn:
         if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = 'adce_fence'").fetchone():
             raise RuntimeError("adce_fence does not exist; run make migrate first")
@@ -129,7 +140,11 @@ def _signal(conn, decided, action) -> int:
 
 # Resume unfinished fences using the previously recorded decision and action.
 def run_once(action: str | None = None, only=None, dsn: str | None = None, fail_after: str | None = None) -> dict:
-    """Process every unprocessed fence (or those in ``only``). Returns the counts."""
+    """Process every unprocessed fence (or those in ``only``). Returns the counts.
+
+    Viva: Take an action and optional fence filter, DSN and test failure point. Record decisions,
+    signal selected PostgreSQL sessions and mark fences processed; return counts. Invalid actions
+    raise ValueError and test failures raise Crash."""
     action = action or default_action()
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {ACTIONS}, not {action!r}")
@@ -160,6 +175,8 @@ def run_once(action: str | None = None, only=None, dsn: str | None = None, fail_
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse provision, once or loop arguments. Provision changes PostgreSQL role settings; processing
+    records fences and can signal sessions. Return an exit code on completion."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("provision", "once", "loop"))
     parser.add_argument("--action", choices=ACTIONS, default=None)

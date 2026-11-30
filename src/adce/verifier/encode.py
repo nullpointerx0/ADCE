@@ -1,4 +1,8 @@
-# Viva: translate supported SQL conditions into solver expressions, including SQL NULL behavior.
+# Flow: the verifier translates policy SQL before checking it with Z3.
+# Reads: parsed expressions and column information passed by the verifier.
+# Writes: no PostgreSQL or MongoDB data; it constructs solver expressions in memory.
+# Security: unknown SQL and SQL NULL cannot quietly become permission.
+# Demo: The verifier.
 """SQL meaning, in SMT, for the expressions ``sqlexpr`` parses.
 
 A ``World`` holds the symbols one proof talks about: the evaluation instant
@@ -39,7 +43,10 @@ from adce.verifier import sqlexpr as q
 
 
 class Unsupported(ValueError):
-    """The expression uses SQL this encoder gives no meaning to."""
+    """The expression uses SQL this encoder gives no meaning to.
+
+    Viva: Signals that a SQL expression or type has no supported solver meaning. The verifier treats
+    it as UNKNOWN rather than guessing."""
 
 
 SECONDS = {"weeks": 604800, "days": 86400, "hours": 3600, "mins": 60, "secs": 1}
@@ -56,6 +63,8 @@ TEXT_TYPES = {"text", "character varying", "character"}
 
 @dataclass
 class Value:
+    """Holds a solver expression, its NULL flag and its type. This in-memory value does not access a
+    database."""
     expr: z3.ExprRef
     null: z3.BoolRef
     kind: str  # "time", "int", "real", "text", "id", "status", "bool"
@@ -77,7 +86,10 @@ def _status_sort():
 class World:
     """The symbols of one proof. ``columns`` maps a table name to its catalog
     columns, ``{name: (data_type, nullable)}``; it must include the governed
-    table and the three consent tables a policy reads."""
+    table and the three consent tables a policy reads.
+
+    Viva: Holds the symbols and column metadata for one proof. It models rows and settings in memory
+    and does not read or write a database."""
 
     table: str  # governed table name, e.g. "txn"
     columns: dict
@@ -99,6 +111,8 @@ class World:
 
     # --- sorts and symbols
     def kind_of(self, table: str, column: str) -> str:
+        """Take a table and column and return its supported model type. Raise Unsupported if the
+        catalog type or column cannot be modeled. It reads supplied metadata only."""
         if column not in self.columns.get(table, {}):
             raise Unsupported(f"no column {table}.{column}")
         data_type = self.columns[table][column][0]
@@ -119,14 +133,21 @@ class World:
         raise Unsupported(f"column {table}.{column} has unsupported type {data_type}")
 
     def sort_of(self, kind: str):
+        """Take a model type and return its Z3 sort. An unknown type raises KeyError; no database is
+        accessed."""
         return {"id": self.Id, "time": z3.IntSort(), "int": z3.IntSort(), "real": z3.RealSort(),
                 "text": z3.StringSort(), "bool": z3.BoolSort(), "status": self.Status}[kind]
 
     def nullable(self, table: str, column: str) -> bool:
+        """Take a table and column and return whether supplied metadata marks it nullable. It reads in-
+        memory metadata only."""
         return self.columns[table][column][1]
 
     def field(self, table: str, column: str):
-        """The function giving ``column`` of a row of consent table ``table``."""
+        """The function giving ``column`` of a row of consent table ``table``.
+
+        Viva: Take a consent table and column and return cached solver functions and type. Nullable
+        columns also get a NULL function. It changes only the in-memory proof model."""
         key = (table, column)
         if key not in self._functions:
             kind = self.kind_of(table, column)
@@ -137,7 +158,10 @@ class World:
         return self._functions[key]
 
     def row(self, column: str) -> Value:
-        """The governed row's ``column``, a constant of this proof."""
+        """The governed row's ``column``, a constant of this proof.
+
+        Viva: Take a governed column and return its cached symbolic Value. It creates solver symbols
+        in memory, not database rows."""
         if column not in self._row:
             kind = self.kind_of(self.table, column)
             value = z3.Const(f"r.{column}", self.sort_of(kind))
@@ -147,6 +171,8 @@ class World:
         return self._row[column]
 
     def setting(self, name: str) -> Value:
+        """Take a setting name and return a symbolic value and NULL flag. It models a session setting
+        without reading or writing PostgreSQL."""
         if name == "app.purpose":
             return Value(self.purpose, self.purpose_null, "text")
         if name not in self._settings:
@@ -155,12 +181,17 @@ class World:
         return self._settings[name]
 
     def row_columns(self) -> dict:
+        """Return a copy of the symbolic governed-row columns already created. It changes no database."""
         return dict(self._row)
 
 
 # Keep true and false separate so SQL UNKNOWN is not mistaken for either answer.
 def encode(expr, world: World) -> tuple[z3.BoolRef, z3.BoolRef]:
-    """``(T, F)`` for a boolean expression evaluated against one governed row."""
+    """``(T, F)`` for a boolean expression evaluated against one governed row.
+
+    Viva: Take a parsed expression and proof world and return solver conditions for SQL TRUE and
+    FALSE. Unsupported SQL can raise Unsupported; neither condition means UNKNOWN. It does not
+    modify a database."""
     encoder = _Encoder(world)
     true, false = encoder.boolean(expr, scope={})
     if encoder.errors:

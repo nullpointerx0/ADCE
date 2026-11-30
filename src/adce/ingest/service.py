@@ -1,4 +1,8 @@
-# Viva: turn verified consent and withdrawal documents into database records and audit events.
+# Flow: signed ingestion and withdrawal, before enforcement and later erasure.
+# Reads: registered issuers and current consent in PostgreSQL.
+# Writes: raw evidence to MongoDB and consent, events and tasks to PostgreSQL.
+# Security: signed documents are verified before projection; database constraints still apply.
+# Demo: Signed ingestion and Withdraw consent, live.
 """Ingestion: verify, store the evidence, project (SIGNING.md, ARCHITECTURE.md section 3).
 
 Order, for an artefact (``ingest_artefact``):
@@ -49,11 +53,15 @@ PRINCIPAL_NAMESPACE = uuid.UUID("3b0f1d8e-6c2a-4b7e-9f51-2d8c4a6e0b19")
 
 
 def principal_id_for(handle: str) -> uuid.UUID:
+    """Take a manager handle and return its deterministic UUID. This calculation does not access
+    PostgreSQL or MongoDB."""
     return uuid.uuid5(PRINCIPAL_NAMESPACE, handle)
 
 
 @dataclass
 class Outcome:
+    """Holds an HTTP-style status and response body from ingestion. Constructing it does not access a
+    database."""
     status: int
     body: dict = field(default_factory=dict)
 
@@ -85,6 +93,9 @@ def _actor(cm_id: str) -> str:
 
 # Verify and store raw evidence before projecting accepted consent into PostgreSQL.
 def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
+    """Take raw signed consent and its source. Verify it, store raw evidence in MongoDB, then project
+    accepted consent into PostgreSQL. Return an Outcome for acceptance, duplicate or refusal;
+    evidence-store failure prevents projection."""
     with psycopg.connect(config.ingest_dsn()) as conn:
         verified, refused = _verify(conn, raw, source, "CONSENT_ARTEFACT")
         if refused:
@@ -116,6 +127,7 @@ def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
                                f"the superseded artefact is {status}, not ACTIVE")
         conn.rollback()
 
+        # Save the original signed bytes first. If this fails, do not create a PostgreSQL projection.
         try:
             evidence.store_raw(artefact_id, "CONSENT_ARTEFACT", raw.decode("utf-8"), verified.cm_id)
         except evidence.EvidenceUnavailable:
@@ -138,7 +150,11 @@ def ingest_artefact(raw: bytes, source: str = "unknown") -> Outcome:
 
 # Create the principal, artefact, purpose and category rows in one transaction.
 def project_artefact(conn, verified) -> uuid.UUID:
-    """Step 9's PostgreSQL half, in one transaction. Returns the lineage id."""
+    """Step 9's PostgreSQL half, in one transaction. Returns the lineage id.
+
+    Viva: Take a PostgreSQL connection and verified artefact. Insert the principal, artefact,
+    purpose, category and grant event in one transaction; return the lineage UUID. Integrity errors
+    propagate and the transaction rolls back."""
     doc = verified.document
     handle = doc["principal"]["handle"]
     actor = _actor(verified.cm_id)
@@ -183,6 +199,9 @@ def project_artefact(conn, verified) -> uuid.UUID:
 
 # Check the signed target and issuer before changing the artefact state.
 def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown") -> Outcome:
+    """Take the path artefact ID, signed withdrawal and source. Verify target and issuer, store raw
+    evidence, then apply withdrawal in PostgreSQL. Return an Outcome; configured key destruction and
+    audit anchoring happen after the transaction."""
     with psycopg.connect(config.ingest_dsn()) as conn:
         verified, refused = _verify(conn, raw, source, "CONSENT_WITHDRAWAL")
         if refused:
@@ -199,6 +218,7 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
             return _reject(raw, source, "CONSENT_WITHDRAWAL", "INVALID_STATE_TRANSITION", 409,
                            f"the artefact is {status}, not ACTIVE")
         conn.rollback()
+        # The withdrawal's raw evidence must be stored before its database state is changed.
         try:
             evidence.store_raw(doc["withdrawalId"], "CONSENT_WITHDRAWAL", raw.decode("utf-8"),
                                verified.cm_id)
@@ -225,6 +245,7 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
         # After the commit, so the anchored head is never one that rolled back, and before the
         # response. The withdrawal has already taken effect: if the anchor store cannot take the
         # anchor this says so and the timer takes the head up (adce.audit.anchor).
+        # Try to anchor the committed audit head before returning the withdrawal response.
         response["auditAnchor"] = anchor.anchor_now("withdrawal")
     return Outcome(202, response)
 
@@ -233,7 +254,11 @@ def ingest_withdrawal(path_artefact_id: str, raw: bytes, source: str = "unknown"
 def apply_withdrawal(conn, verified):
     """Status, event and erasure task in one transaction (PRD FR4.1). Returns
     ``(task_id, due_at, excluded_at)``, or None if the artefact was no longer
-    ACTIVE. ``excluded_at`` is the clock read just before commit."""
+    ACTIVE. ``excluded_at`` is the clock read just before commit.
+
+    Viva: Take a PostgreSQL connection and verified withdrawal. Atomically mark active consent
+    withdrawn, add an event and queue erasure. Return task and times, or None if the target is no
+    longer active."""
     doc = verified.document
     target = doc["targetArtefactId"]
     with conn.transaction():
@@ -257,7 +282,10 @@ def apply_withdrawal(conn, verified):
 
 def reconcile() -> dict:
     """Project stored evidence that has no artefact row (a crash between the
-    MongoDB write and the PostgreSQL commit, ARCHITECTURE.md section 5)."""
+    MongoDB write and the PostgreSQL commit, ARCHITECTURE.md section 5).
+
+    Viva: Read raw evidence from MongoDB and known IDs from PostgreSQL, then project eligible
+    missing artefacts. Return counts; this recovers a projection missed after evidence was stored."""
     projected, skipped = 0, 0
     with psycopg.connect(config.ingest_dsn()) as conn:
         known = {str(r[0]) for r in conn.execute("SELECT artefact_id FROM consent.consent_artefact")}
