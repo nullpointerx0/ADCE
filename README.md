@@ -12,7 +12,7 @@ The whole demonstration (databases, API, demonstration page and pgAdmin) in cont
 2. Get the code: `git clone https://github.com/nullpointerx0/ADCE.git`
 3. In the `ADCE` folder, double-click **`start.bat`** (Windows), or run **`./start.sh`** (Linux, macOS).
 
-The first start downloads and builds images and takes several minutes. It needs a network connection. It writes a private `.env` with random passwords, creates keys and data, and opens the page.
+The first start downloads and builds images and takes several minutes. Starting needs a network connection, later times too, because the build checks the base images online; offline, after one successful start, `docker compose up -d` starts what is already built. It writes a private `.env` with random passwords, creates keys and data, and opens the page.
 
 - Demonstration page: <http://127.0.0.1:8765/>
 - pgAdmin: <http://127.0.0.1:5050/>. Sign in as `admin@example.com` with `PGADMIN_DEFAULT_PASSWORD` from `.env`. The two ADCE servers then connect without asking for a database password.

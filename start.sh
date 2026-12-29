@@ -46,7 +46,7 @@ if [ ! -f .env ]; then
 A new .env would have new passwords and keys that do not match the data in them, so nothing was changed.
 Either put the .env that belongs to these volumes back in this folder, or, only if you do not need their data,
 remove them yourself (this deletes the data): docker volume rm $existing
-To keep them and run a second, separate copy, set COMPOSE_PROJECT_NAME to another name in your shell."
+To keep them and run a second, separate copy, clone into a folder with a different name."
     say "No .env yet: creating one with fresh random passwords (the first run downloads and builds images)."
     docker compose -f docker/setup.yml run --rm --build make-env || fail "Creating .env failed (see the messages above)."
     [ -f .env ] || fail "Creating .env failed: the file is not there."

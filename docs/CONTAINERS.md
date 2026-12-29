@@ -6,7 +6,7 @@ This stack is for a local demonstration with synthetic data. It includes Postgre
 
 Install Docker Desktop (or Docker Engine with Compose v2), start it, and run one script in the repository folder: double-click `start.bat` on Windows, or `./start.sh` on Linux and macOS.
 
-The script checks that Docker is running, creates `.env` if there is none, checks that the ports are free, runs `docker compose up -d --build`, waits until `init` has exited 0 and the API, the page and pgAdmin answer (up to 10 minutes; `ADCE_START_TIMEOUT` in seconds changes it), then opens the page (`ADCE_NO_BROWSER=1` does not). If something fails it prints `docker compose ps -a` and the last lines of the `init` log. It is safe to run again. It never edits an existing `.env`, and it stops without changing anything when:
+The script checks that Docker is running, creates `.env` if there is none, checks that the ports are free, runs `docker compose up -d --build`, waits until `init` has exited 0 and the API, the page and pgAdmin answer (up to 10 minutes; `ADCE_START_TIMEOUT` in seconds changes it), then opens the page (`ADCE_NO_BROWSER=1` does not). If something fails it prints `docker compose ps -a` and the last lines of the `init` log. It is safe to run again. Because it builds on every start, it needs a network connection (the build looks up the base images in their registry even when everything is cached); offline, after one successful start, run `docker compose up -d` instead. It never edits an existing `.env`, and it stops without changing anything when:
 
 - the `.env` does not load `docker-compose.demo.yml` through `COMPOSE_FILE` (for example a copy of `.env.example`, which is for development only);
 - the `.env` has no pgAdmin login;

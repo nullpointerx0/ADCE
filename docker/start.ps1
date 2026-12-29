@@ -65,7 +65,7 @@ There is no .env here, but volumes of the project '$project' already exist:
 A new .env would have new passwords and keys that do not match the data in them, so nothing was changed.
 Either put the .env that belongs to these volumes back in this folder, or, only if you do not need their data,
 remove them yourself (this deletes the data): docker volume rm $($existing -join ' ')
-To keep them and run a second, separate copy, set COMPOSE_PROJECT_NAME to another name first.
+To keep them and run a second, separate copy, clone into a folder with a different name.
 "@
     }
     Write-Host "No .env yet: creating one with fresh random passwords (the first run downloads and builds images)."
