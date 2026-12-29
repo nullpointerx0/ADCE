@@ -7,6 +7,7 @@ In order:
 1. Refuse to go on if any secret is missing, short, or one of the development values the host workflow uses.
 2. Create the Consent Manager keys and the anchor signing key in their volumes if they are not there. Existing
    keys are never replaced: they are per deployment, and replacing them invalidates every signature made with them.
+   Copy the anchor's public key, not the private one, into the volume the page server reads.
 3. Apply pending migrations (this also sets the role passwords from the environment), provision the anchor store, the
    fence role and the key store, and install and prove the policies when migrations were applied or none is installed.
 4. Seed the default data only if the database holds no principal.
@@ -96,6 +97,22 @@ def ensure_anchor_key() -> bool:
     return True
 
 
+def publish_anchor_public_key() -> None:
+    """Copy the public half of the anchor key, and nothing else, into ``ANCHOR_PUBLIC_DIR``. The page server mounts that
+    directory and not the one with the private key. Done at every start, so an existing deployment gets it too."""
+    target = os.environ.get("ANCHOR_PUBLIC_DIR")
+    if not target:
+        return
+    directory = Path(target)
+    directory.mkdir(parents=True, exist_ok=True)
+    public = anchor._public_path(directory)
+    partial = public.with_suffix(".new")
+    partial.write_bytes(anchor._public_path(anchor.key_dir()).read_bytes())
+    partial.chmod(0o644)
+    partial.replace(public)
+    say(f"anchor public key copied to {directory} for the page server")
+
+
 def run_migrations() -> list[str]:
     applied = migrator.migrate(
         config.owner_dsn(), Path(os.environ.get("ADCE_MIGRATIONS_DIR", "migrations")),
@@ -123,6 +140,7 @@ def main() -> int:
         return 1
     ensure_consent_manager_keys()
     ensure_anchor_key()
+    publish_anchor_public_key()
     wait_for(config.owner_dsn())
     applied = run_migrations()
     if applied or not policies_installed():

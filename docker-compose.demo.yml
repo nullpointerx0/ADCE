@@ -71,9 +71,11 @@ services:
     restart: "no"
     environment:
       <<: [*secrets, *network]
+      ANCHOR_PUBLIC_DIR: /run/anchor_public
     volumes:
       - cm_keys:/keys
       - anchor_keys:/run/anchor_keys
+      - anchor_public:/run/anchor_public
     depends_on:
       postgres: {condition: service_healthy}
       mongo: {condition: service_healthy}
@@ -119,6 +121,8 @@ services:
     ports: ["127.0.0.1:8765:8765"]
     volumes:
       - cm_keys:/keys:ro
+      # Only the public key, copied there by init: the page verifies anchors, the API signs them.
+      - anchor_public:/run/anchor_keys:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/fonts/atkinson-hyperlegible-latin-400-normal.woff2', timeout=4)"]
       interval: 5s
@@ -130,3 +134,4 @@ services:
 volumes:
   cm_keys:
   anchor_keys:
+  anchor_public:

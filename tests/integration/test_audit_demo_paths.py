@@ -148,6 +148,22 @@ def test_the_audit_panel_script_reports_valid_before_and_after_and_broken_only_o
         assert chain.verify(conn)["valid"] is True
 
 
+def test_a_page_with_only_the_public_key_verifies_anchors_but_signs_none(anchor_env, tmp_path):
+    """The container stack's page server: no private key, so no anchor is written and none is claimed."""
+    from adce.audit import anchor
+
+    anchor._private_path(tmp_path).unlink()
+    empty = live_audit.main()["anchoring"]
+    assert empty["available"] is False and "no anchor has been written yet" in empty["detail"]
+    assert anchor.read_anchors(anchor_env["reader"], anchor_env["db"]) == []
+
+    anchor.anchor_now("withdrawal", private_key=anchor_env["key"], writer_uri=anchor_env["writer"], database=anchor_env["db"])
+    result = live_audit.main()
+    assert result["anchoring"]["available"] is True and result["anchoring"]["count"] == 1
+    assert result["cut_tail"]["anchored"]["valid"] is False
+    assert dbtools.live_state()["anchors"]["status"] == "ok"
+
+
 def test_a_chain_rewound_while_anchors_survive_is_reported_by_the_anchors_and_the_strip_shows_both(client, world, anchor_env):
     """The one way the live state can show a failure on a database nobody edited: the log was rewound
     (as a restore, or the teardown of an ingestion test, does) while signed anchors taken after the

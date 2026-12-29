@@ -640,7 +640,8 @@ Panels: Loan service, Signed ingestion, The verifier, Withdraw consent and The a
     <div class="result" id="a-out" aria-live="polite" data-label="On a copy"></div>
     <details class="more" id="d-audit"><summary>How it works</summary><p class="say">The button verifies the whole chain, then, as the table owner and inside a transaction that is
       always rolled back, edits one entry and verifies again. A second rolled-back edit also recomputes that entry’s
-      own hash. If the anchor store is up, the head is anchored first, and two more rolled-back tamperings are
+      own hash. If the anchor store is up, the head is anchored first (where this page has the signing key; in the container
+      demonstration only the API has it, and anchors at each withdrawal), and two more rolled-back tamperings are
       judged by the chain alone and against the anchors: every hash recomputed from the edit onward, and the last three
       entries deleted. The anchors are ES256-signed (position, head hash) records that the application can only insert
       into; the signing key is not in PostgreSQL. They do not cover entries added after the last anchor, or an attacker

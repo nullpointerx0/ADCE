@@ -48,7 +48,7 @@ Either put the .env that belongs to these volumes back in this folder, or, only 
 remove them yourself (this deletes the data): docker volume rm $existing
 To keep them and run a second, separate copy, clone into a folder with a different name."
     say "No .env yet: creating one with fresh random passwords (the first run downloads and builds images)."
-    docker compose -f docker/setup.yml run --rm --build make-env || fail "Creating .env failed (see the messages above)."
+    docker compose -f docker/setup.yml run --rm --build make-env || fail "Creating .env failed (see the messages above). The first start needs an internet connection."
     [ -f .env ] || fail "Creating .env failed: the file is not there."
 fi
 
@@ -108,7 +108,21 @@ diagnose() {
 }
 
 say "Starting the services (the first start takes several minutes)..."
-docker compose --profile tools up -d --build || diagnose "docker compose up failed."
+if ! docker compose --profile tools up -d --build; then
+    # Building looks up the base images online. Without a connection, images that are already here can still be started.
+    images=$(docker compose --profile tools config --images | sort -u)
+    [ -n "$images" ] || diagnose "docker compose up failed."
+    missing=""
+    for image in $images; do
+        docker image inspect "$image" >/dev/null 2>&1 || missing="$missing
+  $image"
+    done
+    [ -z "$missing" ] || fail "docker compose up failed (see the messages above), and these images are not on this machine yet:$missing
+The first start needs an internet connection to download and build them. Connect, then run this again. Your data and .env were kept."
+    printf '\nWARNING: building or starting failed (see the messages above). Every image is already on this machine, so trying
+again without building. The images may be out of date: after a git pull, start once with an internet connection.\n\n' >&2
+    docker compose --profile tools up -d --no-build || diagnose "docker compose up failed, also without building."
+fi
 
 pg_admin_port=$(setting ADCE_PGADMIN_PORT 5050)
 api_port=$(setting ADCE_API_PORT 8000)

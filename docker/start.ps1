@@ -71,7 +71,7 @@ To keep them and run a second, separate copy, clone into a folder with a differe
     Write-Host "No .env yet: creating one with fresh random passwords (the first run downloads and builds images)."
     docker compose -f docker/setup.yml run --rm --build make-env
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $envFile)) {
-        Stop-WithMessage "Creating .env failed (see the messages above)."
+        Stop-WithMessage "Creating .env failed (see the messages above). The first start needs an internet connection."
     }
 }
 
@@ -157,7 +157,25 @@ function Stop-WithDiagnosis([string]$Message) {
 
 Write-Host "Starting the services (the first start takes several minutes)..."
 docker compose --profile tools up -d --build
-if ($LASTEXITCODE -ne 0) { Stop-WithDiagnosis "docker compose up failed." }
+if ($LASTEXITCODE -ne 0) {
+    # Building looks up the base images online. Without a connection, images that are already here can still be started.
+    $images = @(docker compose --profile tools config --images | Sort-Object -Unique)
+    if ($images.Count -eq 0) { Stop-WithDiagnosis "docker compose up failed." }
+    $missing = @($images | Where-Object { docker image inspect $_ *> $null; $LASTEXITCODE -ne 0 })
+    if ($missing.Count -gt 0) {
+        Stop-WithMessage @"
+docker compose up failed (see the messages above), and these images are not on this machine yet:
+  $($missing -join "`n  ")
+The first start needs an internet connection to download and build them. Connect, then run this again. Your data and .env were kept.
+"@
+    }
+    Write-Host ""
+    Write-Host "WARNING: building or starting failed (see the messages above). Every image is already on this machine, so trying" -ForegroundColor Yellow
+    Write-Host "again without building. The images may be out of date: after a git pull, start once with an internet connection." -ForegroundColor Yellow
+    Write-Host ""
+    docker compose --profile tools up -d --no-build
+    if ($LASTEXITCODE -ne 0) { Stop-WithDiagnosis "docker compose up failed, also without building." }
+}
 
 $demoUrl = 'http://127.0.0.1:8765/'
 $pgadminUrl = "http://127.0.0.1:$(Get-Setting 'ADCE_PGADMIN_PORT' '5050')/"
