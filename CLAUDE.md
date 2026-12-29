@@ -38,6 +38,7 @@ adce/
   seed/                  README; keys/ is generated locally by make keys and never committed
   bench/                 E2 and E3 harness (make bench), sim/cache_sim.py (SIMULATED); results/ is git-ignored
   demo/                  demonstration scripts, live panels and the local page; never edits src, migrations or tests
+  start.bat, start.sh    one-command start of the container demonstration (docs/CONTAINERS.md); stop.bat, stop.sh
 ```
 
 ## Invariants that must never be broken
@@ -67,6 +68,8 @@ These are correctness requirements, not style preferences. If a change would vio
 ## Commands
 
 ```
+start.bat / ./start.sh   container demonstration with pgAdmin, no Python or make needed; stop.bat / ./stop.sh stop it
+                 host ports: ADCE_POSTGRES_PORT, ADCE_MONGO_PORT, ADCE_ANCHOR_PORT, ADCE_API_PORT, ADCE_PGADMIN_PORT in .env
 make install     pip install -e ".[dev]"
 make keys        generate this clone's Consent Manager key pairs into seed/keys/
 make up          docker compose up -d --build --wait

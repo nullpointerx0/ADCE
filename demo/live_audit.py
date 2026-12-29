@@ -128,6 +128,15 @@ def _verify_and_head():
                     "in-process: the running API image predates /v1/audit (rebuild with make up)")
 
 
+# In the container stack the page server has the anchor public key only (docker-compose.demo.yml).
+VERIFY_ONLY = {"status": "not done here",
+               "detail": "this page holds only the public key; the API anchors the head at each withdrawal"}
+
+
+def _can_sign() -> bool:
+    return anchor._private_path(anchor.key_dir()).is_file()
+
+
 def _anchor_state() -> dict:
     """Anchor the head unless it already is, then read what the store holds. Never raises."""
     try:
@@ -138,8 +147,11 @@ def _anchor_state() -> dict:
                 return {"available": False, "detail": now["detail"]}
             outcome = {"status": "already anchored"}
             if not (now.get("anchored") and now.get("entriesAfterLastAnchor") == 0):
-                outcome = anchor.anchor_now("timer", conn=conn)
+                outcome = anchor.anchor_now("timer", conn=conn) if _can_sign() else dict(VERIFY_ONLY)
             found = anchor.read_anchors(config.anchor_reader_uri(), config.anchor_database())
+        if not found and outcome["status"] == VERIFY_ONLY["status"]:
+            # Judging a tampered copy against no anchors would call it VALID and look like a check.
+            return {"available": False, "detail": f"no anchor has been written yet; {VERIFY_ONLY['detail']}"}
         return {"available": True, "outcome": outcome, "anchors": found, "public": public,
                 "count": len(found)}
     except (anchor.AnchorKeyMissing, anchor.AnchorStoreUnavailable) as exc:

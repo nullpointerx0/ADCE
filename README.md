@@ -4,6 +4,23 @@ Compiling signed consent artefacts into verified database policies.
 
 A DBMS Experiential Learning project. Consent to process personal data is enforced inside PostgreSQL, driven directly by signed consent artefacts, rather than by checks written into each application.
 
+## Run it
+
+The whole demonstration (databases, API, demonstration page and pgAdmin) in containers. You need only Git and Docker: no Python, no make, no settings file to edit.
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Linux, Docker Engine with Compose v2) and start it.
+2. Get the code: `git clone https://github.com/nullpointerx0/ADCE.git`
+3. In the `ADCE` folder, double-click **`start.bat`** (Windows), or run **`./start.sh`** (Linux, macOS).
+
+The first start downloads and builds images and takes several minutes. The first start needs an internet connection. Later starts work without one: if the build cannot reach the internet, the script warns that the images may be out of date and starts the ones already on the machine. It writes a private `.env` with random passwords, creates keys and data, and opens the page.
+
+- Demonstration page: <http://127.0.0.1:8765/>
+- pgAdmin: <http://127.0.0.1:5050/>. Sign in as `admin@example.com` with `PGADMIN_DEFAULT_PASSWORD` from `.env`. The two ADCE servers then connect without asking for a database password.
+
+**Stop:** `stop.bat` or `./stop.sh`. Data and keys are kept. **Update:** `git pull`, then start again. Keep `.env`: the data can only be opened with it.
+
+If another program already uses a port, the start script names the port and the `.env` setting that changes it. Everything listens on this machine only, and the demonstration has no authentication of its own. More: [docs/CONTAINERS.md](docs/CONTAINERS.md).
+
 ## What this repository is right now
 
 Status as of 2026-11-22. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` section 13 has the milestone detail.
@@ -53,7 +70,11 @@ First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min
 | `docs/FEATURES_V2.md` | The five v2 features as specified. Built, with the deviations recorded in `docs/DECISIONS.md` D9 to D12: F1, F2, F3, F5. F4 is cut |
 | `docs/ROADMAP.md`, `docs/ROADMAP_V2.md` | Milestones and their status |
 
-## Quick start
+## Development setup
+
+For working on the code, with Python on the host. Not needed to run the demonstration (see "Run it" above).
+
+**`.env.example` is not for the container demonstration.** It holds development passwords and does not set `COMPOSE_FILE`; `start.bat` and `start.sh` stop if they find such a `.env`, and they write their own when there is none. If you want both, use two clones in folders with different names (the folder name names the volumes), and do not run them at once on the same ports.
 
 Needs Docker, GNU make and Python 3.11 or later.
 
@@ -69,7 +90,7 @@ make test
 make demo-ui      # the demonstration page, http://127.0.0.1:8765
 ```
 
-**The demonstration page and other database tools.** The page (`make demo-ui`, 127.0.0.1 only) shows a live state strip, a data browser and an "Ask it yourself" SQL box that runs as `adce_demo` (a member of `adce_app` that cannot switch role; migration 033), one statement at a time, rolled back unless you choose Apply for real. External tools such as pgAdmin, Adminer, DBeaver or `psql` can be pointed at the same database locally (host `localhost`, port 5432, database `adce`); none is bundled. Connect as `adce_app` and declare a purpose with `SET LOCAL app.purpose = '...'` inside a transaction to see what an application sees; a superuser connection (`postgres`) bypasses row-level security and sees every row, and so does any tool connected as one. Reset the demonstration data with `make seed`, or with Reset demo data on the page, which runs the same command.
+**The demonstration page and other database tools.** The page (`make demo-ui`, 127.0.0.1 only) shows a live state strip, a data browser and an "Ask it yourself" SQL box that runs as `adce_demo` (a member of `adce_app` that cannot switch role; migration 033), one statement at a time, rolled back unless you choose Apply for real. External tools such as pgAdmin, Adminer, DBeaver or `psql` can be pointed at the same database locally (host `localhost`, port 5432 unless `ADCE_POSTGRES_PORT` changes it, database `adce`); the compose file includes an opt-in pgAdmin (below). Connect as `adce_app` and declare a purpose with `SET LOCAL app.purpose = '...'` inside a transaction to see what an application sees; a superuser connection (`postgres`) bypasses row-level security and sees every row, and so does any tool connected as one. Reset the demonstration data with `make seed`, or with Reset demo data on the page, which runs the same command.
 
 **Large demonstration seed (optional).** `make seed-large` replaces the data with the default seed plus about 5,000 more principals (274,017 transactions). It took 5 min 55 s on this machine and the database grew to about 106 MB; allow a few hundred MB of free disk for the volume and WAL. `make seed` puts the default seed back (13 s). `make test` and CI use only the default seed; `make test-large` checks the large one.
 
@@ -87,11 +108,11 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 
 ### Browsing the database with pgAdmin
 
-An optional tool, off by default: `make up`, `make demo` and `make demo-ui` never pull or start it (it sits in the compose profile `tools`).
+The container demonstration (`start.bat`, `start.sh`) starts it for you. In the development setup it is an optional tool, off by default: `make up`, `make demo` and `make demo-ui` never pull or start it (it sits in the compose profile `tools`).
 
 1. Choose a login. Copy the two `PGADMIN_` lines of `.env.example` into your own `.env` (git-ignored) and set your own email and password. There is no default password; `make pgadmin` refuses to start with an empty one or with the placeholder.
 2. `make pgadmin` starts it (the image is `dpage/pgadmin4:9.19.0`, pulled the first time). Open **http://127.0.0.1:5050** and log in with that email and password. It listens on the loopback address only; nothing publishes it on a LAN address, and it is reachable through a tunnel only if you point the tunnel at port 5050.
-3. Under the group **ADCE** are two servers, both on the compose `postgres` service, with no password stored (pgAdmin asks when you connect; the superuser password is `POSTGRES_PASSWORD`, whose development default is in `docker-compose.yml`):
+3. Under the group **ADCE** are two servers, both on the compose `postgres` service. Neither asks for a database password: at every start the pgAdmin container writes a password file (mode 0600) from `POSTGRES_PASSWORD`, whose development default is in `docker-compose.yml`, into its settings volume. No password is in git or in an image. It follows that the pgAdmin login alone gives a superuser session, and that this login can download the file from pgAdmin's storage manager:
    - **ADCE as superuser (row security does NOT apply)**: the `postgres` login. Every row of every table is visible. Row-level security does not apply to a superuser, so what you see here is not what an application sees.
    - **ADCE as adce_app via SET ROLE (row security applies by convention; RESET ROLE escapes it)**: also the `postgres` login, with pgAdmin set to switch to `adce_app` on connect. This is a superuser session that has switched role. Row security applies to it while the switch holds, and `RESET ROLE` restores superuser and every row. It is a local inspection tool, not part of the enforcement claim. `adce_app` cannot log in to pgAdmin directly: pgAdmin calls `set_config` when it connects, and `adce_app` deliberately cannot (`docs/DECISIONS.md`, invariant A5b).
 
@@ -108,6 +129,8 @@ then `ROLLBACK;` to end the transaction (a transaction older than the staleness 
 pgAdmin reads the email and password only when it first creates its settings volume; if you change them in `.env` later, run `make pgadmin-reset` first, or the old login stays.
 
 `make pgadmin-down` stops it and keeps its settings (the saved login and preferences) in a volume. `make pgadmin-reset` stops it and deletes that volume. `make down`, `make reset` and the first step of `make demo` stop pgAdmin too, and the last two delete the volume.
+
+The host ports of PostgreSQL, the two MongoDB stores, the API and pgAdmin can be changed with `ADCE_POSTGRES_PORT`, `ADCE_MONGO_PORT`, `ADCE_ANCHOR_PORT`, `ADCE_API_PORT` and `ADCE_PGADMIN_PORT` in `.env` (see `.env.example`). The `make` targets follow them; a bare `pytest` or `python -m adce...` needs the matching `PG_*_DSN`, `MONGO_URI` and `ANCHOR_PORT` in the environment.
 
 ### Database roles
 
@@ -137,6 +160,7 @@ The full list is `docs/OVERVIEW.md` section 16. The ones that most affect what t
 - **What F4 would require (future work, not built).** The enforcement key moves from `lineage_id` to the set of artefacts applicable to a row (issued for its principal, covering its category), so every governed table gains `principal_id` (backfilled, indexed, frozen like the other tags). The read, create and erasable predicates, and the F5 auditor's as-of predicate, become an existential paired with a negated existential (purpose union R1, retention minimum R2 as a `NOT EXISTS`), so the specification, the encoder and the mutations (M12 to M14) change with them, and solver time and `UNKNOWN` counts have to be reported. Erasure changes meaning: under R3 a withdrawal removes one artefact from the applicable set and nothing more, so the erasure worker and the sweep erase a row only when no applicable artefact covers it, which breaks the two-lineage graph test and others that assume one lineage decides. A conflict ledger (`consent.resolution_conflict`) records where two artefacts disagreed. It would be reopened only if F3 is fully integrated, the freeze is more than a day away and every suite and the verifier are green, and only after asking.
 - **Crypto-shredding.** What it does not do: a copy of the key store taken before a withdrawal still decrypts (the guarantee is about destruction onward, not retroactive); the deployment key (KEK) is in the application process, and a KMS or HSM, the production answer, is not built; losing the KEK makes every designated column unreadable; decryption is in the application, not in a SQL function, so the database cannot be asked to decrypt; the designated column cannot be filtered or indexed; only a withdrawal destroys a key (expiry and the data-life sweep delete rows, not keys); and the seed does not populate the column.
 - **Time travel.** What it does not do: the history starts at migration 030 (an artefact that had already left ACTIVE has no earlier version, so an earlier instant is refused); `sys_from` is the trigger's clock just before commit, so an instant within that sliver of a change can show the new state early, and instants are whole epoch seconds; rows that have been erased cannot be judged; setting `app.as_of` as `adce_app` is not logged (PostgreSQL has no hook on SET), it is inert, and only a replay request made as another role is recorded; a recorded query shape is not what is replayed, because nothing writes `consent.processing_log`; the proof covers the auditor's predicate against its specification, not the history, which the triggers' tests cover.
+- **Clock steps.** If the database's clock steps back just after an artefact changed, the next change to it, a withdrawal included, is refused with `409 CONSTRAINT_REFUSED`, and the consent stays active. Send the withdrawal again after a moment. Rare, seen with Docker Desktop on Windows, and not fixed; cause and counts in `docs/OVERVIEW.md` section 16, item 8e.
 - **Constraint channels.** PostgreSQL does not apply row security to unique and foreign-key checks. F2 closed the ones this schema had (a primary key a session could supply, a foreign key to a hidden parent); deleting a parent still says whether it has children the session cannot read, one bit per attempt, and no rate limit is built. Native PostgreSQL errors still reach a client that sends SQL on its own connection; timing is out of scope.
 - **The audit chain.** The chain detects an edited or deleted entry at that entry. By itself it does not detect a full rewrite from an edit onward, or a cut tail. The signed anchors (`adce.audit.anchor`) detect both up to the last anchor. What anchoring leaves open: entries added after the last anchor (the gap is whatever accrued since it, bounded by the timer interval only while the timer runs; withdrawals are anchored before they respond), and an attacker who controls the database, the anchor store (its admin credential included) and the signing key. On this one-machine setup all three share a host.
 - Aggregates over a whole governed table cost 13.70x the unenforced query on the default seed (9,443 transactions) and 43.36x on the large seed (274,017); a three-table join 4.22x and 20.03x; a one-row lookup 1.00x and 1.12x. The cause: every row read pays one consent lookup, so the cost grows with the data.

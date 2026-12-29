@@ -1,9 +1,12 @@
 # Every published port binds the loopback address, never 0.0.0.0: the services reach each other on the compose network, and only
 # this machine reaches them from outside. The development passwords below are acceptable only for that reason (docs/SECURITY_DEMO.md).
+# The host side of each port can be changed in .env (ADCE_POSTGRES_PORT, ADCE_MONGO_PORT, ADCE_ANCHOR_PORT, ADCE_API_PORT,
+# ADCE_PGADMIN_PORT); the services keep their usual ports on the compose network. ADCE_IMAGE_SUFFIX is for testing only: it
+# appends to the tags of the images built here, so that a second checkout does not overwrite the first one's images.
 services:
   postgres:
     build: docker/postgres
-    image: adce-postgres:17.2
+    image: adce-postgres:17.2${ADCE_IMAGE_SUFFIX:-}
     environment:
       POSTGRES_DB: adce
       # Bootstrap superuser. Used only by initdb, the seed loader and the
@@ -19,7 +22,7 @@ services:
       - cron.database_name=adce
       - -c
       - log_statement=none
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${ADCE_POSTGRES_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -31,7 +34,7 @@ services:
     image: mongo:7.0.14
     environment:
       MONGO_INITDB_DATABASE: adce_evidence
-    ports: ["127.0.0.1:27017:27017"]
+    ports: ["127.0.0.1:${ADCE_MONGO_PORT:-27017}:27017"]
     volumes:
       - mongodata:/data/db
     healthcheck:
@@ -49,7 +52,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: anchor_admin
       MONGO_INITDB_ROOT_PASSWORD: ${ANCHOR_ADMIN_PASSWORD:-devanchoradmin}
-    ports: ["127.0.0.1:27018:27017"]
+    ports: ["127.0.0.1:${ADCE_ANCHOR_PORT:-27018}:27017"]
     volumes:
       - anchordata:/data/db
     healthcheck:
@@ -78,7 +81,7 @@ services:
       SOLVER_TIMEOUT_SECONDS: 30
     volumes:
       - ./seed/anchor_keys:/run/anchor_keys:ro
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:${ADCE_API_PORT:-8000}:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       mongo: {condition: service_healthy}
@@ -88,19 +91,25 @@ services:
   # and `make demo-ui` never pull or start it. `make pgadmin` starts it, `make pgadmin-down` stops it.
   # Published on the loopback address only (never 0.0.0.0). The login comes from PGADMIN_DEFAULT_EMAIL and
   # PGADMIN_DEFAULT_PASSWORD in the environment or in the untracked .env; there is no default password, and
-  # `make pgadmin` refuses to start without them. servers.json holds two entries and no passwords.
+  # `make pgadmin` refuses to start without them. servers.json holds two entries and no passwords: at every start
+  # docker/pgadmin/entrypoint.sh writes a password file from POSTGRES_PASSWORD (mode 0600) into the login's storage
+  # directory in the pgadmindata volume, so both entries connect without asking. Whoever has the pgAdmin login
+  # therefore has a superuser session (docs/SECURITY_DEMO.md).
   pgadmin:
     image: dpage/pgadmin4:9.19.0
     profiles: ["tools"]
+    entrypoint: ["bash", "/adce-entrypoint.sh"]
     environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsuper}
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-}
       PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
       PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
       PGADMIN_DISABLE_POSTFIX: "True"
-    ports: ["127.0.0.1:5050:80"]
+    ports: ["127.0.0.1:${ADCE_PGADMIN_PORT:-5050}:80"]
     volumes:
       - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - ./docker/pgadmin/entrypoint.sh:/adce-entrypoint.sh:ro
       - pgadmindata:/var/lib/pgadmin
     depends_on:
       postgres: {condition: service_healthy}

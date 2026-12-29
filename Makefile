@@ -11,15 +11,25 @@ INGEST_PASSWORD ?= devingest
 SEED ?= 20261005
 ANCHOR_INTERVAL_SECONDS ?= 60
 SCALE ?= demo
-PG_OWNER_DSN ?= postgresql://adce_owner:$(OWNER_PASSWORD)@localhost:5432/adce
-PG_APP_DSN ?= postgresql://adce_app:$(APP_PASSWORD)@localhost:5432/adce
-PG_LIFECYCLE_DSN ?= postgresql://adce_lifecycle:$(LIFECYCLE_PASSWORD)@localhost:5432/adce
-PG_INGEST_DSN ?= postgresql://adce_ingest:$(INGEST_PASSWORD)@localhost:5432/adce
-PG_SUPERUSER_DSN ?= postgresql://postgres:$(POSTGRES_PASSWORD)@localhost:5432/adce
-MONGO_URI ?= mongodb://localhost:27017/adce_evidence
+# Host ports of the compose services (.env.example). The host workflow connects on the same ports compose publishes.
+ADCE_POSTGRES_PORT ?= 5432
+ADCE_MONGO_PORT ?= 27017
+ADCE_ANCHOR_PORT ?= 27018
+ADCE_API_PORT ?= 8000
+ADCE_PGADMIN_PORT ?= 5050
+PG_PORT ?= $(ADCE_POSTGRES_PORT)
+ANCHOR_PORT ?= $(ADCE_ANCHOR_PORT)
+ADCE_API_URL ?= http://127.0.0.1:$(ADCE_API_PORT)
+PG_OWNER_DSN ?= postgresql://adce_owner:$(OWNER_PASSWORD)@localhost:$(ADCE_POSTGRES_PORT)/adce
+PG_APP_DSN ?= postgresql://adce_app:$(APP_PASSWORD)@localhost:$(ADCE_POSTGRES_PORT)/adce
+PG_LIFECYCLE_DSN ?= postgresql://adce_lifecycle:$(LIFECYCLE_PASSWORD)@localhost:$(ADCE_POSTGRES_PORT)/adce
+PG_INGEST_DSN ?= postgresql://adce_ingest:$(INGEST_PASSWORD)@localhost:$(ADCE_POSTGRES_PORT)/adce
+PG_SUPERUSER_DSN ?= postgresql://postgres:$(POSTGRES_PASSWORD)@localhost:$(ADCE_POSTGRES_PORT)/adce
+MONGO_URI ?= mongodb://localhost:$(ADCE_MONGO_PORT)/adce_evidence
 
 export POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD LIFECYCLE_PASSWORD INGEST_PASSWORD SEED
 export PG_OWNER_DSN PG_APP_DSN PG_LIFECYCLE_DSN PG_INGEST_DSN PG_SUPERUSER_DSN MONGO_URI
+export ADCE_POSTGRES_PORT ADCE_MONGO_PORT ADCE_ANCHOR_PORT ADCE_API_PORT ADCE_PGADMIN_PORT PG_PORT ANCHOR_PORT ADCE_API_URL
 
 install:
 	python -m pip install -e ".[dev]"
@@ -61,14 +71,14 @@ reset:
 	python docker/stack_down.py -v
 
 # pgAdmin, to browse the database (opt-in, compose profile "tools"; never started by up, demo or demo-ui).
-# http://127.0.0.1:5050, loopback only. The login is PGADMIN_DEFAULT_EMAIL and PGADMIN_DEFAULT_PASSWORD from the
+# http://127.0.0.1:5050 (ADCE_PGADMIN_PORT), loopback only. The login is PGADMIN_DEFAULT_EMAIL and PGADMIN_DEFAULT_PASSWORD from the
 # environment or the untracked .env (see .env.example); there is no default password.
 pgadmin:
 	@if [ -z "$(PGADMIN_DEFAULT_EMAIL)" ] || [ -z "$(PGADMIN_DEFAULT_PASSWORD)" ] || [ "$(PGADMIN_DEFAULT_PASSWORD)" = "change-me-before-use" ]; then \
 	  echo "Set PGADMIN_DEFAULT_EMAIL and your own PGADMIN_DEFAULT_PASSWORD in .env or the environment (see .env.example); refusing to start pgAdmin without them." >&2; exit 1; fi
 	docker compose --profile tools up -d --wait pgadmin
 	python docker/pgadmin/wait_ready.py
-	@echo "pgAdmin is up at http://127.0.0.1:5050 (loopback only). Stop it with: make pgadmin-down"
+	@echo "pgAdmin is up at http://127.0.0.1:$(ADCE_PGADMIN_PORT) (loopback only). Stop it with: make pgadmin-down"
 
 # Stops and removes the pgAdmin container. Its settings volume stays, so the saved login and preferences survive.
 pgadmin-down:

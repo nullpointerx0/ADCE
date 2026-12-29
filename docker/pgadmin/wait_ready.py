@@ -1,11 +1,13 @@
 """Wait until pgAdmin answers on its loopback address. On a new settings volume it takes a while to initialise after the
 container reports healthy, so `make pgadmin` waits here before it says the page is up. Exits 1 after two minutes."""
 
+import os
 import sys
 import time
 import urllib.request
 
-URL = "http://127.0.0.1:5050/misc/ping"
+PORT = os.environ.get("ADCE_PGADMIN_PORT") or "5050"
+URL = f"http://127.0.0.1:{PORT}/misc/ping"
 
 for _ in range(60):
     try:
@@ -15,4 +17,4 @@ for _ in range(60):
     except OSError:
         pass
     time.sleep(2)
-sys.exit("pgAdmin did not answer on 127.0.0.1:5050 within two minutes; see: docker compose --profile tools logs pgadmin")
+sys.exit(f"pgAdmin did not answer on 127.0.0.1:{PORT} within two minutes; see: docker compose --profile tools logs pgadmin")
