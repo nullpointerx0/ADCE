@@ -35,6 +35,14 @@ SECRETS = {
 }
 PLACEHOLDERS = set(SECRETS.values()) | {"change-me-before-use", "changeme", "password"}
 KEK_BYTES = 32  # ADCE_KEK is 32 bytes in hex
+# The host ports the compose files publish, with their defaults (docker-compose.yml).
+HOST_PORTS = {
+    "ADCE_POSTGRES_PORT": 5432,
+    "ADCE_MONGO_PORT": 27017,
+    "ADCE_ANCHOR_PORT": 27018,
+    "ADCE_API_PORT": 8000,
+    "ADCE_PGADMIN_PORT": 5050,
+}
 
 
 def new_value(name: str) -> str:
@@ -50,7 +58,11 @@ def render() -> str:
         "COMPOSE_PROFILES=tools",
         "SEED=20261005",
         "",
+        "# Host ports, always on 127.0.0.1. Uncomment one to change it if another program uses the default.",
+        "# The demonstration page stays on 8765.",
     ]
+    lines += [f"# {name}={port}" for name, port in HOST_PORTS.items()]
+    lines += [""]
     lines += [f"{name}={new_value(name)}" for name in SECRETS]
     lines += [
         "",

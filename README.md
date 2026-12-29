@@ -4,6 +4,23 @@ Compiling signed consent artefacts into verified database policies.
 
 A DBMS Experiential Learning project. Consent to process personal data is enforced inside PostgreSQL, driven directly by signed consent artefacts, rather than by checks written into each application.
 
+## Run it
+
+The whole demonstration (databases, API, demonstration page and pgAdmin) in containers. You need only Git and Docker: no Python, no make, no settings file to edit.
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Linux, Docker Engine with Compose v2) and start it.
+2. Get the code: `git clone https://github.com/nullpointerx0/ADCE.git`
+3. In the `ADCE` folder, double-click **`start.bat`** (Windows), or run **`./start.sh`** (Linux, macOS).
+
+The first start downloads and builds images and takes several minutes. It needs a network connection. It writes a private `.env` with random passwords, creates keys and data, and opens the page.
+
+- Demonstration page: <http://127.0.0.1:8765/>
+- pgAdmin: <http://127.0.0.1:5050/>. Sign in as `admin@example.com` with `PGADMIN_DEFAULT_PASSWORD` from `.env`. The two ADCE servers then connect without asking for a database password.
+
+**Stop:** `stop.bat` or `./stop.sh`. Data and keys are kept. **Update:** `git pull`, then start again. Keep `.env`: the data can only be opened with it.
+
+If another program already uses a port, the start script names the port and the `.env` setting that changes it. Everything listens on this machine only, and the demonstration has no authentication of its own. More: [docs/CONTAINERS.md](docs/CONTAINERS.md).
+
 ## What this repository is right now
 
 Status as of 2026-11-22. Evidence is under `docs/evidence/`; `docs/OVERVIEW.md` section 13 has the milestone detail.
@@ -53,7 +70,11 @@ First measurements (`docs/evidence/2026-11-21_s4/`, preliminary; median with min
 | `docs/FEATURES_V2.md` | The five v2 features as specified. Built, with the deviations recorded in `docs/DECISIONS.md` D9 to D12: F1, F2, F3, F5. F4 is cut |
 | `docs/ROADMAP.md`, `docs/ROADMAP_V2.md` | Milestones and their status |
 
-## Quick start
+## Development setup
+
+For working on the code, with Python on the host. Not needed to run the demonstration (see "Run it" above).
+
+**`.env.example` is not for the container demonstration.** It holds development passwords and does not set `COMPOSE_FILE`; `start.bat` and `start.sh` stop if they find such a `.env`, and they write their own when there is none. If you want both, use two clones in folders with different names (the folder name names the volumes), and do not run them at once on the same ports.
 
 Needs Docker, GNU make and Python 3.11 or later.
 
@@ -69,7 +90,7 @@ make test
 make demo-ui      # the demonstration page, http://127.0.0.1:8765
 ```
 
-**The demonstration page and other database tools.** The page (`make demo-ui`, 127.0.0.1 only) shows a live state strip, a data browser and an "Ask it yourself" SQL box that runs as `adce_demo` (a member of `adce_app` that cannot switch role; migration 033), one statement at a time, rolled back unless you choose Apply for real. External tools such as pgAdmin, Adminer, DBeaver or `psql` can be pointed at the same database locally (host `localhost`, port 5432, database `adce`); none is bundled. Connect as `adce_app` and declare a purpose with `SET LOCAL app.purpose = '...'` inside a transaction to see what an application sees; a superuser connection (`postgres`) bypasses row-level security and sees every row, and so does any tool connected as one. Reset the demonstration data with `make seed`, or with Reset demo data on the page, which runs the same command.
+**The demonstration page and other database tools.** The page (`make demo-ui`, 127.0.0.1 only) shows a live state strip, a data browser and an "Ask it yourself" SQL box that runs as `adce_demo` (a member of `adce_app` that cannot switch role; migration 033), one statement at a time, rolled back unless you choose Apply for real. External tools such as pgAdmin, Adminer, DBeaver or `psql` can be pointed at the same database locally (host `localhost`, port 5432 unless `ADCE_POSTGRES_PORT` changes it, database `adce`); the compose file includes an opt-in pgAdmin (below). Connect as `adce_app` and declare a purpose with `SET LOCAL app.purpose = '...'` inside a transaction to see what an application sees; a superuser connection (`postgres`) bypasses row-level security and sees every row, and so does any tool connected as one. Reset the demonstration data with `make seed`, or with Reset demo data on the page, which runs the same command.
 
 **Large demonstration seed (optional).** `make seed-large` replaces the data with the default seed plus about 5,000 more principals (274,017 transactions). It took 5 min 55 s on this machine and the database grew to about 106 MB; allow a few hundred MB of free disk for the volume and WAL. `make seed` puts the default seed back (13 s). `make test` and CI use only the default seed; `make test-large` checks the large one.
 
@@ -87,11 +108,11 @@ Run `make reset`, then `make up`, `make migrate` and `make seed`. This discards 
 
 ### Browsing the database with pgAdmin
 
-An optional tool, off by default: `make up`, `make demo` and `make demo-ui` never pull or start it (it sits in the compose profile `tools`).
+The container demonstration (`start.bat`, `start.sh`) starts it for you. In the development setup it is an optional tool, off by default: `make up`, `make demo` and `make demo-ui` never pull or start it (it sits in the compose profile `tools`).
 
 1. Choose a login. Copy the two `PGADMIN_` lines of `.env.example` into your own `.env` (git-ignored) and set your own email and password. There is no default password; `make pgadmin` refuses to start with an empty one or with the placeholder.
 2. `make pgadmin` starts it (the image is `dpage/pgadmin4:9.19.0`, pulled the first time). Open **http://127.0.0.1:5050** and log in with that email and password. It listens on the loopback address only; nothing publishes it on a LAN address, and it is reachable through a tunnel only if you point the tunnel at port 5050.
-3. Under the group **ADCE** are two servers, both on the compose `postgres` service, with no password stored (pgAdmin asks when you connect; the superuser password is `POSTGRES_PASSWORD`, whose development default is in `docker-compose.yml`):
+3. Under the group **ADCE** are two servers, both on the compose `postgres` service. Neither asks for a database password: at every start the pgAdmin container writes a password file (mode 0600) from `POSTGRES_PASSWORD`, whose development default is in `docker-compose.yml`, into its settings volume. No password is in git or in an image. It follows that the pgAdmin login alone gives a superuser session, and that this login can download the file from pgAdmin's storage manager:
    - **ADCE as superuser (row security does NOT apply)**: the `postgres` login. Every row of every table is visible. Row-level security does not apply to a superuser, so what you see here is not what an application sees.
    - **ADCE as adce_app via SET ROLE (row security applies by convention; RESET ROLE escapes it)**: also the `postgres` login, with pgAdmin set to switch to `adce_app` on connect. This is a superuser session that has switched role. Row security applies to it while the switch holds, and `RESET ROLE` restores superuser and every row. It is a local inspection tool, not part of the enforcement claim. `adce_app` cannot log in to pgAdmin directly: pgAdmin calls `set_config` when it connects, and `adce_app` deliberately cannot (`docs/DECISIONS.md`, invariant A5b).
 
@@ -108,6 +129,8 @@ then `ROLLBACK;` to end the transaction (a transaction older than the staleness 
 pgAdmin reads the email and password only when it first creates its settings volume; if you change them in `.env` later, run `make pgadmin-reset` first, or the old login stays.
 
 `make pgadmin-down` stops it and keeps its settings (the saved login and preferences) in a volume. `make pgadmin-reset` stops it and deletes that volume. `make down`, `make reset` and the first step of `make demo` stop pgAdmin too, and the last two delete the volume.
+
+The host ports of PostgreSQL, the two MongoDB stores, the API and pgAdmin can be changed with `ADCE_POSTGRES_PORT`, `ADCE_MONGO_PORT`, `ADCE_ANCHOR_PORT`, `ADCE_API_PORT` and `ADCE_PGADMIN_PORT` in `.env` (see `.env.example`). The `make` targets follow them; a bare `pytest` or `python -m adce...` needs the matching `PG_*_DSN`, `MONGO_URI` and `ANCHOR_PORT` in the environment.
 
 ### Database roles
 

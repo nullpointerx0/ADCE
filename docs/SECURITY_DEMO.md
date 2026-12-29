@@ -31,6 +31,8 @@ interfaces, and were reachable from the LAN with the development passwords. The 
 `docker-compose.yml`): they are acceptable only because the ports are loopback-only. Checked on 2026-11-22: the four ports were closed on all four non-loopback
 addresses of the development machine and open on 127.0.0.1. Any later change that publishes a port on another address must replace these defaults first.
 
+**pgAdmin holds the database superuser password.** Added with the one-command start: the pgAdmin container writes a password file from `POSTGRES_PASSWORD` (mode 0600) into its settings volume, so its two ADCE server entries connect without asking. The pgAdmin login is then the only thing between a browser on this machine and a superuser session, and that login can also download the file. In the development setup the pgAdmin login is whatever you put in `.env`. pgAdmin binds `127.0.0.1` only; do not publish it through a tunnel or a proxy. The port settings (`ADCE_*_PORT`) change the port number only, never the address.
+
 ## Required of Part B (not done now)
 
 - Every endpoint that changes data (withdraw, stale readers, shredding, the past judged, ingestion, scripted steps, audit tamper, Apply for real, Reset)
