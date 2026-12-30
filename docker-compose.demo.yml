@@ -63,7 +63,7 @@ services:
 
   # Keys, migrations, policies, default data. Runs to completion and exits; the services below wait for it.
   init:
-    image: adce-demo:2.0.2${ADCE_IMAGE_SUFFIX:-}
+    image: adce-demo:2.1.0${ADCE_IMAGE_SUFFIX:-}
     build:
       context: .
       target: demo
@@ -82,7 +82,7 @@ services:
       mongo-anchor: {condition: service_healthy}
 
   api:
-    image: adce-api:2.0.2${ADCE_IMAGE_SUFFIX:-}
+    image: adce-api:2.1.0${ADCE_IMAGE_SUFFIX:-}
     restart: unless-stopped
     environment:
       ANCHOR_WRITER_URI: mongodb://anchor_writer:${ANCHOR_WRITER_PASSWORD:?missing in .env}@mongo-anchor:27017/?authSource=adce_anchor
@@ -105,7 +105,7 @@ services:
   # Host and Origin checks stay strict (127.0.0.1:8765 and localhost:8765 only) unless ADCE_ALLOWED_HOSTS and
   # ADCE_ALLOWED_ORIGINS are set in .env (docs/CADDY.md).
   demo-ui:
-    image: adce-demo:2.0.2${ADCE_IMAGE_SUFFIX:-}
+    image: adce-demo:2.1.0${ADCE_IMAGE_SUFFIX:-}
     build:
       context: .
       target: demo

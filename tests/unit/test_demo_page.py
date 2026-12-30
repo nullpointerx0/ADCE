@@ -303,13 +303,13 @@ def test_result_tables_over_five_rows_offer_the_rest_behind_a_control():
         assert call in text, call
 
 
-def test_status_is_a_built_measured_cut_table_that_agrees_with_the_readme():
+def test_status_is_a_built_measured_cut_table_that_agrees_with_the_status_document():
     text = PAGE.read_text(encoding="utf-8")
     table = re.search(r'<table class="status">.*?</table>', text, re.DOTALL).group(0)
     assert [h for h in re.findall(r'<th scope="row">(\w+)</th>', table)] == ["Built", "Measured", "Cut"]
-    readme = (PAGE.parents[2] / "README.md").read_text(encoding="utf-8")
+    status = (PAGE.parents[2] / "docs" / "STATUS.md").read_text(encoding="utf-8")
     for token in ("28 policies", "20 of 20", "120 of 120", "F4", "compile queue", "arm 4", "E5 complexity sweep"):
-        assert token in readme, token
+        assert token in status, token
     for claim in ("28 policies", "20 of 20", "120 of 120", "F4", "compile queue", "arm 4", "E5 complexity sweep"):
         assert claim in table, claim
     cut = table[table.index(">Cut<") :]

@@ -17,7 +17,7 @@ EXPOSE 8000
 CMD ["uvicorn", "adce.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 # The demonstration image: the same dependencies and package, plus what the page server, the live panels and the one-shot
-# initialisation read from the repository (migrations, demo scripts, recorded evidence, the README it serves as /status).
+# initialisation read from the repository (migrations, demo scripts, recorded evidence, the docs/STATUS.md it serves as /status).
 # It is built from the api stage, so the two share every layer below this line. Nothing here holds a key or a password.
 FROM api AS demo
 # httpx is what the seed's in-process ingestion (FastAPI's TestClient) needs; pinned in docker/demo-requirements.txt.
@@ -28,7 +28,7 @@ COPY demo/ demo/
 COPY tests/__init__.py tests/helpers.py tests/
 COPY tests/vectors/ tests/vectors/
 COPY docs/evidence/ docs/evidence/
-COPY README.md README.md
+COPY docs/STATUS.md docs/STATUS.md
 CMD ["python", "demo/ui/server.py"]
 
 # Last stage, so that `docker build .` without a target still produces the api image.

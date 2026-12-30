@@ -21,7 +21,7 @@ from adce.audit import anchor, chain
 from adce.db import config
 from adce.ingest import evidence, service
 
-app = FastAPI(title="ADCE", version="0.1.0")
+app = FastAPI(title="ADCE", version="2.1.0")
 api_errors.install(app)  # F2: one answer for a stray integrity error
 
 

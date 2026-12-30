@@ -1,20 +1,12 @@
 # ADCE demonstration: guide
 
-**This file is the guide**, for anyone who wants to run the demonstration without asking. The presenter's script, with timings and what to do when a step fails, is [RUNSHEET.md](RUNSHEET.md).
-
 All data in this demonstration is synthetic: generated people, accounts and transactions, no real ones.
 
 ## 1. What this is, and what it is not
 
 ADCE (Artefact-Driven Consent Enforcement) makes PostgreSQL enforce consent. Each row of personal data is tagged with the consent artefact it was collected under: a signed record of what a person agreed to. Every query declares a purpose: the reason it wants the data. Row-level security policies, rules PostgreSQL applies to every row a query touches, then decide row by row whether that purpose may see that row. The application never checks consent itself.
 
-The branch `demo/presentation` is a presentation layer over one commit of `main`, tagged `demo-2026-11-02`. It never merges into `main`. It adds the `demo/` directory and some Makefile targets, and nothing else:
-
-```
-git diff --stat main -- src migrations tests      # prints nothing
-```
-
-So the system you are looking at is `main`, the code its test suite covers. `make demo-catalog` runs that diff live, so anyone can check it during a presentation.
+Nothing under `demo/` changes `src`, `migrations` or `tests`: the system you are looking at is the code the test suite covers.
 
 ### Words used in this guide
 
@@ -34,7 +26,7 @@ So the system you are looking at is `main`, the code its test suite covers. `mak
 | **Seed, fixture principals** | The seed is the synthetic data, generated the same way every time. Fixture principals are a few at fixed handles, each in one interesting state |
 | **F6** | The fixture principal `fixture-no-loan-details@testcm`, named after its row in the project's test plan |
 | **M2 to M7** | Milestones in the project roadmap; section 7 says which ones this demonstration stops short of |
-| **References on screen** | The scripts and the page cite the design documents on `main` (section 8): `D2`, `D7` are entries in DECISIONS.md; `FR3.4`, `FR3.5` are numbered requirements in the PRD; `A5b`, `D3`, `D7`, `F6` in test names are attacks and fixtures in the test plan, TESTING.md and TESTING_V2.md |
+| **References on screen** | The scripts and the page cite the design documents (section 8): `D2`, `D7` are entries in DECISIONS.md; `FR3.4`, `FR3.5` are numbered requirements in the PRD; `A5b`, `D3`, `D7`, `F6` in test names are attacks and fixtures in the test plan, TESTING.md and TESTING_V2.md |
 
 ## 2. Prerequisites
 
@@ -50,7 +42,6 @@ So the system you are looking at is `main`, the code its test suite covers. `mak
 From a fresh clone:
 
 ```
-git checkout demo/presentation
 cp .env.example .env
 python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
 make install
@@ -246,7 +237,7 @@ Updated 2026-11-21 (S5). Signed ingestion, the erasure worker, the verifier and 
 
 ## 8. Where the design is documented
 
-The design lives on `main` in `docs/`:
+The design documents are in `docs/`:
 - `PRD.md`, the product requirements document, says what the system must do and for whom. Its numbered requirements (FR for functional, NFR for non-functional) are what other documents cite.
 - `ARCHITECTURE.md` describes the parts and how they fit together.
 - `DECISIONS.md` records each settled design decision with its reasoning, numbered D1, D2 and so on.

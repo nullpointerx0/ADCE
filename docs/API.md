@@ -4,7 +4,7 @@ FastAPI service. JSON over HTTP. No authentication in the reference implementati
 
 Base path: `/v1`
 
-**Status, 2026-11-21: built** are `GET /v1/health`, `POST /v1/artefacts`, `POST /v1/artefacts/{artefactId}/withdraw`, `GET /v1/artefacts/{artefactId}`, `GET /v1/artefacts/{artefactId}/raw`, `POST /v1/audit/verify` and `GET /v1/audit/head` (M5; live in a container whose image was built after they were added, see README). Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Not built: the `/events`, `/v1/policies` and `/v1/lifecycle` endpoints, and the adapter directory `src/adce/ingest/adapters/`. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
+**Status, 2026-11-21: built** are `GET /v1/health`, `POST /v1/artefacts`, `POST /v1/artefacts/{artefactId}/withdraw`, `GET /v1/artefacts/{artefactId}`, `GET /v1/artefacts/{artefactId}/raw`, `POST /v1/audit/verify` and `GET /v1/audit/head` (M5; live in a container whose image was built after they were added). Policy verification is built but runs at installation (`make migrate`) and from `make verify`, not over HTTP. Not built: the `/events`, `/v1/policies` and `/v1/lifecycle` endpoints, and the adapter directory `src/adce/ingest/adapters/`. Every other endpoint below is designed, not built; the milestone that builds each is named in its section or in `docs/ROADMAP_V2.md`. The adapter directory `src/adce/ingest/adapters/` does not exist yet either.
 
 ## 1. Artefact format (reference)
 

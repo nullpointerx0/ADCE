@@ -1088,7 +1088,7 @@ These are the places, found while writing this document, where a document says s
 
 | # | Document and place | Says | Code or catalog shows | Status |
 |---|---|---|---|---|
-| 1 | `README.md`, "What this repository is right now" | "forced RLS with hand-written reference policies" | Policies are rendered from `semantics.py` and installed by `install.py`. The hand-written ones from migration 005 are dropped at install (decision D8) | Fixed in Phase 1 |
+| 1 | `README.md` (since rewritten), "What this repository is right now" | "forced RLS with hand-written reference policies" | Policies are rendered from `semantics.py` and installed by `install.py`. The hand-written ones from migration 005 are dropped at install (decision D8) | Fixed in Phase 1 |
 | 2 | `README.md`, reading order | Nine documents | Omits DECISIONS, FIXES, SIGNING and the four `_V2` documents | Fixed in Phase 1 |
 | 3 | `README.md`, roles table, and ARCHITECTURE section 6 | Four roles. ARCHITECTURE describes `adce_app` as holding `INSERT` on governed tables | Correct roles, but `adce_app`'s `INSERT` is column-scoped since migration 018 | Fixed in Phase 1 |
 | 4 | `docs/FIXES.md` item 14 | Purpose is set with `set_config(..., true)` rather than `SET LOCAL`; lists five roles including `adce_fence` and `adce_auditor` | The code uses `SET LOCAL` with `sql.Literal`, and `set_config` is revoked from runtime roles. `adce_fence` and `adce_auditor` do not exist | Fixed in Phase 1 |
@@ -1127,7 +1127,7 @@ What it shows:
 - one real HTTP smoke test against the running API container (`make smoke-http`);
 - an optional large seed (`make seed-large`): the default seed unchanged plus 5,000 synthetic principals and 274,017 transactions, through signed ingestion, with a Scale panel on the page and a withdrawal of a principal with thousands of rows (`docs/evidence/2026-11-21_seed_large/`).
 
-How to run it, and everything about it, is in `demo/README.md`, with the presenter's run sheet in `demo/RUNSHEET.md`.
+How to run it, and everything about it, is in `demo/README.md`.
 
 ---
 

@@ -464,8 +464,8 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path.startswith("/api/run/") and url.path[9:] in SCRIPTS:
                 self.send(200, json.dumps(run_script(url.path[9:])), "application/json")
             elif url.path == "/status":
-                # The status page is the README's status table; served as plain text, locally.
-                self.send(200, (ROOT / "README.md").read_text(encoding="utf-8"), "text/plain; charset=utf-8")
+                # The status page is docs/STATUS.md; served as plain text, locally.
+                self.send(200, (ROOT / "docs" / "STATUS.md").read_text(encoding="utf-8"), "text/plain; charset=utf-8")
             elif url.path == "/":
                 self.send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             elif url.path == "/api/panels":

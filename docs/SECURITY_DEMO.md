@@ -1,8 +1,6 @@
 # Security of the demonstration page
 
-Status, 2026-11-22: Part B (the threat model, public and presenter modes, hardening, tests) has not started. It begins after 2026-12-04, on its own branch, and
-ends at gate G-SEC with the user's confirmation. Until then the page is for local use only: it binds to 127.0.0.1 and must not be exposed. This file records
-what is known now; Part B replaces it with the threat model.
+The page is for local use only: it binds to 127.0.0.1 and must not be exposed. This file records its known weaknesses and what hardening it would need first. That hardening ("Part B") has not been started.
 
 ## Known weaknesses of the current page (v2.0-ui)
 
@@ -33,15 +31,9 @@ addresses of the development machine and open on 127.0.0.1. Any later change tha
 
 **pgAdmin holds the database superuser password.** Added with the one-command start: the pgAdmin container writes a password file from `POSTGRES_PASSWORD` (mode 0600) into its settings volume, so its two ADCE server entries connect without asking. The pgAdmin login is then the only thing between a browser on this machine and a superuser session, and that login can also download the file. In the development setup the pgAdmin login is whatever you put in `.env`. pgAdmin binds `127.0.0.1` only; do not publish it through a tunnel or a proxy. The port settings (`ADCE_*_PORT`) change the port number only, never the address.
 
-## Required of Part B (not done now)
+## Required before any wider exposure (Part B, not done)
 
 - Every endpoint that changes data (withdraw, stale readers, shredding, the past judged, ingestion, scripted steps, audit tamper, Apply for real, Reset)
   uses POST, with the Origin check and a CSRF token. GET never changes data.
 - Tests, one per route in the table above: a GET changes nothing (rows, anchors, keys and the audit log are the same before and after) and returns 405.
 - The tests and the controls above are in addition to the rest of Part B (public viewer and presenter modes, the restricted SQL box, headers, network layout).
-
-## Decisions on record
-
-- The Origin check stays as it is. The user's own temporary ngrok tunnel (basic auth, `--host-header=rewrite`) to show the page to one teammate is not part of
-  Part B: through it the page and its GET routes work, and the SQL box and Reset fail with 403. That is accepted; no exception is added.
-- When Part B starts, ask the user whether ngrok or Caddy is the proxy.

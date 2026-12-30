@@ -7,7 +7,7 @@
 name: adce-setup
 services:
   make-env:
-    image: adce-demo:2.0.2${ADCE_IMAGE_SUFFIX:-}
+    image: adce-demo:2.1.0${ADCE_IMAGE_SUFFIX:-}
     build:
       context: ..
       target: demo
