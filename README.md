@@ -64,7 +64,7 @@ flowchart LR
 | What does a one-row lookup cost? | **1.00×** the unenforced query at 9,443 rows, **1.12×** at 274,017 rows |
 | What does scanning a whole table cost? | **13.7×** at 9,443 rows, **43.4×** at 274,017 rows |
 
-Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. The demo page's live withdrawal shows higher times because it opens a new connection for each read, where the benchmark reused a warm one. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
+Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. The demo page times a single run and opens new connections, so its figures are higher and not comparable with these medians. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
 
 ## Quick start
 

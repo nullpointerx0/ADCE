@@ -49,4 +49,4 @@ Recorded evidence and design notes name the commit they were made from. The repo
 | `b5552cb` | `98b0ce6` | 2026-11-22 | Publish PostgreSQL, both MongoDB instances and the API on 127.0.0.1 only; record in SECURITY_DEMO.md that the development passwords remain and are acceptable only because the ports are loopback-only |
 | `b740282` | `c2c2188` | 2026-11-22 | Scale chart: no lines between different queries, absolute times beside each ratio from the recorded fields (or a notice when missing), and two sentences in How it works |
 | `9ab1f34` | `d1d83ce` | 2026-11-29 | wip: run the local demo in containers (untested) |
-| `4fe3479` | `8b6164e` | 2026-11-30 | Merge docs/code-comments |
+| `4fe3479` | `b16d204` | 2026-11-30 | Merge docs/code-comments |
