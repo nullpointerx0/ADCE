@@ -64,7 +64,7 @@ flowchart LR
 | What does a one-row lookup cost? | **1.00×** the unenforced query at 9,443 rows, **1.12×** at 274,017 rows |
 | What does scanning a whole table cost? | **13.7×** at 9,443 rows, **43.4×** at 274,017 rows |
 
-Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
+Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. The demo page's live withdrawal shows higher times because it opens a new connection for each read, where the benchmark reused a warm one. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
 
 ## Quick start
 
@@ -80,7 +80,7 @@ The first start builds the images and takes several minutes. It then opens the i
 
 `./stop.sh` or `stop.bat` stops it and keeps the data. The demo has no authentication and listens on your machine only. For ports, resets and troubleshooting, see [CONTAINERS.md](docs/CONTAINERS.md).
 
-![Withdrawing consent in the demo: the rows disappear from new queries and are then erased](docs/images/demo_withdraw.png)
+![Demo: one query under two purposes, a live withdrawal, and the verifier rejecting a broken policy](docs/images/demo.gif)
 
 ## Development
 

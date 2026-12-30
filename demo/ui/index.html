@@ -649,7 +649,7 @@ Panels: Loan service, Signed ingestion, The verifier, Withdraw consent and The a
   </section>
   </div>
 
-  <h2 class="part" id="part-try">Other panels, to be regrouped after review</h2>
+  <h2 class="part" id="part-try">Scale, evidence and reference</h2>
 
   <div class="story" id="scale-story">
   <h2 class="part" id="sc-h">Scale</h2>
@@ -1606,8 +1606,7 @@ $("#as-run").addEventListener("click", asof);
 $("#sh-run").addEventListener("click", shredDemo);
 $("#as-replay").addEventListener("click", asofReplay);
 $("#at-run").addEventListener("click", attack);
-// ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load
-// who wants the page ready before the room arrives. Each still runs live.
+// ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load. Each still runs live.
 async function autorun() {
   const wanted = (new URLSearchParams(location.search).get("run") || "").split(",").filter(Boolean);
   for (const item of wanted) {
