@@ -157,9 +157,9 @@ bench/results/<timestamp>/
   figures/           generated plots
 ```
 
-Nothing in the report is allowed to cite a number that is not traceable to a file in that directory.
+Nothing in the documentation is allowed to cite a number that is not traceable to a file in that directory.
 
-## Threats to validity, to be stated in the report
+## Threats to validity
 
 - Single machine, synthetic data, modest scale. Results do not extrapolate to production systems without argument.
 - The simulated Consent Manager is not a real one, so ingestion latency is not representative.

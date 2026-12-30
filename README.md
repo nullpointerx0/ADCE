@@ -42,14 +42,15 @@ flowchart LR
     Z3 -- "proved: install" --> RLS
     Z3 -- "not proved: roll back" --> X["Counterexample"]
     APP["Applications"] -- "SQL + declared purpose" --> RLS
-    CS -- "withdrawn or expired" --> W["Erasure worker"] --> DATA
+    CS -- "withdrawn" --> W["Erasure worker"] --> DATA
+    CS -- "expired" --> SW["Expiry sweep"] --> DATA
     AUD -- "signed anchors" --> AN[("Separate MongoDB")]
 ```
 
 - **Enforced in the database.** 28 row-level security policies on four tables, all generated from one definition. RLS is forced, so the table owner is filtered too, and an unknown purpose returns nothing.
 - **Formally verified.** The Z3 SMT solver compares the policy text PostgreSQL actually stored with an independent specification. If they differ, the install rolls back and shows a counterexample row.
 - **Signed and traceable.** Artefacts are signed over canonical JSON (RFC 8785). The original is kept unmodified, and every decision traces back to it.
-- **Withdrawal means deletion.** Withdrawing consent hides the rows from the next query, then a worker physically deletes them.
+- **Withdrawal means deletion.** Withdrawing consent hides the rows from the next query, then the erasure worker physically deletes them. A separate sweep removes expired data. A deployment has to run or schedule both (`make worker`, `make sweep-schedule`).
 - **Tamper-evident.** Audit entries are hash-chained, and the chain head is signed and anchored in a separate store.
 - **Beyond the basics.** [Bounded staleness, sealed constraint side channels, per-lineage crypto-shredding and "was this access authorised at that time?" queries](docs/FEATURES_V2.md).
 
@@ -60,7 +61,7 @@ flowchart LR
 | Does the verifier catch broken policies? | **20 of 20** implemented mutations detected |
 | Can the tested read attacks bypass enforcement? | **120 of 120** attack × role × consent-state cells behaved as specified, with superusers the documented exception |
 | How fast does a withdrawal take effect? | **5.1 ms** median until new queries exclude the rows, **29.7 ms** until they are deleted (idle load, N = 39) |
-| What does a one-row lookup cost? | **1.00×** the unenforced query |
+| What does a one-row lookup cost? | **1.00×** the unenforced query at 9,443 rows, **1.12×** at 274,017 rows |
 | What does scanning a whole table cost? | **13.7×** at 9,443 rows, **43.4×** at 274,017 rows |
 
 Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
@@ -83,7 +84,7 @@ The first start builds the images and takes several minutes. It then opens the i
 
 ## Development
 
-With Docker, GNU make and Python 3.11 or later:
+With Docker, GNU make and Python 3.11 or later. Use a separate clone from the quick start: that one has its own generated `.env`, which must not be overwritten.
 
 ```sh
 cp .env.example .env
@@ -91,7 +92,7 @@ python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 make install keys up migrate seed
 make test         # unit, integration and adversarial tests
 make verify       # prove the installed policies and run the mutation tests
-make bench        # reproduce the measurements
+make bench        # withdrawal and read-overhead benchmarks on the default data
 ```
 
 [DEVELOPMENT.md](docs/DEVELOPMENT.md) covers database roles, pgAdmin and offline builds. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

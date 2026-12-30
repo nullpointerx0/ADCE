@@ -700,7 +700,7 @@ Panels: Loan service, Signed ingestion, The verifier, Withdraw consent and The a
         <li>The withdrawal path (E2), idle and under load; read overhead (E3) at two data sizes and without indexes; storage; verifier repetitions</li>
         <li>The attack matrix (E1): 120 of 120 cells</li></ul></td></tr>
       <tr><th scope="row">Cut</th><td><ul>
-        <li>F4, multi-Consent-Manager reconciliation: it would rewrite every policy and the auditor’s predicate, too risky for the proof near the freeze</li>
+        <li>F4, multi-Consent-Manager reconciliation: it would rewrite every policy and the auditor’s predicate, too risky for the proof</li>
         <li>The compile queue (FIXES item 8): policies are compiled when migrations install them, so no worker would claim a task</li>
         <li>E3 arm 4, per-artefact specialisation: it compares an alternative design the claims do not depend on</li>
         <li>The E5 complexity sweep: the repetitions and the mutation table already carry the claim</li></ul></td></tr>
@@ -1606,7 +1606,7 @@ $("#as-run").addEventListener("click", asof);
 $("#sh-run").addEventListener("click", shredDemo);
 $("#as-replay").addEventListener("click", asofReplay);
 $("#at-run").addEventListener("click", attack);
-// ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load, for a presenter
+// ?run=withdraw,verifier:M1,ingest:tamper fills those panels on load
 // who wants the page ready before the room arrives. Each still runs live.
 async function autorun() {
   const wanted = (new URLSearchParams(location.search).get("run") || "").split(",").filter(Boolean);

@@ -138,7 +138,7 @@ def step4():
         count = conn.execute(statement).fetchone()[0]
     show(role, "none", statement,
          f"{count} rows. rolsuper = {is_super}: a superuser bypasses row-level security."
-         "\n           Known limitation, stated in the report; the application never connects"
+         "\n           Known limitation, stated in docs/LIMITATIONS.md; the application never connects"
          " as one.")
 
 
