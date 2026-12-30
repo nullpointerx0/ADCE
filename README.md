@@ -142,4 +142,4 @@ Designed and developed primarily by [Pranav V](https://github.com/nullpointerx0)
 
 ## License
 
-[MIT](LICENSE). Bundled fonts and the RFC 8785 text used as a test reference keep their own terms; see [demo/ui/fonts/NOTICE.md](demo/ui/fonts/NOTICE.md) and the notice inside the RFC.
+[MIT](LICENSE). Bundled third-party files keep their own terms: the [demo fonts](demo/ui/fonts/NOTICE.md) and the [RFC 8785 test data](tests/vectors/jcs/SOURCE.md).

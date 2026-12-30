@@ -39,7 +39,7 @@
 |---|---|
 | [TESTING.md](TESTING.md), [TESTING_V2.md](TESTING_V2.md) | Adversarial suite and schema invariants |
 | [EVALUATION.md](EVALUATION.md), [EVALUATION_V2.md](EVALUATION_V2.md) | Experiments and how results are reported |
-| [evidence/](evidence/) | Recorded runs behind every published number |
+| [evidence/](evidence/) | Recorded runs behind every published number ([commit ids](evidence/COMMITS.md)) |
 
 ## Design history
 
