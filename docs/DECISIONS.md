@@ -476,3 +476,21 @@ Added 2026-11-21, with feature F3 (FEATURES_V2.md). The choice was put to the ga
 - *Fail clean.* A destroyed or absent key gives `None`; a wrong or missing KEK, or a ciphertext that does not authenticate (tampered, or for another lineage), raises.
 - *What it does not do* (stated in the README, OVERVIEW and the evidence): a copy of the key store taken before the withdrawal still decrypts, which is tested as the stated limit; the KEK is in the application process and a KMS or HSM is not built; losing the KEK loses every designated column; the column cannot be filtered or indexed; only a withdrawal destroys a key. This is the technique of Scope et al. (DEXA 2021), integrated with consent state and measured; it is not claimed as new, and no novelty is claimed.
 - *Not covered by the proof.* The read predicate does not change. After the key is destroyed no path in this module returns plaintext for the lineage: shown by test, not by SMT.
+
+---
+
+## D13. History versions never end before they begin
+
+Added 2026-12-31. Migration 034 replaces the three history trigger functions of migration 030.
+
+**The problem.** The triggers closed a version at `clock_timestamp()`. After a backward step of the clock that could be earlier than the version's `sys_from`, so the check `sys_to >= sys_from` refused the change. For a withdrawal this rolled back the whole transaction and left the consent active: bookkeeping blocked the operation it was recording.
+
+**What was chosen.** Close at `greatest(clock_timestamp(), sys_from)` and start the successor at the same instant. The old version becomes empty, so no instant finds it, and an updated row's next version starts exactly where the last one ended.
+
+**Rejected.**
+
+- *Drop the check constraint.* The history would then hold versions that end before they begin.
+- *Retry in the API.* It leaves the consent active until the clock catches up, and other writers, such as the expiry sweep, would each need the same retry.
+- *A logical counter instead of a time.* Auditors ask about instants, so the history needs a time.
+
+**Cost.** After a backward step the recorded time of that change is later than the clock read, by at most the size of the step. The benchmarks in `bench/evidence/2026-11-21_f5-time-travel/` were made before this migration and were not repeated.
