@@ -7,7 +7,7 @@
 name: adce-setup
 services:
   make-env:
-    image: adce-demo:2.1.0${ADCE_IMAGE_SUFFIX:-}
+    image: adce-demo:2.1.1${ADCE_IMAGE_SUFFIX:-}
     build:
       context: ..
       dockerfile: docker/Dockerfile

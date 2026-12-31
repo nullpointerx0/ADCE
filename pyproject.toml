@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "adce"
-version = "2.1.0"
+version = "2.1.1"
 description = "Consent enforcement inside PostgreSQL: signed consent artefacts, formally verified row-level security policies"
 requires-python = ">=3.11"
 dependencies = [
