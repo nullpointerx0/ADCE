@@ -1,6 +1,6 @@
 """Create a .env with fresh random secrets for the container stack. Standard library only.
 
-    python -m adce.deploy.make_env [path]        (inside a container: docs/CONTAINERS.md)
+    python -m adce.deploy.make_env [path]        (inside a container: docs/guides/CONTAINERS.md)
 
 Writes every password the stack needs, the deployment key (ADCE_KEK) and the erasure pepper,
 each random and different, with owner-only permissions. It never prints a value, and it refuses
@@ -54,7 +54,7 @@ def render() -> str:
         "# Made by `python -m adce.deploy.make_env`. Never commit this file. Random values, not recoverable if lost:",
         "# the databases keep the passwords below, so do not replace the file under a running deployment.",
         "COMPOSE_PATH_SEPARATOR=,",
-        "COMPOSE_FILE=docker-compose.yml,docker-compose.demo.yml",
+        "COMPOSE_FILE=docker-compose.yml,docker/compose.demo.yml",
         "COMPOSE_PROFILES=tools",
         "SEED=20261005",
         "",
@@ -66,7 +66,7 @@ def render() -> str:
     lines += [f"{name}={new_value(name)}" for name in SECRETS]
     lines += [
         "",
-        "# Opt-in extra addresses for the page server (docs/CADDY.md). Empty: only 127.0.0.1:8765 and localhost:8765.",
+        "# Opt-in extra addresses for the page server (docs/guides/CADDY.md). Empty: only 127.0.0.1:8765 and localhost:8765.",
         "# Host values are host:port as the browser or the proxy sends them; origins are scheme://host[:port].",
         "ADCE_ALLOWED_HOSTS=",
         "ADCE_ALLOWED_ORIGINS=",
@@ -84,7 +84,7 @@ def write(path: Path) -> int:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         print(f"{path} already exists; not overwriting it. Delete it yourself to start with new secrets "
-              "(and then remove the volumes, which hold the old ones: docs/CONTAINERS.md).", file=sys.stderr)
+              "(and then remove the volumes, which hold the old ones: docs/guides/CONTAINERS.md).", file=sys.stderr)
         return 1
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
         out.write(render())

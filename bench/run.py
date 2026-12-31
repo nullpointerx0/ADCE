@@ -1,4 +1,4 @@
-"""The measurement harness (docs/EVALUATION.md; sprint step S4).
+"""The measurement harness (docs/evaluation/EVALUATION.md; sprint step S4).
 
     python -m bench.run --config bench/config.json            E2, E3 and the cache simulation
     python -m bench.run --config bench/config.json --only e2   one experiment

@@ -1,5 +1,5 @@
 # Every published port binds the loopback address, never 0.0.0.0: the services reach each other on the compose network, and only
-# this machine reaches them from outside. The development passwords below are acceptable only for that reason (docs/SECURITY_DEMO.md).
+# this machine reaches them from outside. The development passwords below are acceptable only for that reason (docs/guides/SECURITY_DEMO.md).
 # The host side of each port can be changed in .env (ADCE_POSTGRES_PORT, ADCE_MONGO_PORT, ADCE_ANCHOR_PORT, ADCE_API_PORT,
 # ADCE_PGADMIN_PORT); the services keep their usual ports on the compose network. ADCE_IMAGE_SUFFIX is for testing only: it
 # appends to the tags of the images built here, so that a second checkout does not overwrite the first one's images.
@@ -42,7 +42,7 @@ services:
       interval: 5s
       retries: 10
 
-  # The audit anchor store (docs/DATA_MODEL.md section 8): a second MongoDB, kept apart
+  # The audit anchor store (docs/design/DATA_MODEL.md section 8): a second MongoDB, kept apart
   # from the evidence store, with authentication on. The root user is made by the image on
   # first start; `make migrate` (python -m adce.audit.anchor provision) creates the
   # insert-only anchor_writer and the read-only anchor_reader.
@@ -63,6 +63,7 @@ services:
   api:
     build:
       context: .
+      dockerfile: docker/Dockerfile
       target: api
     environment:
       # Anchoring: the application writes with the insert-only user and signs with a key that
@@ -94,7 +95,7 @@ services:
   # `make pgadmin` refuses to start without them. servers.json holds two entries and no passwords: at every start
   # docker/pgadmin/entrypoint.sh writes a password file from POSTGRES_PASSWORD (mode 0600) into the login's storage
   # directory in the pgadmindata volume, so both entries connect without asking. Whoever has the pgAdmin login
-  # therefore has a superuser session (docs/SECURITY_DEMO.md).
+  # therefore has a superuser session (docs/guides/SECURITY_DEMO.md).
   pgadmin:
     image: dpage/pgadmin4:9.19.0
     profiles: ["tools"]

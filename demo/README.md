@@ -50,7 +50,7 @@ docker compose build        # needs network, once
 make demo                   # 30 s
 ```
 
-Times measured on the development machine, with the images already built. With images built, starting the services takes about 7 s, migrating about 2 s, seeding about 13 s, and the full test suite about 43 s (clean-clone run, `docs/evidence/2026-11-21_cleanclone/`). Building the API image for the first time depends on the network.
+Times measured on the development machine, with the images already built. With images built, starting the services takes about 7 s, migrating about 2 s, seeding about 13 s, and the full test suite about 43 s (clean-clone run, `bench/evidence/2026-11-21_clean-clone-1/`). Building the API image for the first time depends on the network.
 
 `make demo` leaves the database migrated and seeded, which is what every other command below expects.
 
@@ -139,17 +139,17 @@ Withdraws consent for `fixture-active@testcm` by sending a signed withdrawal to 
 
 ### `make seed`
 
-Reloads the default synthetic data through signed ingestion: 13.2 s in the clean-clone run (`docs/evidence/2026-11-21_cleanclone/`). The same seed always produces the same data, and the printed `fingerprint` shows it. It also replaces the large seed.
+Reloads the default synthetic data through signed ingestion: 13.2 s in the clean-clone run (`bench/evidence/2026-11-21_clean-clone-1/`). The same seed always produces the same data, and the printed `fingerprint` shows it. It also replaces the large seed.
 
 ### `make seed-large`
 
-Loads the large demonstration seed: the default seed exactly as `make seed` builds it (every `fixture-*` person and the 200 `principal*` people keep their ids and rows), plus about 5,000 `pop-*` people with a heavy-tailed number of transactions each (`SCALE=demo`, the default; `SCALE=stress` is about ten times larger and was not run). Artefacts and withdrawals go through signed ingestion, so MongoDB holds the evidence; governed rows are written by the superuser with COPY, as in the default seed. Measured on this machine: 5 min 55 s, 274,017 transactions, a 106 MB database (`docs/evidence/2026-11-21_seed_large/`). Restore the default with `make seed`. `make test-large` checks the loaded large seed; `make test` and CI use only the default seed.
+Loads the large demonstration seed: the default seed exactly as `make seed` builds it (every `fixture-*` person and the 200 `principal*` people keep their ids and rows), plus about 5,000 `pop-*` people with a heavy-tailed number of transactions each (`SCALE=demo`, the default; `SCALE=stress` is about ten times larger and was not run). Artefacts and withdrawals go through signed ingestion, so MongoDB holds the evidence; governed rows are written by the superuser with COPY, as in the default seed. Measured on this machine: 5 min 55 s, 274,017 transactions, a 106 MB database (`bench/evidence/2026-11-21_large-seed/`). Restore the default with `make seed`. `make test-large` checks the loaded large seed; `make test` and CI use only the default seed.
 
 ## 5. The UI
 
 Run `make demo-ui` and open **http://127.0.0.1:8765**. It is a separate process from the ADCE API, uses only Python's standard library, and is one HTML file that makes no external requests. Every query runs as `adce_app` through the project's own session helper. The one exception is the "Table owner" button, which connects as the owner, and only to read.
 
-The page opens on the demonstration itself: one SQL statement, two applications, 57 rows for one and none for the other, run when the page loads and visible without scrolling at 1440x900. Below it the demos sit in four stories, with a grouped navigation on the left (a bar on a phone). Each demo shows a short title, one sentence, its controls and its result; a **How it works** fold under each holds the SQL, the roles, the `make` commands and the caveats, and stays closed until you open it. A result carries a small text line saying where it came from: "Live, read 17:12:56 UTC" for a query run now, "Recorded 2026-11-21, commit c3b6bb4" for a file under `docs/evidence/`.
+The page opens on the demonstration itself: one SQL statement, two applications, 57 rows for one and none for the other, run when the page loads and visible without scrolling at 1440x900. Below it the demos sit in four stories, with a grouped navigation on the left (a bar on a phone). Each demo shows a short title, one sentence, its controls and its result; a **How it works** fold under each holds the SQL, the roles, the `make` commands and the caveats, and stays closed until you open it. A result carries a small text line saying where it came from: "Live, read 17:12:56 UTC" for a query run now, "Recorded 2026-11-21, commit c3b6bb4" for a file under `bench/evidence/`.
 
 A strip under the hero, **Live database state**, reads fixed queries as the superuser (read only): rows in each governed table, people by consent state, audit entries, the chain's verdict and the signed anchors' verdict (separately). It refreshes after anything on the page that can change data, and with its Refresh button.
 
@@ -238,9 +238,9 @@ Updated 2026-11-21 (S5). Signed ingestion, the erasure worker, the verifier and 
 ## 8. Where the design is documented
 
 The design documents are in `docs/`:
-- `PRD.md`, the product requirements document, says what the system must do and for whom. Its numbered requirements (FR for functional, NFR for non-functional) are what other documents cite.
-- `ARCHITECTURE.md` describes the parts and how they fit together.
+- `history/PRD.md`, the product requirements document, says what the system must do and for whom. Its numbered requirements (FR for functional, NFR for non-functional) are what other documents cite.
+- `design/ARCHITECTURE.md` describes the parts and how they fit together.
 - `DECISIONS.md` records each settled design decision with its reasoning, numbered D1, D2 and so on.
-- `POLICY_COMPILER.md` defines the enforcement predicate, its conditions, and the limits of what it covers.
+- `design/POLICY_COMPILER.md` defines the enforcement predicate, its conditions, and the limits of what it covers.
 
 Start with the PRD, then the architecture. Read DECISIONS when you want to know why something is the way it is.

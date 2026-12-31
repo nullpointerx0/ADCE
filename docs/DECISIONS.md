@@ -194,7 +194,7 @@ A leaves a plaintext identifier sitting in a table after the system has claimed 
 
 ### M0 log and decision rule
 
-Log location: `docs/M0_GAP_LOG.md`, one dated entry per paper or source, each ending in one sentence on what ADCE adds that the source does not. Decision rule, fixed in advance so the finding does not get argued with afterwards: an adverse finding on contribution 1 (policy generation with machine-checked faithfulness) rescopes contribution 1 to the verification half and promotes the withdrawal-path measurement to the headline. It does not pause the build, because contribution 2 and the whole v1-versus-v2 comparison survive intact. An adverse finding on contribution 2 does pause the build, because nothing else carries the project.
+Log location: `docs/history/M0_GAP_LOG.md`, one dated entry per paper or source, each ending in one sentence on what ADCE adds that the source does not. Decision rule, fixed in advance so the finding does not get argued with afterwards: an adverse finding on contribution 1 (policy generation with machine-checked faithfulness) rescopes contribution 1 to the verification half and promotes the withdrawal-path measurement to the headline. It does not pause the build, because contribution 2 and the whole v1-versus-v2 comparison survive intact. An adverse finding on contribution 2 does pause the build, because nothing else carries the project.
 
 ---
 
@@ -250,7 +250,7 @@ Switching to `clock_timestamp()` does **not** fix D2. D2 is MVCC snapshot isolat
 
 ### S1 experiment on this decision, 2026-11-21 (D7 unchanged)
 
-Option C (a stable per-statement time) was tried in an experiment, not adopted: with `statement_timestamp()` in every policy the plan is unchanged on both seeds (the consent lookup still runs once per row read), the verifier calls all 28 clauses OVER_PERMISSIVE against the specification, and the installer refuses it. Adoption would change what the specification says (expiry judged once per statement instead of at each row) and needs the verifier to model a statement instant. Evidence: `docs/evidence/2026-11-21_s1/`. Gate G2, 2026-11-21: not adopted; D7 stands.
+Option C (a stable per-statement time) was tried in an experiment, not adopted: with `statement_timestamp()` in every policy the plan is unchanged on both seeds (the consent lookup still runs once per row read), the verifier calls all 28 clauses OVER_PERMISSIVE against the specification, and the installer refuses it. Adoption would change what the specification says (expiry judged once per statement instead of at each row) and needs the verifier to model a statement instant. Evidence: `bench/evidence/2026-11-21_s1-statement-clock/`. Gate G2, 2026-11-21: not adopted; D7 stands.
 
 ---
 

@@ -11,6 +11,6 @@ seed/keys/
 wheelhouse/
 # The audit anchor signing key (make anchor-keys).
 seed/anchor_keys/
-# `make verify` writes these at the top of docs/evidence on every run; the copies kept as evidence live in dated subfolders.
-docs/evidence/*_mutations.md
-docs/evidence/*_mutations.json
+# `make verify` writes these at the top of bench/evidence on every run; the copies kept as evidence live in dated subfolders.
+bench/evidence/*_mutations.md
+bench/evidence/*_mutations.json

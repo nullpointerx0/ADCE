@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BYPASS = ("pre-m6-unverified", "pre_m6_unverified", "allow_unverified")
-SKIP_DIRS = {".git", ".venv", "docs", "__pycache__", ".pytest_cache", ".ruff_cache", ".ai", ".claude",
+SKIP_DIRS = {".git", ".venv", "docs", "evidence", "__pycache__", ".pytest_cache", ".ruff_cache", ".ai", ".claude",
              ".obsidian"}
 SKIP_FILES = {"README.md", "CLAUDE.md", "test_install_guard.py"}
 

@@ -1,4 +1,4 @@
-"""Schema invariants, docs/TESTING.md section 3.
+"""Schema invariants, docs/evaluation/TESTING.md section 3.
 
 These read the live catalog, not the code, so they catch a governed table
 added without its policy, a role granted too much, or a policy predicate

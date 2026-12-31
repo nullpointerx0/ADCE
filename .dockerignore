@@ -1,4 +1,4 @@
-# The api image needs pyproject.toml and src/; the demo image adds migrations, demo, tests/helpers.py, docs/evidence and
+# The api image needs pyproject.toml and src/; the demo image adds migrations, demo, tests/helpers.py, bench/evidence and
 # docs/STATUS.md. Private keys, .env files and the tunnel folder never enter the build context.
 seed/keys/
 .git/

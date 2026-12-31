@@ -52,7 +52,7 @@ flowchart LR
 - **Signed and traceable.** Artefacts are signed over canonical JSON (RFC 8785). The original is kept unmodified, and every decision traces back to it.
 - **Withdrawal means deletion.** Withdrawing consent hides the rows from the next query, then the erasure worker physically deletes them. A separate sweep removes expired data. A deployment has to run or schedule both (`make worker`, `make sweep-schedule`).
 - **Tamper-evident.** Audit entries are hash-chained, and the chain head is signed and anchored in a separate store.
-- **Beyond the basics.** [Bounded staleness, sealed constraint side channels, per-lineage crypto-shredding and "was this access authorised at that time?" queries](docs/FEATURES_V2.md).
+- **Beyond the basics.** [Bounded staleness, sealed constraint side channels, per-lineage crypto-shredding and "was this access authorised at that time?" queries](docs/history/FEATURES_V2.md).
 
 ## Results
 
@@ -64,7 +64,7 @@ flowchart LR
 | What does a one-row lookup cost? | **1.00×** the unenforced query at 9,443 rows, **1.12×** at 274,017 rows |
 | What does scanning a whole table cost? | **13.7×** at 9,443 rows, **43.4×** at 274,017 rows |
 
-Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. The demo page times a single run and opens new connections, so its figures are higher and not comparable with these medians. Raw data and methodology are in [docs/evidence](docs/evidence) and [EVALUATION.md](docs/EVALUATION.md).
+Scans are the main cost: each row read pays one consent lookup. All timings are preliminary, from a single machine. The demo page times a single run and opens new connections, so its figures are higher and not comparable with these medians. Raw data and methodology are in [bench/evidence](bench/evidence) and [EVALUATION.md](docs/evaluation/EVALUATION.md).
 
 ## Quick start
 
@@ -73,12 +73,12 @@ You need Git and [Docker](https://www.docker.com/products/docker-desktop/), noth
 ```sh
 git clone https://github.com/nullpointerx0/ADCE.git
 cd ADCE
-./start.sh        # Windows: start.bat
+scripts/start.sh        # Windows: scripts\start.bat
 ```
 
 The first start builds the images and takes several minutes. It then opens the interactive demo at <http://127.0.0.1:8765>, where you can withdraw consent live, break a policy and watch the verifier reject it, or run your own SQL. All data is synthetic.
 
-`./stop.sh` or `stop.bat` stops it and keeps the data. The demo has no authentication and listens on your machine only. For ports, resets and troubleshooting, see [CONTAINERS.md](docs/CONTAINERS.md).
+`scripts/stop.sh` or `scripts\stop.bat` stops it and keeps the data. The demo has no authentication and listens on your machine only. For ports, resets and troubleshooting, see [CONTAINERS.md](docs/guides/CONTAINERS.md).
 
 ![Demo: one query under two purposes, a live withdrawal, and the verifier rejecting a broken policy](docs/images/demo.gif)
 
@@ -95,7 +95,7 @@ make verify       # prove the installed policies and run the mutation tests
 make bench        # withdrawal and read-overhead benchmarks on the default data
 ```
 
-[DEVELOPMENT.md](docs/DEVELOPMENT.md) covers database roles, pgAdmin and offline builds. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+[DEVELOPMENT.md](docs/guides/DEVELOPMENT.md) covers database roles, pgAdmin and offline builds. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Project layout
 
@@ -111,8 +111,11 @@ src/adce/
   api/         FastAPI application
 migrations/    forward-only, checksummed SQL
 tests/         unit, integration and adversarial suites
-bench/         benchmark harness
+bench/         benchmark harness and recorded results
 demo/          interactive demo page and scripts
+docker/        images and compose files
+scripts/       start and stop the container demo
+docs/          design, guides, evaluation and history
 ```
 
 ## Documentation
@@ -120,8 +123,8 @@ demo/          interactive demo page and scripts
 | Start here | |
 |---|---|
 | [Overview](docs/OVERVIEW.md) | The whole system in one document |
-| [Architecture](docs/ARCHITECTURE.md) | Components, request flows and failure modes |
-| [Code tour](docs/CODE_TOUR.md) | Where each behaviour lives in the code |
+| [Architecture](docs/design/ARCHITECTURE.md) | Components, request flows and failure modes |
+| [Code tour](docs/design/CODE_TOUR.md) | Where each behaviour lives in the code |
 | [Design decisions](docs/DECISIONS.md) | What was chosen, what was rejected and why |
 | [Status](docs/STATUS.md) | What is built, measured and cut |
 

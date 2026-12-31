@@ -1,4 +1,4 @@
-"""Group D: lifecycle, docs/TESTING.md section 2 and TESTING_V2.md section 2."""
+"""Group D: lifecycle, docs/evaluation/TESTING.md section 2 and TESTING_V2.md section 2."""
 
 import pytest
 

@@ -17,7 +17,7 @@ M11 tests feature F1 and M15 feature F5; both are built. M12 to M14 test feature
 built; they stay in the table as deferred (gate decision G2-2, 2026-11-20).
 
     python -m adce.verifier.mutate            print the table
-    python -m adce.verifier.mutate --report   also write docs/evidence/
+    python -m adce.verifier.mutate --report   also write bench/evidence/
 """
 
 import argparse
@@ -277,7 +277,7 @@ def table(results: list[Result]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the verifier's mutation tests.")
-    parser.add_argument("--report", action="store_true", help="write docs/evidence/ files")
+    parser.add_argument("--report", action="store_true", help="write bench/evidence/ files")
     args = parser.parse_args(argv)
     with psycopg.connect(config.owner_dsn()) as conn:
         results = run_all(conn)
@@ -290,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     text = heading + "\n\n" + table(results)
     print(text)
     if args.report:
-        out = Path(__file__).resolve().parents[3] / "docs" / "evidence"
+        out = Path(__file__).resolve().parents[3] / "bench" / "evidence"
         out.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(UTC).strftime("%Y-%m-%d")
         (out / f"{stamp}_mutations.md").write_text(

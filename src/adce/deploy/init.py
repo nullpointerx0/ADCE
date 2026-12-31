@@ -136,7 +136,7 @@ def main() -> int:
     problems = check_secrets()
     if problems:
         print("init: refusing to start with these secrets:\n  " + "\n  ".join(problems)
-              + "\ninit: create a .env with fresh values first (docs/CONTAINERS.md)", file=sys.stderr)
+              + "\ninit: create a .env with fresh values first (docs/guides/CONTAINERS.md)", file=sys.stderr)
         return 1
     ensure_consent_manager_keys()
     ensure_anchor_key()

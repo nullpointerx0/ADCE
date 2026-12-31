@@ -1,4 +1,4 @@
-"""Group A: session purpose handling, docs/TESTING.md section 2.
+"""Group A: session purpose handling, docs/evaluation/TESTING.md section 2.
 
 Each test is an attack and passes only when the attack obtains nothing.
 A4 and A5 depend on pooled session handling and arrive with enforcement.

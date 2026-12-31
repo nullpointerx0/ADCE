@@ -1,6 +1,6 @@
 # Working agreement
 
-Read `docs/PRD.md` and `docs/ARCHITECTURE.md` before writing code. Read `docs/DATA_MODEL.md` before touching the schema.
+Read `docs/history/PRD.md` and `docs/design/ARCHITECTURE.md` before writing code. Read `docs/design/DATA_MODEL.md` before touching the schema.
 
 ## Stack
 
@@ -16,9 +16,12 @@ What exists today.
 
 ```
 adce/
-  docs/                  specifications and decisions
+  docs/                  OVERVIEW, DECISIONS, SIGNING, STATUS, LIMITATIONS; design/, guides/, evaluation/, history/
+                         (DECISIONS.md and SIGNING.md stay at the top: applied migrations cite those paths)
   migrations/            numbered SQL files, forward only
-  docker/postgres/       PostgreSQL image (pg_cron) and the bootstrap script
+  docker/                API and demo image, demo and offline compose files, setup, stack_down.py
+    postgres/            PostgreSQL image (pg_cron) and the bootstrap script
+    pgadmin/             pgAdmin entrypoint and server list
   src/adce/
     ingest/              signature verification, JSON Schemas, ingestion service, MongoDB evidence store
     lifecycle/           erasure worker (holds the pepper), the expiry and data-life sweep, and the F1 fence worker
@@ -32,13 +35,14 @@ adce/
     seed/                synthetic data generation and Consent Manager key generation
   tests/
     unit/
-    adversarial/         bypass attempts, see docs/TESTING.md
+    adversarial/         bypass attempts, see docs/evaluation/TESTING.md
     integration/
     vectors/             RFC 8785 vectors and the committed signing vectors
   seed/                  README; keys/ is generated locally by make keys and never committed
-  bench/                 E2 and E3 harness (make bench), sim/cache_sim.py (SIMULATED); results/ is git-ignored
-  demo/                  demonstration scripts, live panels and the local page; never edits src, migrations or tests
-  start.bat, start.sh    one-command start of the container demonstration (docs/CONTAINERS.md); stop.bat, stop.sh
+  bench/                 E2 and E3 harness (make bench), sim/cache_sim.py (SIMULATED); results/ is git-ignored,
+                         evidence/ holds the recorded runs that documents quote
+  demo/                  demonstration scripts, live panels (panels/) and the local page (ui/); never edits src, migrations or tests
+  scripts/               start and stop the container demonstration (.bat, .sh; docs/guides/CONTAINERS.md)
 ```
 
 ## Invariants that must never be broken
@@ -68,7 +72,7 @@ These are correctness requirements, not style preferences. If a change would vio
 ## Commands
 
 ```
-start.bat / ./start.sh   container demonstration with pgAdmin, no Python or make needed; stop.bat / ./stop.sh stop it
+scripts\start.bat / scripts/start.sh   container demonstration with pgAdmin, no Python or make needed; scripts\stop.bat / scripts/stop.sh stop it
                  host ports: ADCE_POSTGRES_PORT, ADCE_MONGO_PORT, ADCE_ANCHOR_PORT, ADCE_API_PORT, ADCE_PGADMIN_PORT in .env
 make install     pip install -e ".[dev]"
 make keys        generate this clone's Consent Manager key pairs into seed/keys/
@@ -84,10 +88,10 @@ make sweep       run the expiry and data-life sweep once; make sweep-schedule pu
 make shred-reconcile  F3: delete the key of every destroyed lineage from the key store (python -m adce.crypto.shred keygen prints an ADCE_KEK)
 make seal-check  invariant checks 9 and 10: no open constraint channel (python -m adce.seal.analyser lists every constraint)
 make fence       run the F1 fence worker once (FENCE_ACTION=cancel|terminate); make fence-watch loops
-make verify      prove the installed policies, run the mutation tests, write docs/evidence/
+make verify      prove the installed policies, run the mutation tests, write bench/evidence/
 ```
 
-`make bench` writes `bench/results/<timestamp>/` and reloads the seed when it finishes; results quoted in documents are copied to `docs/evidence/`. `make verify` also verifies the audit chain. Demonstration: `make demo-ui`, `make smoke-http` (needs the API container current); `make demo` step 1 deletes the database volumes.
+`make bench` writes `bench/results/<timestamp>/` and reloads the seed when it finishes; results quoted in documents are copied to `bench/evidence/`. `make verify` also verifies the audit chain. Demonstration: `make demo-ui`, `make smoke-http` (needs the API container current); `make demo` step 1 deletes the database volumes.
 
 ## What not to do
 

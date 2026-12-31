@@ -38,7 +38,7 @@ def test_only_the_anchor_public_key_is_copied_for_the_page_and_a_stale_copy_is_r
 
 
 def test_the_page_server_never_mounts_the_volume_with_the_anchor_private_key():
-    compose = (ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
+    compose = (ROOT / "docker" / "compose.demo.yml").read_text(encoding="utf-8")
     page = compose.split("\n  demo-ui:\n", 1)[1].split("\nvolumes:\n", 1)[0]
     assert "- anchor_public:/run/anchor_keys:ro" in page
     assert "- anchor_keys:" not in page

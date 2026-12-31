@@ -1,4 +1,4 @@
-"""HTTP API, docs/API.md.
+"""HTTP API, docs/design/API.md.
 
 Built: ``GET /v1/health``; ingestion, ``POST /v1/artefacts`` and
 ``POST /v1/artefacts/{artefactId}/withdraw`` (SIGNING.md, M2 and M4); and

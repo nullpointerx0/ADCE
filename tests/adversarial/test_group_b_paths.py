@@ -1,4 +1,4 @@
-"""Group B: access-path bypass, docs/TESTING.md section 2.
+"""Group B: access-path bypass, docs/evaluation/TESTING.md section 2.
 
 B10 is a recorded result: whether a function in a WHERE clause can observe a
 row before the row's policy check. PostgreSQL may evaluate a WHERE clause

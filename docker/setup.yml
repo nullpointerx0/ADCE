@@ -10,6 +10,7 @@ services:
     image: adce-demo:2.1.0${ADCE_IMAGE_SUFFIX:-}
     build:
       context: ..
+      dockerfile: docker/Dockerfile
       target: demo
     command: ["python", "-m", "adce.deploy.make_env", "/work/.env"]
     volumes:

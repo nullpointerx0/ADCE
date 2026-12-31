@@ -1,4 +1,4 @@
-"""Group C: role and ownership, docs/TESTING.md section 2."""
+"""Group C: role and ownership, docs/evaluation/TESTING.md section 2."""
 
 import psycopg
 import pytest

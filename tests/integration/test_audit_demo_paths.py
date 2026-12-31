@@ -23,8 +23,8 @@ from tests.integration.test_lifecycle_erasure import PEPPER, lineages, rows_left
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "demo" / "ui"
-DEMO = ROOT / "demo"
-for p in (str(UI), str(DEMO)):
+PANELS = ROOT / "demo" / "panels"
+for p in (str(UI), str(PANELS)):
     if p not in sys.path:
         sys.path.insert(0, p)
 import dbtools

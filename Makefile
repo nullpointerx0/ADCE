@@ -61,7 +61,7 @@ wheelhouse:
 	python -m pip download --disable-pip-version-check --only-binary=:all: --platform manylinux2014_x86_64 --platform any --python-version 3.12 --implementation cp --abi cp312 --abi abi3 --abi none -d wheelhouse -r docker/demo-requirements.txt
 
 api-image-offline:
-	docker compose -f docker-compose.yml -f docker-compose.wheelhouse.yml build api
+	docker compose -f docker-compose.yml -f docker/compose.wheelhouse.yml build api
 
 down:
 	python docker/stack_down.py
@@ -104,7 +104,7 @@ seed:
 
 # The large demonstration seed: the default seed unchanged plus SCALE=demo
 # (about 5,000 principals) or SCALE=stress (about 50,000). make seed restores
-# the default. Evidence: docs/evidence/*_seed_large/.
+# the default. Evidence: bench/evidence/*_large-seed/.
 seed-large:
 	python -m adce.seed.large --scale $(SCALE)
 
@@ -139,7 +139,7 @@ test-large:
 	pytest tests/large -v
 
 # E1: the attack catalogue by role by state, generated from the test run's own
-# junit report (bench/e1_report.py). Copy the output to docs/evidence/ to quote it.
+# junit report (bench/e1_report.py). Copy the output to bench/evidence/ to quote it.
 E1_OUT ?= bench/results/e1
 e1:
 	pytest tests/adversarial/test_e1_matrix.py -q -p no:cacheprovider -o junit_family=legacy --junitxml=$(E1_OUT)/junit.xml
@@ -150,7 +150,7 @@ bench:
 	python -m bench.run --config bench/config.json
 
 # Proves the installed policies faithful, runs the mutation tests (their table goes to
-# docs/evidence/), and verifies the audit chain (M5); fails if any of the three fails.
+# bench/evidence/), and verifies the audit chain (M5); fails if any of the three fails.
 verify:
 	python -m adce.verifier.verify
 	python -m adce.verifier.mutate --report

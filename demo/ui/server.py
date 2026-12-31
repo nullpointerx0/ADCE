@@ -21,7 +21,7 @@ data browser (fixed queries over an allowlist, nothing typed by the browser), an
 "Ask it yourself" box (one statement, rolled back unless applied). The routes refuse a Host or
 Origin that is not this server's own address. The live
 panels (verifier, signed ingestion, withdrawal) also run in separate
-processes: demo/live_*.py. Ingestion and withdrawal go to the running API
+processes: demo/panels/live_*.py. Ingestion and withdrawal go to the running API
 over HTTP, signed by this clone's test Consent Manager key, so consent state
 changes only through the same route a Consent Manager uses. Nothing is
 cached; every refresh is a new connection and new queries.
@@ -63,14 +63,14 @@ def parse_allowlist(value):
     return items
 
 
-# By default only this machine's own address is answered. Behind a proxy (docs/CADDY.md) the proxy's address can be allowed
+# By default only this machine's own address is answered. Behind a proxy (docs/guides/CADDY.md) the proxy's address can be allowed
 # with ADCE_ALLOWED_HOSTS (host:port, as it appears in the Host header) and ADCE_ALLOWED_ORIGINS (scheme://host[:port], as
 # the browser sends it). Both are unset unless someone sets them, and both are exact matches.
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | parse_allowlist(os.environ.get("ADCE_ALLOWED_HOSTS"))
 ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"} | {
     o.rstrip("/") for o in parse_allowlist(os.environ.get("ADCE_ALLOWED_ORIGINS"))}
 # The address the server listens on. 127.0.0.1 on the host; in the container stack it is 0.0.0.0 inside the container,
-# whose published port is bound to 127.0.0.1 on the host by docker-compose.demo.yml.
+# whose published port is bound to 127.0.0.1 on the host by docker/compose.demo.yml.
 BIND = os.environ.get("ADCE_DEMO_BIND", "127.0.0.1")
 # Set by the container stack: no scripted step there may need the Docker socket, `make` or the host's files.
 CONTAINER_MODE = os.environ.get("ADCE_CONTAINER_MODE") == "1"
@@ -115,7 +115,7 @@ def reset_demo_data():
     return {"exit": outputs[-1]["exit"], "steps": outputs}
 
 
-# Live panels (S5): each runs a demo/live_*.py script in a separate process and
+# Live panels (S5): each runs a demo/panels/live_*.py script in a separate process and
 # relays the JSON it prints. The verifier script holds the owner connection for
 # a rolled-back transaction; the ingestion and withdrawal scripts go to the
 # running API over HTTP, as a Consent Manager would.
@@ -123,20 +123,20 @@ from adce.verifier.mutate import COMPILER
 
 MUTATIONS = {m.id: m.description for m in COMPILER}
 INGEST_CASES = ["accept", "tamper", "wrong-key", "replay"]
-RESULTS = sorted(ROOT.glob("docs/evidence/*_s4/*/summary.json"))
+RESULTS = sorted(ROOT.glob("bench/evidence/*_e2-e3-withdrawal-and-overhead/*/summary.json"))
 # E3 repeated on the large seed, as an additional data size (bench.run --dataset large).
-RESULTS_LARGE = sorted(ROOT.glob("docs/evidence/*_e3_large/*/summary.json"))
+RESULTS_LARGE = sorted(ROOT.glob("bench/evidence/*_e3-overhead-large-data/*/summary.json"))
 # E2 under load and at several withdrawal rates (bench/e2_load.py).
-RESULTS_LOAD = sorted(ROOT.glob("docs/evidence/*_e2_load/*/summary.json"))
+RESULTS_LOAD = sorted(ROOT.glob("bench/evidence/*_e2-withdrawal-under-load/*/summary.json"))
 # E3 arm 3, without the policy-supporting indexes (bench/e3_arm3.py).
-RESULTS_ARM3 = sorted(ROOT.glob("docs/evidence/*/*-e3arm3/results.json"))
-E1_MATRIX = sorted(ROOT.glob("docs/evidence/*_e1/matrix.json"))
+RESULTS_ARM3 = sorted(ROOT.glob("bench/evidence/*/*-e3arm3/results.json"))
+E1_MATRIX = sorted(ROOT.glob("bench/evidence/*_e1-attack-matrix/matrix.json"))
 
 
 def live(script, *args):
     """Take a live script name and arguments, run it in a subprocess and return its JSON result or an
     error dictionary. The selected script may read or change synthetic data."""
-    proc = subprocess.run([sys.executable, "-u", f"demo/{script}", *args], cwd=ROOT, check=False,
+    proc = subprocess.run([sys.executable, "-u", f"demo/panels/{script}", *args], cwd=ROOT, check=False,
                           capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
         return {"error": (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["failed"]}
@@ -147,7 +147,7 @@ def results():
     """Read recorded benchmark summary files and return their results or an error dictionary. It reads
     files, not live PostgreSQL or MongoDB data."""
     if not RESULTS:
-        return {"error": "no benchmark summary under docs/evidence/*_s4/"}
+        return {"error": "no benchmark summary under bench/evidence/*_e2-e3-withdrawal-and-overhead/"}
     data = json.loads(RESULTS[-1].read_text(encoding="utf-8"))
     data["path"] = str(RESULTS[-1].relative_to(ROOT)).replace("\\", "/")
     if RESULTS_LARGE:
@@ -169,7 +169,7 @@ def e1():
     """Read the recorded E1 matrix file and return it with its path, or an error dictionary if absent.
     It does not access a database."""
     if not E1_MATRIX:
-        return {"error": "no E1 matrix under docs/evidence/*_e1/; run make e1"}
+        return {"error": "no E1 matrix under bench/evidence/*_e1-attack-matrix/; run make e1"}
     data = json.loads(E1_MATRIX[-1].read_text(encoding="utf-8"))
     data["path"] = str(E1_MATRIX[-1].relative_to(ROOT)).replace("\\", "/")
     return data

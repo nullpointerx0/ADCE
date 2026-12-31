@@ -1,4 +1,4 @@
-"""E3, read-path overhead of the policies (docs/EVALUATION.md E3).
+"""E3, read-path overhead of the policies (docs/evaluation/EVALUATION.md E3).
 
 Two arms over the same tables and data:
 

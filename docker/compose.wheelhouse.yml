@@ -1,0 +1,20 @@
+# Override: build the images from the local wheelhouse (docker/Dockerfile.wheelhouse), for a machine where pip inside a
+# build cannot reach PyPI. The host workflow builds only the api; the container demonstration builds the demo image too:
+#
+#   docker compose -f docker-compose.yml -f docker/compose.wheelhouse.yml build api
+#   docker compose -f docker-compose.yml -f docker/compose.demo.yml -f docker/compose.wheelhouse.yml build
+#
+# (the demo and init services exist only when docker/compose.demo.yml is also loaded; here they only name a Dockerfile.)
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.wheelhouse
+  init:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.wheelhouse
+  demo-ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.wheelhouse

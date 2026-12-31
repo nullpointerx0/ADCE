@@ -101,7 +101,7 @@ def test_every_section_says_where_its_numbers_come_from():
     missing = [s[0] for s in sections if not s[1] and s[0] != "state"]
     assert missing == [], f"sections without data-source: {missing}"
     assert {s[2] for s in sections if s[2]} == {"live", "recorded", "file"}
-    assert "Live, read" in text and "Recorded" in text and "docs/evidence" in text
+    assert "Live, read" in text and "Recorded" in text and "bench/evidence" in text
 
 
 def test_controls_that_change_shared_data_carry_one_mark():
@@ -115,8 +115,8 @@ def test_controls_that_change_shared_data_carry_one_mark():
 def test_numbers_the_page_states_about_its_own_scripts_match_the_scripts():
     root = Path(__file__).resolve().parents[2]
     text = PAGE.read_text(encoding="utf-8")
-    withdraw = (root / "demo" / "live_withdraw.py").read_text(encoding="utf-8")
-    stale = (root / "demo" / "live_stale.py").read_text(encoding="utf-8")
+    withdraw = (root / "demo" / "panels" / "live_withdraw.py").read_text(encoding="utf-8")
+    stale = (root / "demo" / "panels" / "live_stale.py").read_text(encoding="utf-8")
     box = (root / "demo" / "ui" / "dbtools.py").read_text(encoding="utf-8")
 
     def constant(name, source):

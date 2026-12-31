@@ -321,7 +321,7 @@ Panels: Loan service, Signed ingestion, The verifier, Withdraw consent and The a
   table.e1grid th.attack { width: 30%; font-weight: 600; color: var(--ink); text-align: left; }
   .e1legend { font-size: 14px; color: var(--muted); max-width: 80ch; margin: 0 0 10px; }
 
-  /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in docs/evidence). */
+  /* Where a value comes from: LIVE (read from the database now) or RECORDED (a file in bench/evidence). */
   .src { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
          border: 1px solid var(--rule); background: var(--surface); color: var(--muted); white-space: nowrap; }
   .src.live { border-color: var(--action); color: var(--action-dark); }
@@ -781,7 +781,7 @@ function who(d) {
 
 /* Live database state */
 // A result says where it came from after it is shown: "Live, read 14:02:11 UTC" beside the controls that made it, or
-// "Recorded 2026-11-21, commit abc1234" on a block read from docs/evidence.
+// "Recorded 2026-11-21, commit abc1234" on a block read from bench/evidence.
 const STAMPS = [["/api/panels", "apps"], ["/api/live/withdraw", "withdraw"], ["/api/live/stale", "stale"], ["/api/live/shred", "shred"],
                 ["/api/live/asof", "asof"], ["/api/live/replay", "asof"], ["/api/live/seal", "seal"], ["/api/live/ingest", "ingest"],
                 ["/api/live/verifier", "verifier"], ["/api/live/audit", "audit"], ["/api/chain", "audit"], ["/api/live/scale", "scale"], ["/api/query", "ask"],

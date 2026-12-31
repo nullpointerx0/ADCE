@@ -34,7 +34,7 @@ jobs:
       - name: Seed
         run: make seed
 
-      # Includes the schema invariant checks, docs/TESTING.md section 3.
+      # Includes the schema invariant checks, docs/evaluation/TESTING.md section 3.
       - name: Test
         run: make test
 

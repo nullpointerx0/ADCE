@@ -1,4 +1,4 @@
-"""E2, the withdrawal path (docs/EVALUATION.md E2; gate decision G2-11).
+"""E2, the withdrawal path (docs/evaluation/EVALUATION.md E2; gate decision G2-11).
 
 One run: ingest a fresh artefact through the real route, give its lineage
 governed rows, open three readers, withdraw through the real route, and run

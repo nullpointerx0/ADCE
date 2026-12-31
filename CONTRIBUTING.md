@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome. For a larger change, please open an i
 
 ## Setup
 
-Follow [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), then check that `make test` passes. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md) before changing the schema.
+Follow [docs/guides/DEVELOPMENT.md](docs/guides/DEVELOPMENT.md), then check that `make test` passes. Read [docs/design/ARCHITECTURE.md](docs/design/ARCHITECTURE.md) before changing code, and [docs/design/DATA_MODEL.md](docs/design/DATA_MODEL.md) before changing the schema.
 
 ## Rules that must hold
 

@@ -68,7 +68,7 @@ def mongo_uri() -> str:
     return os.environ.get("MONGO_URI", "mongodb://localhost:27017/adce_evidence")
 
 
-# The audit anchor store (docs/DATA_MODEL.md section 8): a second MongoDB, with
+# The audit anchor store (docs/design/DATA_MODEL.md section 8): a second MongoDB, with
 # authentication on, kept apart from the evidence store. Three identities, so
 # that the one the application writes with can do nothing but insert:
 #
