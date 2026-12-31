@@ -1,6 +1,6 @@
 # ADCE: Artefact-Driven Consent Enforcement
 
-[![CI](https://github.com/nullpointerx0/postgres-consent-enforcement/actions/workflows/ci.yml/badge.svg)](https://github.com/nullpointerx0/postgres-consent-enforcement/actions/workflows/ci.yml)
+[![CI](https://github.com/nullpointerx0/ADCE/actions/workflows/ci.yml/badge.svg)](https://github.com/nullpointerx0/ADCE/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![PostgreSQL 16+](https://img.shields.io/badge/PostgreSQL-16%2B-4169E1?logo=postgresql&logoColor=white)
@@ -71,8 +71,8 @@ Scans are the main cost: each row read pays one consent lookup. All timings are 
 You need Git and [Docker](https://www.docker.com/products/docker-desktop/), nothing else.
 
 ```sh
-git clone https://github.com/nullpointerx0/postgres-consent-enforcement.git
-cd postgres-consent-enforcement
+git clone https://github.com/nullpointerx0/ADCE.git
+cd ADCE
 ./start.sh        # Windows: start.bat
 ```
 
